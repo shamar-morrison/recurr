@@ -46,10 +46,7 @@ import {
   useSubscriptionListItems,
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
-import {
-  formatTrialCountdown,
-  TRIAL_URGENT_DAYS,
-} from '@/src/features/subscriptions/subscriptionsUtils';
+import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -179,17 +176,14 @@ export default function SubscriptionsHomeScreen() {
     );
   }, [handleAdd, colors]);
 
-  const getBillingText = useCallback(
-    (isPaused: boolean, daysUntilBilling: number, isOnTrial: boolean): string => {
-      if (isPaused) return 'Paused';
-      // On a trial the next charge is the trial end (startDate = trialEndsAt).
-      if (isOnTrial) return formatTrialCountdown(daysUntilBilling);
-      if (daysUntilBilling === 0) return 'Today';
-      if (daysUntilBilling === 1) return 'Tomorrow';
-      return `in ${daysUntilBilling} days`;
-    },
-    []
-  );
+  // Short on purpose: it shares a line with the badges. For trials the next
+  // charge is the trial end (startDate = trialEndsAt); the TRIAL badge says so.
+  const getBillingText = useCallback((isPaused: boolean, daysUntilBilling: number): string => {
+    if (isPaused) return 'Paused';
+    if (daysUntilBilling === 0) return 'Today';
+    if (daysUntilBilling === 1) return 'Tomorrow';
+    return `in ${daysUntilBilling} days`;
+  }, []);
 
   /** Paused -> warning, trial ending soon -> warning, otherwise muted. */
   const getBillingColor = useCallback(
@@ -205,7 +199,7 @@ export default function SubscriptionsHomeScreen() {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
       const isOnTrial = item.isOnTrial && !isPaused;
-      const billingText = getBillingText(isPaused, daysUntilBilling, isOnTrial);
+      const billingText = getBillingText(isPaused, daysUntilBilling);
       const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
       const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
@@ -227,21 +221,26 @@ export default function SubscriptionsHomeScreen() {
             borderRadius={16}
           />
 
-          <View style={styles.rowMain}>
-            <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-              {item.serviceName}
-            </Text>
-            <View style={styles.badgeRow}>
-              <CategoryBadge category={item.category} size="sm" />
-              {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+          {/* Two rows that each split their own width, so the badges and
+              the billing text can never crowd or overlap each other. */}
+          <View style={styles.rowBody}>
+            <View style={styles.rowLine}>
+              <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                {item.serviceName}
+              </Text>
+              <Text style={[styles.rowAmount, { color: colors.text }]} numberOfLines={1}>
+                {formatMoney(item.amount, item.currency)}
+              </Text>
             </View>
-          </View>
-
-          <View style={styles.rowRight}>
-            <Text style={[styles.rowAmount, { color: colors.text }]}>
-              {formatMoney(item.amount, item.currency)}
-            </Text>
-            <Text style={[styles.rowBillingDate, { color: billingColor }]}>{billingText}</Text>
+            <View style={styles.rowLine}>
+              <View style={styles.badgeRow}>
+                <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
+                {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+              </View>
+              <Text style={[styles.rowBillingDate, { color: billingColor }]} numberOfLines={1}>
+                {billingText}
+              </Text>
+            </View>
           </View>
         </Pressable>
       );
@@ -254,7 +253,7 @@ export default function SubscriptionsHomeScreen() {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
       const isOnTrial = item.isOnTrial && !isPaused;
-      const billingText = getBillingText(isPaused, daysUntilBilling, isOnTrial);
+      const billingText = getBillingText(isPaused, daysUntilBilling);
       const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
       const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
@@ -280,8 +279,8 @@ export default function SubscriptionsHomeScreen() {
             {item.serviceName}
           </Text>
 
-          <View style={[styles.badgeRow, styles.badgeRowCentered]}>
-            <CategoryBadge category={item.category} size="sm" />
+          <View style={styles.gridBadgeRow}>
+            <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
             {isOnTrial && <TrialBadge urgent={trialUrgent} />}
           </View>
 
@@ -289,7 +288,9 @@ export default function SubscriptionsHomeScreen() {
             {formatMoney(item.amount, item.currency)}
           </Text>
 
-          <Text style={[styles.gridCardDate, { color: billingColor }]}>{billingText}</Text>
+          <Text style={[styles.gridCardDate, { color: billingColor }]} numberOfLines={1}>
+            {billingText}
+          </Text>
         </Pressable>
       );
     },
@@ -971,30 +972,46 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     fontSize: FONT_SIZE.xl,
   },
-  rowMain: {
+  rowBody: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
+  rowLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
   badgeRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    overflow: 'hidden',
   },
-  badgeRowCentered: {
-    alignSelf: 'center',
+  gridBadgeRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    overflow: 'hidden',
+  },
+  /** Lets a long category truncate ("…") instead of wrapping or overflowing. */
+  badgeShrink: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   rowTitle: {
+    flex: 1,
     color: AppColors.text,
     fontSize: 17,
     fontFamily: FONT_FAMILY.bold,
     letterSpacing: -0.3,
   },
 
-  rowRight: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
   rowAmount: {
     color: AppColors.text,
     fontSize: FONT_SIZE.xxl,
@@ -1002,6 +1019,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   rowBillingDate: {
+    flexShrink: 0,
     color: AppColors.secondaryText,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,

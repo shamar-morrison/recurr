@@ -482,7 +482,7 @@ export default function RemindersScreen() {
           <View style={styles.rowMain}>
             <View style={styles.titleRow}>
               <View style={[styles.categoryDot, { backgroundColor: dotColor }]} />
-              <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]}>
+              <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]} numberOfLines={1}>
                 {item.serviceName}
               </Text>
               {onTrial && (
@@ -905,6 +905,7 @@ const styles = StyleSheet.create({
   },
   rowMain: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
   titleRow: {

@@ -35,7 +35,10 @@ export function CategoryBadge({ category, customColor, size = 'sm', style }: Cat
         style,
       ]}
     >
-      <Text style={[styles.text, sizeStyles.text, { color: categoryColors.text }]}>
+      <Text
+        style={[styles.text, sizeStyles.text, { color: categoryColors.text }]}
+        numberOfLines={1}
+      >
         {category.toUpperCase()}
       </Text>
     </View>
