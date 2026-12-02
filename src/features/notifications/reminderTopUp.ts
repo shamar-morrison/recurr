@@ -5,7 +5,7 @@ import {
   hasNotificationPermissions,
   hasUpcomingReminder,
   scheduleSubscriptionReminder,
-  withSnoozeLock,
+  withSubscriptionQueue,
 } from '@/src/features/notifications/notificationService';
 import {
   getSubscription,
@@ -49,6 +49,9 @@ export async function topUpReminders(
   }
 
   const needsTopUp = (s: Subscription) => {
+    // Rows still syncing belong to the sync path (retryPendingSyncs): saving
+    // a local_ row here too could create a second remote document.
+    if (s.id.startsWith('local_') || s.pendingSync === true) return false;
     if (s.status !== 'Active' || s.isArchived) return false;
     if (!s.reminderDays || s.reminderDays <= 0) return false;
     if (typeof s.endDate === 'number' && s.endDate < now) return false;
@@ -59,8 +62,9 @@ export async function topUpReminders(
   let changed = 0;
   for (const candidate of subscriptions.filter(needsTopUp)) {
     try {
-      // Same lock as snoozing, and a fresh read: the list may be stale.
-      await withSnoozeLock(candidate.id, async () => {
+      // Queued behind (and ahead of) snoozes for the same subscription, with
+      // a fresh read: the list may be stale.
+      await withSubscriptionQueue(candidate.id, async () => {
         const fresh = await getSubscription(candidate.userId, candidate.id);
         if (!fresh || !needsTopUp(fresh)) return;
         const reminderDays = fresh.reminderDays as number;
@@ -96,6 +100,14 @@ export async function topUpReminders(
           notificationId,
           snoozedUntil: null,
         });
+        // Local saves can fail silently. If the row doesn't hold the new id,
+        // the next pass would schedule another: cancel this one instead.
+        const stored = await getSubscription(fresh.userId, fresh.id);
+        if (stored?.notificationId !== notificationId) {
+          console.warn('[reminders] topUp: new reminder id was not saved; cancelling', fresh.id);
+          await cancelNotification(notificationId);
+          return;
+        }
         changed++;
       });
     } catch (error) {

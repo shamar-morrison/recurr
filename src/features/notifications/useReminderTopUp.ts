@@ -25,18 +25,30 @@ export function useReminderTopUp(): void {
   const latest = useRef({ subs: subscriptionsQuery.data, remindersEnabled });
   latest.current = { subs: subscriptionsQuery.data, remindersEnabled };
   const running = useRef(false);
+  // A request that arrives mid-pass (e.g. a reminder fired after this pass
+  // read the scheduled list) gets exactly one fresh pass afterwards.
+  const rerunRequested = useRef(false);
 
   const run = useCallback(async () => {
-    const { subs, remindersEnabled: enabled } = latest.current;
-    if (!subs || running.current) return;
+    if (running.current) {
+      rerunRequested.current = true;
+      return;
+    }
     running.current = true;
     try {
-      const { changed } = await topUpReminders(subs, { remindersEnabled: enabled });
-      if (changed > 0) {
-        await queryClient.invalidateQueries({ queryKey: subscriptionsKey(userId) });
-      }
-    } catch (error) {
-      console.warn('[reminders] top-up run failed', error);
+      do {
+        rerunRequested.current = false;
+        const { subs, remindersEnabled: enabled } = latest.current;
+        if (!subs) break;
+        try {
+          const { changed } = await topUpReminders(subs, { remindersEnabled: enabled });
+          if (changed > 0) {
+            await queryClient.invalidateQueries({ queryKey: subscriptionsKey(userId) });
+          }
+        } catch (error) {
+          console.warn('[reminders] top-up run failed', error);
+        }
+      } while (rerunRequested.current);
     } finally {
       running.current = false;
     }

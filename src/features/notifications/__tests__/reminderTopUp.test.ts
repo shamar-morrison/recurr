@@ -27,6 +27,21 @@ async function seed(overrides: Partial<Subscription> = {}): Promise<Subscription
   return upsertSubscription('user-1', input);
 }
 
+/**
+ * A row as if already synced: give it a real (non-local_) id. The local
+ * store is the only store in tests (Firebase is mocked off).
+ */
+async function synced(overrides: Partial<Subscription> = {}): Promise<Subscription> {
+  const local = await seed(overrides);
+  const raw = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1')) ?? '[]');
+  const realId = local.id.replace(/^local_/, 'remote_');
+  await AsyncStorage.setItem(
+    'subscriptions:v1:user-1',
+    JSON.stringify(raw.map((r: Subscription) => (r.id === local.id ? { ...r, id: realId } : r)))
+  );
+  return { ...local, id: realId };
+}
+
 beforeEach(async () => {
   jest.useFakeTimers({ now: localDate(2026, 12, 2, 10) }); // Wed 2 Dec 2026
   await AsyncStorage.clear();
@@ -43,7 +58,7 @@ afterEach(() => {
 describe('topUpReminders', () => {
   it('schedules the next reminder once the previous one has fired, and saves its id', async () => {
     // Monthly on the 10th; its Dec 7 reminder was delivered earlier (no longer pending).
-    const sub = await seed({ notificationId: 'old-fired' });
+    const sub = await synced({ notificationId: 'old-fired' });
     const result = await topUpReminders([sub], { remindersEnabled: true });
 
     expect(result.changed).toBe(1);
@@ -57,7 +72,7 @@ describe('topUpReminders', () => {
   });
 
   it('leaves a reminder that is still scheduled alone', async () => {
-    const sub = await seed({ notificationId: 'still-pending' });
+    const sub = await synced({ notificationId: 'still-pending' });
     pending = ['still-pending'];
     const result = await topUpReminders([sub], { remindersEnabled: true });
     expect(result.changed).toBe(0);
@@ -65,7 +80,10 @@ describe('topUpReminders', () => {
   });
 
   it('never touches an active snooze', async () => {
-    const sub = await seed({ notificationId: 'snoozed', snoozedUntil: localDate(2026, 12, 3, 12) });
+    const sub = await synced({
+      notificationId: 'snoozed',
+      snoozedUntil: localDate(2026, 12, 3, 12),
+    });
     await topUpReminders([sub], { remindersEnabled: true });
     expect(scheduleMock).not.toHaveBeenCalled();
     expect((await getSubscription('user-1', sub.id))?.snoozedUntil).toBe(
@@ -74,7 +92,7 @@ describe('topUpReminders', () => {
   });
 
   it('replaces an expired snooze with the next reminder and clears it', async () => {
-    const sub = await seed({
+    const sub = await synced({
       notificationId: 'snooze-fired',
       snoozedUntil: localDate(2026, 12, 1, 12),
     });
@@ -91,13 +109,13 @@ describe('topUpReminders', () => {
     ['ended', { endDate: localDate(2026, 11, 30) }],
     ['without a reminder', { reminderDays: null }],
   ])('skips subscriptions that are %s', async (_label, overrides) => {
-    const sub = await seed({ notificationId: null, ...overrides });
+    const sub = await synced({ notificationId: null, ...overrides });
     await topUpReminders([sub], { remindersEnabled: true });
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 
   it('does nothing while billing reminders are turned off in Settings', async () => {
-    const sub = await seed({ notificationId: 'old-fired' });
+    const sub = await synced({ notificationId: 'old-fired' });
     const result = await topUpReminders([sub], { remindersEnabled: false });
     expect(result.changed).toBe(0);
     expect(scheduleMock).not.toHaveBeenCalled();
@@ -105,14 +123,14 @@ describe('topUpReminders', () => {
 
   it('does nothing without notification permission', async () => {
     permissionsMock.mockResolvedValueOnce({ status: 'denied', granted: false });
-    const sub = await seed({ notificationId: 'old-fired' });
+    const sub = await synced({ notificationId: 'old-fired' });
     const result = await topUpReminders([sub], { remindersEnabled: true });
     expect(result.changed).toBe(0);
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 
   it('never repeats a delivered free-trial warning', async () => {
-    const trial = await seed({
+    const trial = await synced({
       trialStartedAt: localDate(2026, 11, 26),
       trialEndsAt: localDate(2026, 12, 4),
       startDate: localDate(2026, 12, 4),
@@ -129,10 +147,79 @@ describe('topUpReminders', () => {
   });
 
   it('uses the latest stored row, not a stale list snapshot', async () => {
-    const sub = await seed({ notificationId: 'old-fired' });
+    const sub = await synced({ notificationId: 'old-fired' });
     // Meanwhile the reminder was turned off elsewhere.
     await upsertSubscription('user-1', { ...sub, reminderDays: null, notificationId: null });
     await topUpReminders([sub], { remindersEnabled: true });
     expect(scheduleMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('review fixes', () => {
+  it('a snooze tapped while top-up works on the same subscription waits instead of being dropped', async () => {
+    const { withSnoozeLock } = jest.requireActual(
+      '@/src/features/notifications/notificationService'
+    );
+    const sub = await synced({ notificationId: 'old-fired' });
+    // Slow down top-up's scheduling so the snooze arrives mid-pass.
+    let releaseSchedule: () => void = () => {};
+    scheduleMock.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseSchedule = () => resolve('notif-slow')))
+    );
+    const pass = topUpReminders([sub], { remindersEnabled: true });
+    await Promise.resolve();
+    await jest.advanceTimersByTimeAsync(0);
+
+    const snoozeTask = jest.fn(async () => 'snoozed');
+    const snooze = withSnoozeLock(sub.id, snoozeTask);
+    releaseSchedule();
+    await pass;
+    expect(await snooze).toBe('snoozed');
+    expect(snoozeTask).toHaveBeenCalledTimes(1);
+    expect(scheduleMock).toHaveBeenCalledTimes(1); // top-up really ran on this row
+  });
+
+  it('still drops a duplicate snooze (double tap)', async () => {
+    const { withSnoozeLock } = jest.requireActual(
+      '@/src/features/notifications/notificationService'
+    );
+    let release: () => void = () => {};
+    const first = withSnoozeLock('x', () => new Promise<string>((r) => (release = () => r('one'))));
+    const second = await withSnoozeLock('x', async () => 'two');
+    expect(second).toBeNull();
+    release();
+    expect(await first).toBe('one');
+  });
+
+  it('skips rows that are still syncing (local id or pending sync)', async () => {
+    const offline = await seed({ notificationId: 'old-fired' }); // local_ id: Firebase is mocked off
+    expect(offline.id).toMatch(/^local_/);
+    const pendingRemote = makeSubscription({
+      id: 'remote-1',
+      reminderDays: 3,
+      notificationId: 'old-fired',
+      pendingSync: true,
+    });
+    const result = await topUpReminders([offline, pendingRemote], { remindersEnabled: true });
+    expect(result.changed).toBe(0);
+    expect(scheduleMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels the new notification if saving its id did not stick', async () => {
+    const sub = await synced({ notificationId: 'old-fired' });
+    // Local storage write of the subscriptions list fails silently.
+    const realSet = AsyncStorage.setItem;
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementation(async (key: string, value: string) => {
+      if (key.startsWith('subscriptions:v1:')) throw new Error('disk full');
+      return realSet(key, value);
+    });
+    jest.spyOn(console, 'warn').mockImplementation(() => {}); // expected warning
+    const cancelMock = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    cancelMock.mockClear();
+
+    const result = await topUpReminders([sub], { remindersEnabled: true });
+    expect(result.changed).toBe(0);
+    const newId = await scheduleMock.mock.results[0].value;
+    expect(cancelMock).toHaveBeenCalledWith(newId);
   });
 });

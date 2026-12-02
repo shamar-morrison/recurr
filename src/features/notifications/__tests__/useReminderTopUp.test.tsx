@@ -61,14 +61,14 @@ it('tops up again when the app returns to the foreground', async () => {
   expect(topUp).toHaveBeenCalledTimes(2);
 });
 
-it('does not start a second run while one is in flight', async () => {
+it('never runs two passes at once', async () => {
   let release: () => void = () => {};
   topUp.mockImplementationOnce(
     () => new Promise((resolve) => (release = () => resolve({ changed: 0 })))
   );
   await renderHook(() => useReminderTopUp(), { wrapper });
   await act(async () => appStateListener?.('active'));
-  expect(topUp).toHaveBeenCalledTimes(1);
+  expect(topUp).toHaveBeenCalledTimes(1); // the request waits; it doesn't overlap
   await act(async () => release());
 });
 
@@ -86,4 +86,19 @@ it('passes the Settings switch through (off = no scheduling)', async () => {
   expect(topUp).not.toHaveBeenCalled(); // no initial run while off
   await act(async () => appStateListener?.('active'));
   expect(topUp).toHaveBeenCalledWith(mockSubs, { remindersEnabled: false });
+});
+
+it('runs one more pass if the app returns to the foreground during a pass', async () => {
+  let release: () => void = () => {};
+  topUp.mockImplementationOnce(
+    () => new Promise((resolve) => (release = () => resolve({ changed: 0 })))
+  );
+  await renderHook(() => useReminderTopUp(), { wrapper });
+  await act(async () => {
+    appStateListener?.('active');
+    appStateListener?.('active'); // repeated requests coalesce
+  });
+  expect(topUp).toHaveBeenCalledTimes(1);
+  await act(async () => release());
+  expect(topUp).toHaveBeenCalledTimes(2); // exactly one rerun, after the pass
 });
