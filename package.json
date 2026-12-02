@@ -10,8 +10,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "format": "prettier --write .",
-    "test": "TZ=America/New_York jest",
-    "test:watch": "TZ=America/New_York jest --watch"
+    "test": "jest",
+    "test:watch": "jest --watch"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -84,6 +84,7 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "globalSetup": "<rootDir>/jest.globalSetup.js",
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
     ],

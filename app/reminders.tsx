@@ -30,6 +30,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import {
   cancelNotification,
+  hasUpcomingReminder,
   isSnoozedActive,
   latestTrialSnoozeTime,
   openAppNotificationSettings,
@@ -257,6 +258,18 @@ export default function RemindersScreen() {
                 target.reminderDays,
                 target.reminderHour ?? 12
               );
+              if (
+                !notificationId &&
+                !(await hasUpcomingReminder(target, target.reminderDays, target.reminderHour ?? 12))
+              ) {
+                // Nothing to replace it with (e.g. this trial's warning was
+                // already delivered): just clear the expired snooze.
+                if (target.notificationId) {
+                  await cancelNotification(target.notificationId);
+                }
+                await upsertAsync({ ...target, notificationId: null, snoozedUntil: null });
+                return;
+              }
               if (!notificationId) {
                 // Reschedule failed (e.g. permissions revoked): keep the row
                 // untouched so a later run retries instead of dropping the
@@ -398,6 +411,22 @@ export default function RemindersScreen() {
             fresh.reminderDays,
             fresh.reminderHour ?? 12
           );
+          if (
+            !notificationId &&
+            !(await hasUpcomingReminder(fresh, fresh.reminderDays, fresh.reminderHour ?? 12))
+          ) {
+            // Nothing to restore (e.g. this trial's warning was already
+            // delivered): un-snoozing just clears the snooze.
+            if (fresh.notificationId) {
+              await cancelNotification(fresh.notificationId);
+            }
+            await upsertMutation.mutateAsync({
+              ...fresh,
+              notificationId: null,
+              snoozedUntil: null,
+            });
+            return;
+          }
           if (!notificationId) {
             Alert.alert(
               'Could not reschedule',

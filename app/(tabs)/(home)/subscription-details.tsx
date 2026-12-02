@@ -40,6 +40,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { cancelNotification } from '@/src/features/notifications/notificationService';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import {
   useDeleteSubscriptionMutation,
   useSubscriptionQuery,
@@ -165,6 +166,9 @@ export default function SubscriptionDetailsScreen() {
   }, [subscription, customServices]);
 
   // Calculate derived data
+  // Recompute date-derived values (trial countdown, "due in") on a new day,
+  // even if this screen stays mounted and the subscription is unchanged.
+  const dayKey = useDayKey();
   const derivedData = useMemo(() => {
     if (!subscription) return null;
 
@@ -191,7 +195,8 @@ export default function SubscriptionDetailsScreen() {
       lastPayment,
       startDate,
     };
-  }, [subscription]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey invalidates `now`
+  }, [subscription, dayKey]);
 
   const handleEdit = useCallback(() => {
     router.push({

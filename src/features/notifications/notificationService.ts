@@ -171,42 +171,95 @@ type ReminderPlan = {
 const ASAP_DELAY_MS = 60_000;
 
 /**
- * When each trial-end reminder was (or will be) delivered, keyed by
- * `${subscriptionId}:${trialEndsAt}`. Reminders are rescheduled from scratch
- * on every launch; without this record a trial whose reminder time has
- * passed would be warned about again on every launch.
+ * When each trial-end reminder is set to fire, and its notification id,
+ * keyed by `${subscriptionId}:${trialEndsAt}`. Any reschedule (editor save,
+ * un-snooze, snooze expiry, sync re-key) recomputes the reminder; without
+ * this record a trial whose reminder time has passed would be warned about
+ * again each time. A record whose time has passed means "delivered"; a
+ * record cancelled before its time is dropped (see cancelNotification), so
+ * it can't suppress a later warning.
  */
 export const TRIAL_REMINDER_TIMES_KEY = '@recurr/trial_reminder_times';
+
+type TrialReminderRecord = { fireAt: number; notificationId: string | null };
 
 function trialReminderKey(subscription: Pick<Subscription, 'id' | 'trialEndsAt'>): string {
   return `${subscription.id}:${subscription.trialEndsAt}`;
 }
 
-async function readTrialReminderTimes(): Promise<Record<string, number>> {
+async function readTrialReminderTimes(): Promise<Record<string, TrialReminderRecord>> {
   try {
     const raw = await AsyncStorage.getItem(TRIAL_REMINDER_TIMES_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, TrialReminderRecord> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'number') {
+        out[key] = { fireAt: value, notificationId: null }; // early format
+      } else if (value && typeof (value as TrialReminderRecord).fireAt === 'number') {
+        const v = value as TrialReminderRecord;
+        out[key] = { fireAt: v.fireAt, notificationId: v.notificationId ?? null };
+      }
+    }
+    return out;
   } catch (error) {
     console.warn('[notifications] readTrialReminderTimes failed:', error);
     return {};
   }
 }
 
+async function writeTrialReminderTimes(times: Record<string, TrialReminderRecord>) {
+  await AsyncStorage.setItem(TRIAL_REMINDER_TIMES_KEY, JSON.stringify(times));
+}
+
 /** Record a trial reminder's fire time, pruning records for trials long over. */
-async function recordTrialReminderTime(key: string, fireAt: number): Promise<void> {
+async function recordTrialReminderTime(
+  key: string,
+  fireAt: number,
+  notificationId: string
+): Promise<void> {
   try {
     const times = await readTrialReminderTimes();
-    times[key] = fireAt;
+    times[key] = { fireAt, notificationId };
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
     for (const k of Object.keys(times)) {
       const trialEndsAt = Number(k.slice(k.lastIndexOf(':') + 1));
       if (Number.isFinite(trialEndsAt) && trialEndsAt < cutoff) delete times[k];
     }
-    await AsyncStorage.setItem(TRIAL_REMINDER_TIMES_KEY, JSON.stringify(times));
+    await writeTrialReminderTimes(times);
   } catch (error) {
     console.warn('[notifications] recordTrialReminderTime failed:', error);
   }
+}
+
+/**
+ * Forget trial-reminder records that will now never be delivered: those
+ * still in the future whose notification was cancelled (or all pending ones
+ * when `notificationId` is null). Delivered records are kept so a warning is
+ * never repeated.
+ */
+async function forgetPendingTrialReminders(notificationId: string | null): Promise<void> {
+  try {
+    const times = await readTrialReminderTimes();
+    const now = Date.now();
+    let changed = false;
+    for (const [key, rec] of Object.entries(times)) {
+      const matches = notificationId === null || rec.notificationId === notificationId;
+      if (matches && rec.fireAt > now) {
+        delete times[key];
+        changed = true;
+      }
+    }
+    if (changed) await writeTrialReminderTimes(times);
+  } catch (error) {
+    console.warn('[notifications] forgetPendingTrialReminders failed:', error);
+  }
+}
+
+/** The recorded fire time for this subscription's active trial, if any. */
+async function recordedTrialFireTime(subscription: Subscription): Promise<number | null> {
+  if (!getTrialInfo(subscription)?.active) return null;
+  return (await readTrialReminderTimes())[trialReminderKey(subscription)]?.fireAt ?? null;
 }
 
 /**
@@ -357,6 +410,30 @@ export function clampSnoozeToTrial(
   return latest > now + 15 * 60 * 1000 ? latest : null;
 }
 
+/** Whether an existing snooze still fires before the (possibly edited) trial deadline. */
+export function snoozeFitsTrial(
+  subscription: Pick<Subscription, 'trialEndsAt' | 'trialStartedAt' | 'billingCycle'>,
+  snoozedUntil: number,
+  now: number = Date.now()
+): boolean {
+  return clampSnoozeToTrial(subscription, snoozedUntil, now) === snoozedUntil;
+}
+
+/**
+ * Whether scheduling a reminder would produce a notification at all,
+ * ignoring permissions. False means there is nothing to schedule (e.g. a
+ * trial warning already delivered, or a one-time payment already past),
+ * which callers must not treat as a scheduling failure.
+ */
+export async function hasUpcomingReminder(
+  subscription: Subscription,
+  reminderDays: number,
+  reminderHour: number = 12
+): Promise<boolean> {
+  const recorded = await recordedTrialFireTime(subscription);
+  return planReminder(subscription, reminderDays, reminderHour, recorded) !== null;
+}
+
 /**
  * Get the user's preferred locale for date formatting
  */
@@ -395,9 +472,7 @@ export async function scheduleSubscriptionReminder(
     }
 
     // Calculate when to send the reminder (and which charge it is about)
-    const onTrial = Boolean(getTrialInfo(subscription)?.active);
-    const trialKey = onTrial ? trialReminderKey(subscription) : null;
-    const recorded = trialKey ? ((await readTrialReminderTimes())[trialKey] ?? null) : null;
+    const recorded = await recordedTrialFireTime(subscription);
     const plan = planReminder(subscription, reminderDays, reminderHour, recorded);
     if (!plan) {
       console.log('[notifications] Reminder date is in the past, skipping');
@@ -431,8 +506,12 @@ export async function scheduleSubscriptionReminder(
       },
     });
 
-    if (plan.isTrialEnd && trialKey) {
-      await recordTrialReminderTime(trialKey, reminderDate.getTime());
+    if (plan.isTrialEnd) {
+      await recordTrialReminderTime(
+        trialReminderKey(subscription),
+        reminderDate.getTime(),
+        notificationId
+      );
     }
 
     console.log('[notifications] Scheduled reminder:', {
@@ -566,6 +645,21 @@ export async function snoozeSubscriptionReminderUntil(
       await cancelNotification(subscription.notificationId);
     }
 
+    // If the trial's warning hasn't been delivered yet, this snooze *is* the
+    // warning now: record it (after the cancel above) so it counts as
+    // delivered once it fires. If it was already delivered (e.g. "Remind me
+    // tomorrow" on it), keep that record so un-snoozing doesn't revive it.
+    if (isTrial) {
+      const recorded = await recordedTrialFireTime(subscription);
+      if (recorded === null || recorded > Date.now()) {
+        await recordTrialReminderTime(
+          trialReminderKey(subscription),
+          snoozeDate.getTime(),
+          notificationId
+        );
+      }
+    }
+
     return { notificationId, snoozedUntil: snoozeDate.getTime() };
   } catch (error) {
     console.error('[notifications] snoozeSubscriptionReminderUntil failed:', error);
@@ -606,6 +700,8 @@ export async function snoozeSubscriptionReminder(
 export async function cancelNotification(notificationId: string): Promise<void> {
   try {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
+    // A trial warning cancelled before it fired was never delivered.
+    await forgetPendingTrialReminders(notificationId);
     console.log('[notifications] Cancelled notification:', notificationId);
   } catch (error) {
     console.error('[notifications] cancelNotification failed:', error);
@@ -731,6 +827,7 @@ export async function rescheduleAllReminders(
   // If push notifications are disabled, cancel all and return empty map
   if (!pushNotificationsEnabled) {
     await cancelAllNotifications();
+    await forgetPendingTrialReminders(null); // none of them will be delivered now
     return notificationMap;
   }
 

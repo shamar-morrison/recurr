@@ -227,6 +227,13 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     return trialEndDate.getTime() < normalizeToMidnight(new Date()).getTime();
   }, [normalizeToMidnight, trialActive, trialEndDate]);
 
+  /**
+   * Pausing doesn't stop the provider converting a running trial, and paused
+   * subscriptions get no reminders. Judged on the pending form (which equals
+   * the saved state when unchanged) so "Save & Pause" can't save a paused trial.
+   */
+  const trialBlocksPause = trialActive && !trialHasEnded;
+
   // Computed values
   const amount = useMemo(() => {
     const n = Number(amountText.replace(/[^0-9.]/g, ''));
@@ -452,6 +459,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     isTrialPresetSelected,
     trialReminderDefaulted,
     trialHasEnded,
+    trialBlocksPause,
     trialError,
     effectiveStartDate,
 

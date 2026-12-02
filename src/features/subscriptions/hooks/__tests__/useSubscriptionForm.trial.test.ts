@@ -173,6 +173,29 @@ describe('useSubscriptionForm — editing an existing trial', () => {
     expect(result.current.effectiveStartDate).toEqual(d(2026, 4, 10));
   });
 
+  it('blocks Pause for a loaded active trial', async () => {
+    const { result } = await setup(existing);
+    expect(result.current.trialBlocksPause).toBe(true);
+  });
+
+  it('blocks (Save &) Pause when the pending form turns a trial on', async () => {
+    const { result } = await setup(makeSubscription({ id: 'plain' }));
+    expect(result.current.trialBlocksPause).toBe(false);
+    await act(async () => result.current.setIsTrial(true));
+    expect(result.current.trialBlocksPause).toBe(true);
+  });
+
+  it('allows Pause when the pending form turns the trial off or it has ended', async () => {
+    const { result } = await setup(existing);
+    await act(async () => result.current.setIsTrial(false));
+    expect(result.current.trialBlocksPause).toBe(false);
+
+    await act(async () => result.current.setIsTrial(true));
+    await act(async () => result.current.setTrialStartDate(d(2026, 2, 1)));
+    await act(async () => result.current.setTrialEndDate(d(2026, 2, 15)));
+    expect(result.current.trialBlocksPause).toBe(false);
+  });
+
   it('existing non-trial subscriptions load with the trial off and no changes', async () => {
     const { result } = await setup(makeSubscription({ id: 'plain' }));
     expect(result.current.isTrial).toBe(false);

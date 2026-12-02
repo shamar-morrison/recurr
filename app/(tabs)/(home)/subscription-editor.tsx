@@ -28,6 +28,7 @@ import {
   cancelNotification,
   requestNotificationPermissions,
   scheduleSubscriptionReminder,
+  snoozeFitsTrial,
 } from '@/src/features/notifications/notificationService';
 import {
   BillingDatesSection,
@@ -43,7 +44,6 @@ import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo'
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
   buildSubscriptionPayload,
-  getTrialInfo,
   PreservedSnooze,
   resolvePreservedSnooze,
 } from '@/src/features/subscriptions/subscriptionsUtils';
@@ -280,6 +280,17 @@ export default function SubscriptionEditorScreen() {
           fresh: freshSub,
           keepsReminder: form.reminderDays !== null && form.reminderDays > 0,
         });
+        if (
+          preservedSnooze &&
+          !snoozeFitsTrial(
+            { ...trialFields, billingCycle: form.billingCycle },
+            preservedSnooze.snoozedUntil
+          )
+        ) {
+          // The edit moved the trial end before that snooze: drop it and
+          // recompute the reminder for the new trial below.
+          preservedSnooze = null;
+        }
         if (preservedSnooze) {
           // A newer snooze happened mid-edit: keep it (and its live
           // notification) instead of recomputing. No cancel/schedule here,
@@ -454,13 +465,28 @@ export default function SubscriptionEditorScreen() {
           setProcessingAction(null);
           return;
         }
-        const preservedSnooze = resolvePreservedSnooze({
+        let preservedSnooze = resolvePreservedSnooze({
           snapshot: existing,
           fresh: freshSub,
           keepsReminder: shouldMerge
             ? form.reminderDays !== null && form.reminderDays > 0
             : (existing.reminderDays ?? 0) > 0,
         });
+        if (
+          shouldMerge &&
+          preservedSnooze &&
+          !snoozeFitsTrial(
+            {
+              trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+              trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+              billingCycle: form.billingCycle,
+            },
+            preservedSnooze.snoozedUntil
+          )
+        ) {
+          // Same as the save path: never keep a snooze past the edited trial end.
+          preservedSnooze = null;
+        }
 
         let notificationIdToSave: string | null | undefined = existing.notificationId;
 
@@ -589,11 +615,11 @@ export default function SubscriptionEditorScreen() {
   const isProcessing = processingAction !== null;
 
   // Pausing in Recurr doesn't stop the provider converting the trial, and
-  // paused subscriptions get no reminders — so block it while a saved trial
-  // is still running. (Resuming is always allowed.)
-  const savedTrialActive = form.existing ? Boolean(getTrialInfo(form.existing)?.active) : false;
+  // paused subscriptions get no reminders — so block Pause (and "Save &
+  // Pause") whenever the resulting subscription would be a running trial.
+  // Resuming is always allowed.
   const pauseDisabledReason =
-    savedTrialActive && form.existing?.status !== 'Paused'
+    form.trialBlocksPause && form.existing?.status !== 'Paused'
       ? `Pausing here won’t stop ${form.existing?.serviceName ?? 'the provider'} charging you when the trial ends. Cancel with them, or delete this trial instead.`
       : null;
 
