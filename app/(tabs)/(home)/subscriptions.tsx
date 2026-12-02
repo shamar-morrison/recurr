@@ -46,6 +46,7 @@ import {
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
@@ -144,13 +145,18 @@ export default function SubscriptionsHomeScreen() {
       return billingDate.getMonth() === currentMonth && billingDate.getFullYear() === currentYear;
     });
 
-    const total = dueThisMonth.reduce((sum, item) => sum + item.amount, 0);
+    // Convert each amount into the display currency before summing, so
+    // subscriptions billed in other currencies don't get added at face value.
+    const total = dueThisMonth.reduce(
+      (sum, item) => sum + convertCurrency(item.amount, item.currency, settings.currency),
+      0
+    );
 
     return {
       subscriptionsDueThisMonth: dueThisMonth,
       totalMonthlySpend: total,
     };
-  }, [items]);
+  }, [items, settings.currency]);
 
   const handleAdd = useCallback(() => {
     if (atFreeLimit) {

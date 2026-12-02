@@ -14,6 +14,7 @@ import {
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { convertCurrency } from '@/src/lib/currencyConversion';
 import {
   calculateSpendingByCategory,
   calculateTotalSpending,
@@ -193,9 +194,10 @@ export default function InsightsScreen() {
     }
     categoryRows.sort((a, b) => b.monthlyTotal - a.monthlyTotal);
 
-    const mostExpensive = items
-      .slice()
-      .sort((a, b) => b.monthlyEquivalent - a.monthlyEquivalent)[0];
+    // Compare in a common currency; raw amounts across currencies aren't comparable.
+    const toPrimary = (i: (typeof items)[number]) =>
+      convertCurrency(i.monthlyEquivalent, i.currency, currency);
+    const mostExpensive = items.slice().sort((a, b) => toPrimary(b) - toPrimary(a))[0];
 
     const upcoming = items
       .slice()
