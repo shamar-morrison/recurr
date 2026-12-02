@@ -5,3 +5,4 @@ export { EditorActionButtons } from './EditorActionButtons';
 export { EditorLoadingState, EditorNotFoundState } from './EditorStates';
 export { PaymentMethodField } from './PaymentMethodField';
 export { ReminderSection } from './ReminderSection';
+export { TrialSection } from './TrialSection';

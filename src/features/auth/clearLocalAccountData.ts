@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
-import { cancelAllNotifications } from '@/src/features/notifications/notificationService';
+import {
+  cancelAllNotifications,
+  TRIAL_REMINDER_TIMES_KEY,
+} from '@/src/features/notifications/notificationService';
 
 // Per-user cache keys (see subscriptionsRepo, categoriesRepo, customServicesRepo).
 const PER_USER_KEY_PREFIXES = [
@@ -22,7 +25,8 @@ const FAILED_IAP_KEY_PREFIX = '@iap_failed_ack_';
  * remote-config cache (global, refetched anyway).
  */
 export async function clearLocalAccountData(userId?: string): Promise<void> {
-  const keysToRemove = new Set<string>();
+  // Device-local record of delivered free-trial reminders.
+  const keysToRemove = new Set<string>([TRIAL_REMINDER_TIMES_KEY]);
 
   if (userId) {
     for (const prefix of PER_USER_KEY_PREFIXES) {

@@ -61,6 +61,8 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     reminderHour: typeof r.reminderHour === 'number' ? r.reminderHour : null,
     notificationId: typeof r.notificationId === 'string' ? r.notificationId : null,
     snoozedUntil: typeof r.snoozedUntil === 'number' ? r.snoozedUntil : null,
+    trialStartedAt: typeof r.trialStartedAt === 'number' ? r.trialStartedAt : null,
+    trialEndsAt: typeof r.trialEndsAt === 'number' ? r.trialEndsAt : null,
     // Local-only flag (AsyncStorage cache). Never trust a remote value for this.
     pendingSync: r.pendingSync === true ? true : undefined,
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : nowMillis(),
@@ -121,6 +123,8 @@ function mapDocToSubscription(
     reminderHour: typeof data.reminderHour === 'number' ? data.reminderHour : null,
     notificationId: typeof data.notificationId === 'string' ? data.notificationId : null,
     snoozedUntil: typeof data.snoozedUntil === 'number' ? data.snoozedUntil : null,
+    trialStartedAt: typeof data.trialStartedAt === 'number' ? data.trialStartedAt : null,
+    trialEndsAt: typeof data.trialEndsAt === 'number' ? data.trialEndsAt : null,
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : nowMillis(),
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : nowMillis(),
   };
@@ -349,6 +353,8 @@ export async function upsertSubscription(
     reminderHour: input.reminderHour ?? null,
     notificationId: input.notificationId ?? null,
     snoozedUntil: input.snoozedUntil ?? null,
+    trialStartedAt: input.trialStartedAt ?? null,
+    trialEndsAt: input.trialEndsAt ?? null,
     // Optimistic: cleared below on Firestore success, set on Firestore failure.
     // Never sent to Firestore (see payloads below).
     pendingSync: undefined,
@@ -387,6 +393,8 @@ export async function upsertSubscription(
         reminderHour: sub.reminderHour ?? null,
         notificationId: sub.notificationId ?? null,
         snoozedUntil: sub.snoozedUntil ?? null,
+        trialStartedAt: sub.trialStartedAt ?? null,
+        trialEndsAt: sub.trialEndsAt ?? null,
         createdAt: now,
         updatedAt: now,
       });
@@ -427,6 +435,8 @@ export async function upsertSubscription(
         reminderHour: sub.reminderHour ?? null,
         notificationId: sub.notificationId ?? null,
         snoozedUntil: sub.snoozedUntil ?? null,
+        trialStartedAt: sub.trialStartedAt ?? null,
+        trialEndsAt: sub.trialEndsAt ?? null,
         updatedAt: now,
       },
       { merge: true }

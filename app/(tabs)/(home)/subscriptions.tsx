@@ -32,6 +32,7 @@ import { AppColors } from '@/constants/colors';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
+import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { HORIZONTAL_SCROLL_PROPS } from '@/src/components/ui/horizontalScrollProps';
@@ -45,6 +46,10 @@ import {
   useSubscriptionListItems,
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
+import {
+  formatTrialCountdown,
+  TRIAL_URGENT_DAYS,
+} from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -174,18 +179,35 @@ export default function SubscriptionsHomeScreen() {
     );
   }, [handleAdd, colors]);
 
-  const getBillingText = useCallback((isPaused: boolean, daysUntilBilling: number): string => {
-    if (isPaused) return 'Paused';
-    if (daysUntilBilling === 0) return 'Today';
-    if (daysUntilBilling === 1) return 'Tomorrow';
-    return `in ${daysUntilBilling} days`;
-  }, []);
+  const getBillingText = useCallback(
+    (isPaused: boolean, daysUntilBilling: number, isOnTrial: boolean): string => {
+      if (isPaused) return 'Paused';
+      // On a trial the next charge is the trial end (startDate = trialEndsAt).
+      if (isOnTrial) return formatTrialCountdown(daysUntilBilling);
+      if (daysUntilBilling === 0) return 'Today';
+      if (daysUntilBilling === 1) return 'Tomorrow';
+      return `in ${daysUntilBilling} days`;
+    },
+    []
+  );
+
+  /** Paused -> warning, trial ending soon -> warning, otherwise muted. */
+  const getBillingColor = useCallback(
+    (isPaused: boolean, daysUntilBilling: number, isOnTrial: boolean) =>
+      isPaused || (isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS)
+        ? colors.warning
+        : colors.secondaryText,
+    [colors]
+  );
 
   const renderListItem = useCallback(
     ({ item }: { item: (typeof filteredItems)[number] }) => {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
-      const billingText = getBillingText(isPaused, daysUntilBilling);
+      const isOnTrial = item.isOnTrial && !isPaused;
+      const billingText = getBillingText(isPaused, daysUntilBilling, isOnTrial);
+      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
+      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -209,33 +231,32 @@ export default function SubscriptionsHomeScreen() {
             <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
               {item.serviceName}
             </Text>
-            <CategoryBadge category={item.category} size="sm" />
+            <View style={styles.badgeRow}>
+              <CategoryBadge category={item.category} size="sm" />
+              {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+            </View>
           </View>
 
           <View style={styles.rowRight}>
             <Text style={[styles.rowAmount, { color: colors.text }]}>
               {formatMoney(item.amount, item.currency)}
             </Text>
-            <Text
-              style={[
-                styles.rowBillingDate,
-                { color: isPaused ? colors.warning : colors.secondaryText },
-              ]}
-            >
-              {billingText}
-            </Text>
+            <Text style={[styles.rowBillingDate, { color: billingColor }]}>{billingText}</Text>
           </View>
         </Pressable>
       );
     },
-    [styles, colors]
+    [colors, getBillingColor, getBillingText]
   );
 
   const renderGridItem = useCallback(
     ({ item }: { item: (typeof filteredItems)[number] }) => {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
-      const billingText = getBillingText(isPaused, daysUntilBilling);
+      const isOnTrial = item.isOnTrial && !isPaused;
+      const billingText = getBillingText(isPaused, daysUntilBilling, isOnTrial);
+      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
+      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -259,24 +280,20 @@ export default function SubscriptionsHomeScreen() {
             {item.serviceName}
           </Text>
 
-          <CategoryBadge category={item.category} size="sm" style={{ alignSelf: 'center' }} />
+          <View style={[styles.badgeRow, styles.badgeRowCentered]}>
+            <CategoryBadge category={item.category} size="sm" />
+            {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+          </View>
 
           <Text style={[styles.gridCardPrice, { color: colors.text }]}>
             {formatMoney(item.amount, item.currency)}
           </Text>
 
-          <Text
-            style={[
-              styles.gridCardDate,
-              { color: isPaused ? colors.warning : colors.secondaryText },
-            ]}
-          >
-            {billingText}
-          </Text>
+          <Text style={[styles.gridCardDate, { color: billingColor }]}>{billingText}</Text>
         </Pressable>
       );
     },
-    [styles, colors]
+    [colors, getBillingColor, getBillingText]
   );
 
   const keyExtractor = useCallback((i: (typeof filteredItems)[number]) => i.id, []);
@@ -957,6 +974,15 @@ const styles = StyleSheet.create({
   rowMain: {
     flex: 1,
     gap: 6,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  badgeRowCentered: {
+    alignSelf: 'center',
+    justifyContent: 'center',
   },
   rowTitle: {
     color: AppColors.text,

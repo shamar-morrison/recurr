@@ -4,9 +4,11 @@ import {
   ArrowRight01Icon,
   ArrowUpRightIcon,
   Calendar03Icon,
+  CancelCircleIcon,
   Clock01Icon,
   Delete02Icon,
   DollarCircleIcon,
+  GiftIcon,
   HourglassIcon,
   ListViewIcon,
   NoteEditIcon,
@@ -41,14 +43,18 @@ import { useCustomServices } from '@/src/features/services/useCustomServices';
 import {
   useDeleteSubscriptionMutation,
   useSubscriptionQuery,
+  useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import {
   calculateSubscriptionDuration,
   calculateTotalSpent,
   countPaymentsMade,
   diffDays,
+  formatTrialCountdown,
   getLastPaymentDate,
+  getTrialInfo,
   nextBillingDate,
+  TRIAL_URGENT_DAYS,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -133,6 +139,7 @@ export default function SubscriptionDetailsScreen() {
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
   const deleteMutation = useDeleteSubscriptionMutation();
+  const upsertMutation = useUpsertSubscriptionMutation();
   const { customServices } = useCustomServices();
 
   const formatDate = useCallback(
@@ -172,8 +179,10 @@ export default function SubscriptionDetailsScreen() {
     const paymentCount = countPaymentsMade(subscription, now);
     const duration = calculateSubscriptionDuration(subscription, now);
     const lastPayment = getLastPaymentDate(subscription, now);
+    const trial = getTrialInfo(subscription, now);
 
     return {
+      trial,
       nextPayment,
       daysUntil,
       totalSpent,
@@ -227,6 +236,43 @@ export default function SubscriptionDetailsScreen() {
       ]
     );
   }, [subscription, deleteMutation]);
+
+  /**
+   * The user cancelled with the provider during the trial: archive it (kept
+   * but hidden, never billed) and turn its reminder off.
+   */
+  const handleCancelledTrial = useCallback(() => {
+    if (!subscription) return;
+    Alert.alert(
+      'Cancelled this trial?',
+      `${subscription.serviceName} will be removed from your list and its reminder turned off. Make sure you've cancelled with ${subscription.serviceName} too.`,
+      [
+        { text: 'Not yet', style: 'cancel' },
+        {
+          text: 'I cancelled it',
+          onPress: async () => {
+            try {
+              if (subscription.notificationId) {
+                await cancelNotification(subscription.notificationId);
+              }
+              await upsertMutation.mutateAsync({
+                ...subscription,
+                status: 'Archived',
+                isArchived: true,
+                notificationId: null,
+                snoozedUntil: null,
+              });
+              router.back();
+            } catch (e) {
+              console.log('[subscription-details] cancel trial failed', e);
+              const msg = e instanceof Error ? e.message : 'Unknown error';
+              Alert.alert(`Couldn't update`, msg);
+            }
+          },
+        },
+      ]
+    );
+  }, [subscription, upsertMutation]);
 
   const handleSeeAllPayments = useCallback(() => {
     router.push({
@@ -284,6 +330,9 @@ export default function SubscriptionDetailsScreen() {
 
   const isPaused = subscription.status === 'Paused';
   const statusColor = isPaused ? colors.warning : colors.positive;
+  const activeTrial = derivedData.trial?.active && !isPaused ? derivedData.trial : null;
+  const trialAccent =
+    activeTrial && activeTrial.daysLeft <= TRIAL_URGENT_DAYS ? colors.warning : colors.primary;
 
   const billingCycleLabel = getBillingCycleLabel(subscription.billingCycle);
 
@@ -317,6 +366,30 @@ export default function SubscriptionDetailsScreen() {
             )}
             <Text style={[styles.statusText, { color: statusColor }]}>{subscription.status}</Text>
           </View>
+
+          {activeTrial && (
+            <View
+              style={[
+                styles.trialBanner,
+                { backgroundColor: `${trialAccent}14`, borderColor: trialAccent },
+              ]}
+              testID="subscriptionDetailsTrialBanner"
+            >
+              <AppIcon icon={GiftIcon} color={trialAccent} size={20} />
+              <View style={styles.trialBannerText}>
+                <Text style={[styles.trialBannerTitle, { color: trialAccent }]}>
+                  {formatTrialCountdown(activeTrial.daysLeft)}
+                  {activeTrial.dayNumber && activeTrial.totalDays
+                    ? ` · Day ${activeTrial.dayNumber} of ${activeTrial.totalDays}`
+                    : ''}
+                </Text>
+                <Text style={[styles.trialBannerBody, { color: colors.text }]}>
+                  First charge {formatMoney(subscription.amount, subscription.currency)} on{' '}
+                  {formatDate(activeTrial.endsAt)}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Billing Information Section */}
@@ -352,7 +425,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={HourglassIcon} />}
               iconColor="#F59E0B"
               iconBg="#FEF3C7"
-              label="Due in"
+              label={activeTrial ? 'Trial ends in' : 'Due in'}
               value={
                 subscription.billingCycle === 'One-Time'
                   ? '—'
@@ -369,7 +442,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
-              label="Next payment"
+              label={activeTrial ? 'First charge' : 'Next payment'}
               value={
                 subscription.billingCycle === 'One-Time' ? '—' : formatDate(derivedData.nextPayment)
               }
@@ -409,7 +482,7 @@ export default function SubscriptionDetailsScreen() {
               iconColor="#06B6D4"
               iconBg="#CFFAFE"
               label="Subscribed for"
-              value={derivedData.duration.formatted}
+              value={activeTrial ? 'On free trial' : derivedData.duration.formatted}
             />
 
             <Divider colors={colors} />
@@ -422,6 +495,34 @@ export default function SubscriptionDetailsScreen() {
               label="Start date"
               value={formatDate(derivedData.startDate)}
             />
+
+            {derivedData.trial?.startedAt && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={GiftIcon} />}
+                  iconColor="#7C3AED"
+                  iconBg="#EDE9FE"
+                  label="Trial started"
+                  value={formatDate(derivedData.trial.startedAt)}
+                />
+              </>
+            )}
+
+            {derivedData.trial && !derivedData.trial.active && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={GiftIcon} />}
+                  iconColor="#7C3AED"
+                  iconBg="#EDE9FE"
+                  label="Trial ended"
+                  value={formatDate(derivedData.trial.endsAt)}
+                />
+              </>
+            )}
 
             {subscription.endDate && (
               <>
@@ -494,6 +595,21 @@ export default function SubscriptionDetailsScreen() {
               showChevron
             />
 
+            {activeTrial && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={CancelCircleIcon} />}
+                  iconColor="#D97706"
+                  iconBg="#FEF3C7"
+                  label="I cancelled this trial"
+                  onPress={handleCancelledTrial}
+                  showChevron
+                />
+              </>
+            )}
+
             <Divider colors={colors} />
 
             <Pressable
@@ -562,6 +678,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: BORDER_RADIUS.full,
+  },
+  trialBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: SPACING.md,
+    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: 1,
+  },
+  trialBannerText: {
+    flex: 1,
+    gap: 2,
+  },
+  trialBannerTitle: {
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.bold,
+  },
+  trialBannerBody: {
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.medium,
   },
   statusText: {
     fontSize: FONT_SIZE.sm,

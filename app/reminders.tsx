@@ -24,12 +24,14 @@ import { Button } from '@/src/components/ui/Button';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { StackHeader } from '@/src/components/ui/StackHeader';
+import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import {
   cancelNotification,
   isSnoozedActive,
+  latestTrialSnoozeTime,
   openAppNotificationSettings,
   scheduleSubscriptionReminder,
   snoozeSubscriptionReminder,
@@ -39,6 +41,7 @@ import {
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { getTrialInfo, TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import {
   useSubscriptionsQuery,
   useUpsertSubscriptionMutation,
@@ -333,6 +336,14 @@ export default function RemindersScreen() {
         Alert.alert('Invalid date', 'Please pick a future date to snooze until.');
         return;
       }
+      const trialLimit = latestTrialSnoozeTime(snoozeTarget);
+      if (trialLimit !== null && snoozeDate.getTime() > trialLimit) {
+        Alert.alert(
+          'Trial ends before then',
+          `${snoozeTarget.serviceName}'s free trial ends on ${formatSnoozedUntil(trialLimit + 60 * 60 * 1000)}. Pick an earlier date so you're reminded before you're charged.`
+        );
+        return;
+      }
       setIsSnoozing(true);
       try {
         const result = await withSnoozeLock(snoozeTarget.id, () =>
@@ -419,6 +430,8 @@ export default function RemindersScreen() {
   const renderItem = useCallback(
     ({ item }: { item: Subscription }) => {
       const snoozed = isSnoozedActive(item);
+      const trial = getTrialInfo(item);
+      const onTrial = Boolean(trial?.active) && item.status !== 'Paused';
       const busy = unsnoozeId === item.id;
       const dotColor = getCategoryColors(
         item.category,
@@ -443,6 +456,9 @@ export default function RemindersScreen() {
               <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]}>
                 {item.serviceName}
               </Text>
+              {onTrial && (
+                <TrialBadge urgent={(trial?.daysLeft ?? Infinity) <= TRIAL_URGENT_DAYS} />
+              )}
             </View>
 
             {snoozed && item.snoozedUntil ? (
@@ -502,6 +518,24 @@ export default function RemindersScreen() {
   );
 
   const keyExtractor = useCallback((item: Subscription) => item.id, []);
+
+  // Free trials: only offer snoozes that still fire before the trial converts.
+  const snoozeOptions = useMemo(() => {
+    if (!snoozeTarget) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit: null };
+    const trialLimit = latestTrialSnoozeTime(snoozeTarget);
+    if (trialLimit === null) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit };
+    const hour = snoozeTarget.reminderHour ?? 12;
+    const fireTime = (days: number) => {
+      const t = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      t.setHours(hour, 0, 0, 0);
+      return t.getTime();
+    };
+    return {
+      presets: SNOOZE_PRESETS.filter((p) => fireTime(p.days) <= trialLimit),
+      allowCustom: fireTime(1) <= trialLimit,
+      trialLimit,
+    };
+  }, [snoozeTarget]);
 
   const ListEmptyComponent = useMemo(
     () => (
@@ -697,7 +731,14 @@ export default function RemindersScreen() {
           }
         }}
       >
-        {SNOOZE_PRESETS.map((preset) => (
+        {snoozeOptions.trialLimit !== null && (
+          <Text style={[styles.trialSnoozeNote, { color: colors.secondaryText }]}>
+            {snoozeOptions.presets.length === 0 && !snoozeOptions.allowCustom
+              ? 'This free trial ends too soon to snooze. Cancel with the provider now if you don’t want to keep it.'
+              : `Free trial ends ${formatSnoozedUntil(snoozeOptions.trialLimit + 60 * 60 * 1000)}, so snoozes stay before then.`}
+          </Text>
+        )}
+        {snoozeOptions.presets.map((preset) => (
           <BaseModalListItem
             key={preset.label}
             label={isSnoozing ? `${preset.label}…` : preset.label}
@@ -707,21 +748,26 @@ export default function RemindersScreen() {
             }}
           />
         ))}
-        <BaseModalListItem
-          label="Custom date…"
-          disabled={isSnoozing}
-          onPress={() => {
-            setCustomDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
-            setShowCustomDatePicker(true);
-          }}
-        />
-        {showCustomDatePicker && (
+        {snoozeOptions.allowCustom && (
+          <BaseModalListItem
+            label="Custom date…"
+            disabled={isSnoozing}
+            onPress={() => {
+              setCustomDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
+              setShowCustomDatePicker(true);
+            }}
+          />
+        )}
+        {showCustomDatePicker && snoozeOptions.allowCustom && (
           <View style={styles.customDatePicker}>
             <DateTimePicker
               value={customDate}
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
               minimumDate={new Date(Date.now() + 24 * 60 * 60 * 1000)}
+              maximumDate={
+                snoozeOptions.trialLimit !== null ? new Date(snoozeOptions.trialLimit) : undefined
+              }
               onChange={(event: { type: string }, selectedDate?: Date) => {
                 if (Platform.OS !== 'ios') {
                   setShowCustomDatePicker(false);
@@ -784,6 +830,12 @@ function formatMoney(amount: number, currency: string): string {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  trialSnoozeNote: {
+    fontSize: FONT_SIZE.sm,
+    lineHeight: 18,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.md,
   },
   listContent: {
     padding: SPACING.lg,

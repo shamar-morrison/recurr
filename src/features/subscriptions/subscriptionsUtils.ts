@@ -4,6 +4,7 @@ import {
   Subscription,
   SubscriptionCategory,
   SubscriptionListItem,
+  TrialLength,
 } from '@/src/features/subscriptions/types';
 
 /**
@@ -28,8 +29,27 @@ export function buildSubscriptionPayload(
     status?: Subscription['status'];
     snoozedUntil?: number | null;
     notificationId?: string | null;
+    /** undefined preserves the existing value; null clears it. */
+    trialStartedAt?: number | null;
+    /** undefined preserves the existing value; null clears it. */
+    trialEndsAt?: number | null;
   }
 ) {
+  // Trials don't apply to one-time payments. Otherwise resolve "undefined =
+  // keep existing" so status-only writes (pause/resume) never drop a trial.
+  const isOneTime = base.billingCycle === 'One-Time';
+  const trialEndsAt = isOneTime
+    ? null
+    : base.trialEndsAt === undefined
+      ? (existing?.trialEndsAt ?? null)
+      : base.trialEndsAt;
+  const trialStartedAt =
+    trialEndsAt === null
+      ? null
+      : base.trialStartedAt === undefined
+        ? (existing?.trialStartedAt ?? null)
+        : base.trialStartedAt;
+
   return {
     id: existing?.id,
     userId: existing?.userId ?? userId,
@@ -40,7 +60,8 @@ export function buildSubscriptionPayload(
     billingCycle: base.billingCycle,
     billingDay: base.billingDay,
     notes: base.notes,
-    startDate: base.startDate,
+    // Invariant: a trial's first charge is the billing anchor.
+    startDate: trialEndsAt ?? base.startDate,
     endDate: base.endDate,
     paymentMethod: base.paymentMethod,
     reminderDays: base.reminderDays ?? null,
@@ -49,6 +70,8 @@ export function buildSubscriptionPayload(
     snoozedUntil:
       base.snoozedUntil === undefined ? (existing?.snoozedUntil ?? null) : base.snoozedUntil,
     notificationId: base.notificationId ?? null,
+    trialStartedAt,
+    trialEndsAt,
     isArchived: false,
     status: base.status ?? (existing?.isArchived ? 'Archived' : 'Active'),
   };
@@ -263,7 +286,87 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     nextBillingDateISO: next.toISOString(),
     nextBillingInDays: diffDays(now, next),
     status,
+    isOnTrial: getTrialInfo(sub, now)?.active ?? false,
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Free Trial Utilities
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface TrialInfo {
+  /** True until the end of the day the trial ends (the first charge day). */
+  active: boolean;
+  endsAt: Date;
+  startedAt: Date | null;
+  /** Whole days until the first charge (0 on the day itself, never negative). */
+  daysLeft: number;
+  /** Trial length in days, when the start is known. */
+  totalDays: number | null;
+  /** 1-based day of the trial today, clamped to [1, totalDays]; null if unknown. */
+  dayNumber: number | null;
+}
+
+/**
+ * Derive trial state for a subscription, or null if it never had a trial.
+ * One-time payments never have trials.
+ */
+export function getTrialInfo(
+  sub: Pick<Subscription, 'trialEndsAt' | 'trialStartedAt' | 'billingCycle'>,
+  now: Date = new Date()
+): TrialInfo | null {
+  if (typeof sub.trialEndsAt !== 'number' || sub.billingCycle === 'One-Time') return null;
+
+  const endsAt = new Date(sub.trialEndsAt);
+  endsAt.setHours(0, 0, 0, 0);
+  const startedAt = typeof sub.trialStartedAt === 'number' ? new Date(sub.trialStartedAt) : null;
+  startedAt?.setHours(0, 0, 0, 0);
+
+  const untilEnd = diffDays(now, endsAt);
+  const totalDays = startedAt ? Math.max(1, diffDays(startedAt, endsAt)) : null;
+  const dayNumber =
+    startedAt && totalDays !== null
+      ? Math.min(totalDays, Math.max(1, diffDays(startedAt, now) + 1))
+      : null;
+
+  return {
+    active: untilEnd >= 0,
+    endsAt,
+    startedAt,
+    daysLeft: Math.max(0, untilEnd),
+    totalDays,
+    dayNumber,
+  };
+}
+
+/** Trials ending within this many days are highlighted as urgent. */
+export const TRIAL_URGENT_DAYS = 3;
+
+/** "Trial ends today" / "Trial ends tomorrow" / "Trial ends in N days". */
+export function formatTrialCountdown(daysLeft: number): string {
+  if (daysLeft <= 0) return 'Trial ends today';
+  if (daysLeft === 1) return 'Trial ends tomorrow';
+  return `Trial ends in ${daysLeft} days`;
+}
+
+/**
+ * Compute the trial end (first charge) date from its start and a length.
+ * Month lengths clamp to the target month's last day (Jan 31 + 1 month ->
+ * Feb 28/29) rather than overflowing into the next month.
+ */
+export function computeTrialEnd(start: Date, length: TrialLength): Date {
+  const end = new Date(start);
+  end.setHours(0, 0, 0, 0);
+  if ('days' in length) {
+    end.setDate(end.getDate() + length.days);
+    return end;
+  }
+  const day = end.getDate();
+  end.setDate(1);
+  end.setMonth(end.getMonth() + length.months);
+  const lastDay = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
+  end.setDate(Math.min(day, lastDay));
+  return end;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

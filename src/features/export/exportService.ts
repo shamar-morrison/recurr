@@ -61,6 +61,9 @@ const CSV_HEADERS = [
   'Reminder Hour (24h)',
   'Created At',
   'Updated At',
+  // Appended (not inserted) so existing column positions stay stable.
+  'Trial Started',
+  'Trial Ends',
 ];
 
 /**
@@ -91,6 +94,8 @@ export function generateCSV(subscriptions: Subscription[], dateFormat: DateForma
       escapeCSV(sub.reminderHour ?? ''),
       escapeCSV(formatTimestamp(sub.createdAt, dateFormat, true)),
       escapeCSV(formatTimestamp(sub.updatedAt, dateFormat, true)),
+      escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
+      escapeCSV(formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)),
     ];
     rows.push(row.join(','));
   }
@@ -116,8 +121,12 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
   }
 
   // Table header
-  lines.push('| Service | Category | Amount | Billing Cycle | Billing Day | Payment Method |');
-  lines.push('|---------|----------|--------|---------------|-------------|----------------|');
+  lines.push(
+    '| Service | Category | Amount | Billing Cycle | Billing Day | Payment Method | Trial Ends |'
+  );
+  lines.push(
+    '|---------|----------|--------|---------------|-------------|----------------|------------|'
+  );
 
   // Table rows
   for (const sub of subscriptions) {
@@ -131,6 +140,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
       escapeCell(sub.billingCycle),
       escapeCell(sub.billingDay),
       escapeCell(sub.paymentMethod ?? '-'),
+      escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString() : '-'),
     ];
     lines.push(`| ${row.join(' | ')} |`);
   }

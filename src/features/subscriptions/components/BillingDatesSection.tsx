@@ -20,6 +20,8 @@ interface BillingDatesSectionProps {
   normalizeToMidnight: (date: Date) => Date;
   disabled?: boolean;
   dateError?: string | null;
+  /** On a free trial the trial end is the first charge, so billing day and start date are hidden. */
+  isTrial?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export function BillingDatesSection({
   normalizeToMidnight,
   disabled = false,
   dateError,
+  isTrial = false,
 }: BillingDatesSectionProps) {
   const { colors } = useTheme();
   const [showStartDatePicker, setShowStartDatePicker] = useState(false);
@@ -103,56 +106,60 @@ export function BillingDatesSection({
 
   return (
     <>
-      {/* Billing Day */}
-      <FormSection
-        label="Billing day"
-        helperText="Day of month (1–31). We'll calculate the next renewal date."
-      >
-        <TextInput
-          value={billingDayText}
-          onChangeText={onBillingDayChange}
-          keyboardType={Platform.OS === 'web' ? 'default' : 'number-pad'}
-          placeholder="1"
-          placeholderTextColor={colors.secondaryText}
-          maxLength={2}
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.card,
-              borderColor: billingDayError ? AppColors.negative : colors.border,
-              color: colors.text,
-            },
-            disabled && styles.disabledInput,
-          ]}
-          editable={!disabled}
-          testID="subscriptionEditorBillingDay"
-        />
-        {billingDayError && <Text style={styles.errorText}>{billingDayError}</Text>}
-      </FormSection>
+      {!isTrial && (
+        <>
+          {/* Billing Day */}
+          <FormSection
+            label="Billing day"
+            helperText="Day of month (1–31). We'll calculate the next renewal date."
+          >
+            <TextInput
+              value={billingDayText}
+              onChangeText={onBillingDayChange}
+              keyboardType={Platform.OS === 'web' ? 'default' : 'number-pad'}
+              placeholder="1"
+              placeholderTextColor={colors.secondaryText}
+              maxLength={2}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: billingDayError ? AppColors.negative : colors.border,
+                  color: colors.text,
+                },
+                disabled && styles.disabledInput,
+              ]}
+              editable={!disabled}
+              testID="subscriptionEditorBillingDay"
+            />
+            {billingDayError && <Text style={styles.errorText}>{billingDayError}</Text>}
+          </FormSection>
 
-      {/* Start Date */}
-      <FormSection label="Start date">
-        <Pressable
-          style={[
-            styles.dateInput,
-            { backgroundColor: colors.card, borderColor: colors.border },
-            disabled && styles.disabledInput,
-          ]}
-          onPress={() => setShowStartDatePicker(true)}
-          disabled={disabled}
-          testID="subscriptionEditorStartDate"
-        >
-          <Text style={[styles.dateText, { color: colors.text }]}>{formatDate(startDate)}</Text>
-        </Pressable>
-        {showStartDatePicker && (
-          <DateTimePicker
-            value={startDate}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={handleStartDateChange}
-          />
-        )}
-      </FormSection>
+          {/* Start Date */}
+          <FormSection label="Start date">
+            <Pressable
+              style={[
+                styles.dateInput,
+                { backgroundColor: colors.card, borderColor: colors.border },
+                disabled && styles.disabledInput,
+              ]}
+              onPress={() => setShowStartDatePicker(true)}
+              disabled={disabled}
+              testID="subscriptionEditorStartDate"
+            >
+              <Text style={[styles.dateText, { color: colors.text }]}>{formatDate(startDate)}</Text>
+            </Pressable>
+            {showStartDatePicker && (
+              <DateTimePicker
+                value={startDate}
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleStartDateChange}
+              />
+            )}
+          </FormSection>
+        </>
+      )}
 
       {/* End Date - uses custom header with Clear button */}
       <View style={styles.section}>
