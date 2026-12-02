@@ -44,7 +44,7 @@ import {
   PriceChangeDecision,
   PriceChangeModal,
 } from '@/src/features/subscriptions/components/PriceChangeModal';
-import { applyPriceChange } from '@/src/features/subscriptions/priceHistory';
+import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
@@ -940,6 +940,7 @@ export default function SubscriptionEditorScreen() {
           oldPriceLabel={formatMoney(form.existing.amount, form.existing.currency)}
           newPriceLabel={formatMoney(form.amount, form.currency)}
           options={form.priceChangeOptions}
+          correctionSince={correctionStartDate(form.existing)}
           formatDate={formatDate}
           onConfirm={answerPriceQuestion}
           onCancel={() => answerPriceQuestion(null)}

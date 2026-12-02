@@ -17,6 +17,7 @@ import {
   generatePaymentHistory,
   PaymentHistoryEntry,
 } from '@/src/features/subscriptions/subscriptionsUtils';
+import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const Separator = () => <View style={styles.separator} />;
@@ -56,15 +57,12 @@ export default function PaymentHistoryScreen() {
     return { pastPayments: past, futurePayments: future };
   }, [payments]);
 
-  // The first payment at each new price (one per recorded price change).
-  const newPriceDates = useMemo(() => {
-    const dates = new Set<number>();
-    for (const change of subscription?.priceHistory ?? []) {
-      const first = payments.find((p) => p.date.getTime() >= change.until);
-      if (first) dates.add(first.date.getTime());
-    }
-    return dates;
-  }, [payments, subscription?.priceHistory]);
+  // The first payment at each new price, found from the billing schedule
+  // (the list above is capped, so it can't be scanned for this).
+  const newPriceDates = useMemo(
+    () => (subscription ? newPriceChargeDates(subscription, payments) : new Set<number>()),
+    [payments, subscription]
+  );
 
   // Combine past and future payments for the FlatList (must be above early returns)
   const combinedPayments = useMemo(

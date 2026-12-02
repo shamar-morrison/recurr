@@ -114,3 +114,30 @@ describe('PriceChangeModal', () => {
     expect(onCancel).toHaveBeenCalled();
   });
 });
+
+describe('PriceChangeModal correction wording', () => {
+  it('says only payments since the current price started change when history exists', async () => {
+    await render(
+      <PriceChangeModal
+        visible
+        oldPriceLabel="$15.49"
+        newPriceLabel="$17.99"
+        options={OPTIONS}
+        correctionSince={d(2026, 1, 10)}
+        formatDate={fmt}
+        onConfirm={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+    expect(
+      screen.getByText(
+        '$15.49 was wrong. Payments since 1/10/2026 become $17.99. Earlier recorded prices are kept.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('says all past payments change when there is no history', async () => {
+    await open();
+    expect(screen.getByText('$15.49 was wrong. All past payments become $17.99.')).toBeTruthy();
+  });
+});

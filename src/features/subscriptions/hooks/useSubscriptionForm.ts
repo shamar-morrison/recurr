@@ -9,7 +9,11 @@ import {
   useSubscriptionQuery,
   useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
-import { clampBillingDay, computeTrialEnd } from '@/src/features/subscriptions/subscriptionsUtils';
+import {
+  clampBillingDay,
+  computeTrialEnd,
+  nthBillingDate,
+} from '@/src/features/subscriptions/subscriptionsUtils';
 import {
   BillingCycle,
   DEFAULT_TRIAL_REMINDER_DAYS,
@@ -264,38 +268,20 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     }
 
     // Check that end date is at least one billing cycle after start date
-    const minEndDate = new Date(anchor);
-    let cycleName = '';
-
-    switch (billingCycle) {
-      case 'Weekly':
-        minEndDate.setDate(minEndDate.getDate() + 7);
-        cycleName = 'one week';
-        break;
-      case 'Bi-weekly':
-        minEndDate.setDate(minEndDate.getDate() + 14);
-        cycleName = 'two weeks';
-        break;
-      case 'Monthly':
-        minEndDate.setMonth(minEndDate.getMonth() + 1);
-        cycleName = 'one month';
-        break;
-      case 'Quarterly':
-        minEndDate.setMonth(minEndDate.getMonth() + 3);
-        cycleName = 'three months';
-        break;
-      case 'Semiannual':
-        minEndDate.setMonth(minEndDate.getMonth() + 6);
-        cycleName = 'six months';
-        break;
-      case 'Yearly':
-        minEndDate.setFullYear(minEndDate.getFullYear() + 1);
-        cycleName = 'one year';
-        break;
-      case 'One-Time':
-        // No minimum duration for one-time payments
-        return null;
-    }
+    // ("one cycle" = the second charge on the shared schedule, so month-end
+    // starts clamp: Jan 31 + one month = Feb 28, not Mar 3).
+    const CYCLE_NAMES: Record<Exclude<BillingCycle, 'One-Time'>, string> = {
+      Weekly: 'one week',
+      'Bi-weekly': 'two weeks',
+      Monthly: 'one month',
+      Quarterly: 'three months',
+      Semiannual: 'six months',
+      Yearly: 'one year',
+    };
+    // No minimum duration for one-time payments
+    if (billingCycle === 'One-Time') return null;
+    const cycleName = CYCLE_NAMES[billingCycle];
+    const minEndDate = nthBillingDate(anchor, billingCycle, 1);
 
     if (endDate < minEndDate) {
       return `End date must be at least ${cycleName} after ${trialActive ? 'the first charge' : 'start date'}.`;

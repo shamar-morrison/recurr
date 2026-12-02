@@ -1,7 +1,9 @@
 import {
   billingAnchor,
   countPaymentsMade,
+  firstChargeDate,
   nextBillingDate,
+  PaymentHistoryEntry,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { PriceHistoryEntry, Subscription } from '@/src/features/subscriptions/types';
 
@@ -58,16 +60,21 @@ export function priceChangeOptions(
   const hasPastPayments = countPaymentsMade(sub, now) > 0;
   const shouldAsk = sub.billingCycle !== 'One-Time' && hasPastPayments;
 
+  const history = sub.priceHistory ?? [];
+  const lastChange = history.length ? midnight(history[history.length - 1].until) : null;
+
   let nextCharge: Date | null = null;
   if (sub.billingCycle !== 'One-Time') {
     const next = nextBillingDate(now, sub.billingCycle, anchor);
     const ended = sub.endDate !== undefined && next.getTime() > midnight(sub.endDate).getTime();
-    nextCharge = ended ? null : next;
+    // A change may never take effect before the previous one (history must
+    // stay chronological), e.g. after a schedule edit moved the next charge
+    // earlier than a change recorded "from the next charge".
+    const beforeLastChange = lastChange !== null && next.getTime() < lastChange.getTime();
+    nextCharge = ended || beforeLastChange ? null : next;
   }
 
-  const history = sub.priceHistory ?? [];
-  const lastChange = history.length ? midnight(history[history.length - 1].until) : null;
-  const afterFirstCharge = addDays(anchor, 1);
+  const afterFirstCharge = addDays(firstChargeDate(sub), 1);
   const earliest =
     lastChange && lastChange.getTime() > afterFirstCharge.getTime() ? lastChange : afterFirstCharge;
 
@@ -140,7 +147,7 @@ export interface PricePeriod {
 export function priceTimeline(sub: PricedSubscription): PricePeriod[] {
   const history = sub.priceHistory ?? [];
   const periods: PricePeriod[] = [];
-  let from = billingAnchor(sub);
+  let from = firstChargeDate(sub);
   for (const entry of history) {
     const until = midnight(entry.until);
     periods.push({ amount: entry.amount, currency: entry.currency, from, until });
@@ -148,4 +155,36 @@ export function priceTimeline(sub: PricedSubscription): PricePeriod[] {
   }
   periods.push({ amount: sub.amount, currency: sub.currency, from, until: null });
   return periods.reverse();
+}
+
+/**
+ * When the current price started applying, i.e. what "Fix a mistake"
+ * rewrites: payments since the last recorded change. Null when the price
+ * never changed (a correction then rewrites every past payment). Earlier
+ * recorded prices are deliberate and are kept.
+ */
+export function correctionStartDate(sub: Pick<Subscription, 'priceHistory'>): Date | null {
+  const history = sub.priceHistory ?? [];
+  return history.length ? midnight(history[history.length - 1].until) : null;
+}
+
+/**
+ * Dates (epoch ms) of the first charge at each new price, limited to the
+ * charges in `payments`. Found from the billing schedule, not by scanning
+ * `payments`, which may be a capped subset: a change whose first charge
+ * isn't shown is simply not marked (never moved to a later payment).
+ */
+export function newPriceChargeDates(
+  sub: PricedSubscription,
+  payments: Pick<PaymentHistoryEntry, 'date'>[]
+): Set<number> {
+  const marked = new Set<number>();
+  if (sub.billingCycle === 'One-Time') return marked;
+  const shown = new Set(payments.map((p) => p.date.getTime()));
+  const anchor = billingAnchor(sub);
+  for (const change of sub.priceHistory ?? []) {
+    const first = nextBillingDate(new Date(change.until), sub.billingCycle, anchor).getTime();
+    if (shown.has(first)) marked.add(first);
+  }
+  return marked;
 }

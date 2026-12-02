@@ -77,3 +77,32 @@ describe('useSubscriptionForm: price changes', () => {
     expect(result.current.priceChangeOptions).toBeNull();
   });
 });
+
+describe('useSubscriptionForm: end date minimum (month-end)', () => {
+  it('accepts an end date on the clamped second charge (Jan 31 -> Feb 28)', async () => {
+    const { result } = await setup(null);
+    await act(async () => {
+      result.current.setStartDate(d(2026, 1, 31));
+      result.current.setEndDate(d(2026, 2, 28));
+    });
+    expect(result.current.dateError).toBeNull();
+    await act(async () => result.current.setEndDate(d(2026, 2, 27)));
+    expect(result.current.dateError).toBe('End date must be at least one month after start date.');
+  });
+
+  it('applies the same clamping to quarterly and yearly cycles', async () => {
+    const { result } = await setup(null);
+    await act(async () => {
+      result.current.setBillingCycle('Quarterly');
+      result.current.setStartDate(d(2025, 11, 30));
+      result.current.setEndDate(d(2026, 2, 28));
+    });
+    expect(result.current.dateError).toBeNull();
+    await act(async () => {
+      result.current.setBillingCycle('Yearly');
+      result.current.setStartDate(d(2024, 2, 29));
+      result.current.setEndDate(d(2025, 2, 28));
+    });
+    expect(result.current.dateError).toBeNull();
+  });
+});

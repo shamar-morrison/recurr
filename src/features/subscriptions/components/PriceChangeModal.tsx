@@ -16,6 +16,8 @@ interface PriceChangeModalProps {
   oldPriceLabel: string;
   newPriceLabel: string;
   options: PriceChangeOptions;
+  /** When the current price started (null = never changed): what a correction rewrites. */
+  correctionSince?: Date | null;
   formatDate: (date: Date) => string;
   onConfirm: (decision: PriceChangeDecision) => void;
   onCancel: () => void;
@@ -31,6 +33,7 @@ export function PriceChangeModal({
   oldPriceLabel,
   newPriceLabel,
   options,
+  correctionSince = null,
   formatDate,
   onConfirm,
   onCancel,
@@ -110,7 +113,11 @@ export function PriceChangeModal({
           )}
           <BaseModalListItem
             label="Fix a mistake"
-            sublabel={`${oldPriceLabel} was wrong. All past payments become ${newPriceLabel}.`}
+            sublabel={
+              correctionSince
+                ? `${oldPriceLabel} was wrong. Payments since ${formatDate(correctionSince)} become ${newPriceLabel}. Earlier recorded prices are kept.`
+                : `${oldPriceLabel} was wrong. All past payments become ${newPriceLabel}.`
+            }
             onPress={() => onConfirm({ kind: 'correction' })}
             testID="priceChangeCorrection"
           />

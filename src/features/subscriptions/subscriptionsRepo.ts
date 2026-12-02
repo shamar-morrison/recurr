@@ -41,7 +41,8 @@ function normalizePriceHistory(raw: unknown): PriceHistoryEntry[] {
         typeof (e as PriceHistoryEntry).amount === 'number' &&
         Number.isFinite((e as PriceHistoryEntry).amount) &&
         typeof (e as PriceHistoryEntry).currency === 'string' &&
-        typeof (e as PriceHistoryEntry).until === 'number'
+        typeof (e as PriceHistoryEntry).until === 'number' &&
+        Number.isFinite((e as PriceHistoryEntry).until)
     )
     .map((e) => ({ amount: e.amount, currency: e.currency, until: e.until }))
     .sort((a, b) => a.until - b.until);

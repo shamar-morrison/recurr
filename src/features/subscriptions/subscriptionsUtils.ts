@@ -226,6 +226,32 @@ export function billingAnchor(
   return anchor;
 }
 
+/**
+ * How many scheduled charges come before the first one that was actually
+ * paid. Legacy rows (no start date) anchor to their billing day, which can
+ * fall before createdAt (e.g. Jan 31 for a row created Feb 2): those
+ * earlier charges belong to the schedule but were never paid, so history,
+ * payment counts and totals start at createdAt. Rows with a start date
+ * count from it.
+ */
+function unpaidLeadingCharges(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle'>,
+  anchor: Date
+): number {
+  if (sub.startDate || sub.billingCycle === 'One-Time') return 0;
+  const created = midnight(new Date(sub.createdAt));
+  const dayBefore = new Date(created.getFullYear(), created.getMonth(), created.getDate() - 1);
+  return chargesOnOrBefore(anchor, sub.billingCycle, dayBefore);
+}
+
+/** The first charge that counts as paid (see unpaidLeadingCharges). */
+export function firstChargeDate(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle' | 'billingDay'>
+): Date {
+  const anchor = billingAnchor(sub);
+  return nthBillingDate(anchor, sub.billingCycle, unpaidLeadingCharges(sub, anchor));
+}
+
 /** The first charge on or after `from`'s calendar day. */
 export function nextBillingDate(from: Date, cycle: BillingCycle, anchor: Date): Date {
   // One-Time subscriptions don't recur
@@ -414,8 +440,9 @@ export function generatePaymentHistory(
 
   const entries: PaymentHistoryEntry[] = [];
 
-  // Past payments: charges 0..k on or before today (and the end date)
-  let n = 0;
+  // Past payments: charges on or before today (and the end date), starting
+  // at the first paid charge
+  let n = unpaidLeadingCharges(sub, anchor);
   while (entries.length < maxPastCount) {
     const date = nthBillingDate(anchor, cycle, n);
     if (date.getTime() > today.getTime() || !withinEnd(date)) break;
@@ -465,7 +492,8 @@ export function countPaymentsMade(
     const end = midnight(new Date(sub.endDate));
     if (end.getTime() < last.getTime()) last = end;
   }
-  return chargesOnOrBefore(anchor, sub.billingCycle, last);
+  const unpaid = unpaidLeadingCharges(sub, anchor);
+  return Math.max(0, chargesOnOrBefore(anchor, sub.billingCycle, last) - unpaid);
 }
 
 /**
@@ -519,5 +547,6 @@ export function calculateSubscriptionDuration(
 export function getLastPaymentDate(sub: Subscription, now: Date = new Date()): Date | null {
   const count = countPaymentsMade(sub, now);
   if (count === 0) return null;
-  return nthBillingDate(billingAnchor(sub), sub.billingCycle, count - 1);
+  const anchor = billingAnchor(sub);
+  return nthBillingDate(anchor, sub.billingCycle, unpaidLeadingCharges(sub, anchor) + count - 1);
 }

@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   applyPriceChange,
+  correctionStartDate,
   isValidEffectiveDate,
+  newPriceChargeDates,
   priceChangeOptions,
   priceTimeline,
   undoLastPriceChange,
@@ -186,6 +188,18 @@ describe('persistence', () => {
     expect((await getSubscription('user-1', saved.id))?.priceHistory).toEqual(history);
   });
 
+  it('drops entries whose boundary is not a finite date', async () => {
+    const { id: _id, ...input } = netflix({
+      priceHistory: [
+        { amount: 9.99, currency: 'USD', until: Infinity },
+        { amount: 9.99, currency: 'USD', until: Number.NaN },
+      ],
+    });
+    const saved = await upsertSubscription('user-1', input);
+    expect(saved.priceHistory).toEqual([]);
+    expect((await getSubscription('user-1', saved.id))?.priceHistory).toEqual([]);
+  });
+
   it('reads rows without history as [] and drops malformed entries', async () => {
     const { id: _id, ...input } = netflix({
       priceHistory: [
@@ -215,5 +229,46 @@ describe('persistence', () => {
     expect(
       buildSubscriptionPayload(existing, 'u', { ...base, priceHistory: [] }).priceHistory
     ).toEqual([]);
+  });
+});
+
+describe('review fixes', () => {
+  it('marks the first charge at a new price from the schedule, not a capped list', () => {
+    // Monthly since 2010; a change on Jan 10 2025; history capped at 100 past payments.
+    const sub = netflix({
+      startDate: localDate(2010, 1, 10),
+      amount: 17.99,
+      priceHistory: [{ amount: 15.49, currency: 'USD', until: localDate(2025, 1, 10) }],
+    });
+    const now = new Date(localDate(2026, 1, 15, 10));
+    const payments = generatePaymentHistory(sub, { now, futureCount: 12, maxPastCount: 100 });
+    // The real first charge at the new price (Jan 10 2025) isn't in the capped list,
+    // so nothing must be marked, and certainly not the next upcoming payment.
+    expect(newPriceChargeDates(sub, payments).size).toBe(0);
+
+    const all = generatePaymentHistory(sub, { now, futureCount: 1, maxPastCount: 1000 });
+    expect([...newPriceChargeDates(sub, all)]).toEqual([localDate(2025, 1, 10)]);
+  });
+
+  it('never offers or accepts a "next charge" before the last recorded change', () => {
+    // A change is already recorded from Apr 10 (future); the schedule now
+    // puts the next charge on Mar 20 (e.g. after a start-date edit).
+    const sub = netflix({
+      startDate: localDate(2025, 1, 20),
+      priceHistory: [{ amount: 13.99, currency: 'USD', until: localDate(2026, 4, 10) }],
+    });
+    const opts = priceChangeOptions(sub, NOW);
+    expect(opts.nextCharge).toBeNull();
+    expect(isValidEffectiveDate(sub, d(2026, 3, 20), NOW)).toBe(false);
+    expect(applyPriceChange(sub, d(2026, 3, 20), NOW)).toBeNull();
+  });
+
+  it('describes what a correction changes (current period only)', () => {
+    const sub = netflix({
+      amount: 17.99,
+      priceHistory: [{ amount: 15.49, currency: 'USD', until: localDate(2026, 1, 10) }],
+    });
+    expect(correctionStartDate(sub)).toEqual(d(2026, 1, 10));
+    expect(correctionStartDate(netflix())).toBeNull(); // no history: every past payment
   });
 });

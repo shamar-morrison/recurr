@@ -126,3 +126,30 @@ describe('end dates and old subscriptions', () => {
     expect(getLastPaymentDate(sub, d(2026, 3, 30))?.getDay()).toBe(1); // still a Monday
   });
 });
+
+describe('legacy rows without a start date', () => {
+  // createdAt Feb 2 2026, billing day 31: the schedule anchors on Jan 31 so
+  // later charges land on month-ends, but nothing before creation is paid.
+  const legacy = makeSubscription({
+    startDate: undefined,
+    createdAt: localDate(2026, 2, 2),
+    billingDay: 31,
+    amount: 10,
+  });
+
+  it('does not count a charge dated before the row was created', () => {
+    const now = d(2026, 2, 28);
+    expect(countPaymentsMade(legacy, now)).toBe(1); // Feb 28 only
+    expect(pastDates(legacy, now)).toEqual([d(2026, 2, 28)]);
+    expect(getLastPaymentDate(legacy, now)).toEqual(d(2026, 2, 28));
+  });
+
+  it('has no payments before its first charge after creation', () => {
+    expect(countPaymentsMade(legacy, d(2026, 2, 10))).toBe(0);
+    expect(getLastPaymentDate(legacy, d(2026, 2, 10))).toBeNull();
+  });
+
+  it('keeps the next-charge schedule unchanged', () => {
+    expect(new Date(toListItem(legacy, d(2026, 3, 5)).nextBillingDateISO)).toEqual(d(2026, 3, 31));
+  });
+});
