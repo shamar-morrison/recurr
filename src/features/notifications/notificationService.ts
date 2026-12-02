@@ -863,8 +863,10 @@ export function setupNotificationHandler(): () => void {
 }
 
 /**
- * Reschedule all reminders for active subscriptions
- * Call this when app opens to ensure reminders are up to date
+ * Cancel every scheduled notification and reschedule reminders from scratch.
+ * Not used by the app: it wipes active snoozes and doesn't persist the new
+ * notification ids. To keep reminders scheduled, use topUpReminders
+ * (reminderTopUp.ts), which only fills in reminders that have fired.
  */
 export async function rescheduleAllReminders(
   subscriptions: Subscription[],
