@@ -24,12 +24,16 @@ import { Button } from '@/src/components/ui/Button';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { StackHeader } from '@/src/components/ui/StackHeader';
+import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import {
   cancelNotification,
+  hasUpcomingReminder,
   isSnoozedActive,
+  latestTrialSnoozeTime,
+  snoozeDaysFitTrial,
   openAppNotificationSettings,
   scheduleSubscriptionReminder,
   snoozeSubscriptionReminder,
@@ -37,8 +41,10 @@ import {
   withSnoozeLock,
 } from '@/src/features/notifications/notificationService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { getTrialInfo, TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import {
   useSubscriptionsQuery,
   useUpsertSubscriptionMutation,
@@ -254,6 +260,18 @@ export default function RemindersScreen() {
                 target.reminderDays,
                 target.reminderHour ?? 12
               );
+              if (
+                !notificationId &&
+                !(await hasUpcomingReminder(target, target.reminderDays, target.reminderHour ?? 12))
+              ) {
+                // Nothing to replace it with (e.g. this trial's warning was
+                // already delivered): just clear the expired snooze.
+                if (target.notificationId) {
+                  await cancelNotification(target.notificationId);
+                }
+                await upsertAsync({ ...target, notificationId: null, snoozedUntil: null });
+                return;
+              }
               if (!notificationId) {
                 // Reschedule failed (e.g. permissions revoked): keep the row
                 // untouched so a later run retries instead of dropping the
@@ -307,6 +325,14 @@ export default function RemindersScreen() {
 
   const handleSnoozeDays = useCallback(
     async (subscription: Subscription, days: number) => {
+      // Re-check at tap time: the option may have been offered before midnight.
+      if (!snoozeDaysFitTrial(subscription, days)) {
+        Alert.alert(
+          'Trial ends before then',
+          `${subscription.serviceName}'s free trial ends too soon for that snooze. Pick a shorter one so you're reminded before you're charged.`
+        );
+        return;
+      }
       setIsSnoozing(true);
       try {
         // Guarded: shares the in-flight lock with the tray action handler,
@@ -331,6 +357,14 @@ export default function RemindersScreen() {
       snoozeDate.setHours(hour, 0, 0, 0);
       if (snoozeDate.getTime() <= Date.now()) {
         Alert.alert('Invalid date', 'Please pick a future date to snooze until.');
+        return;
+      }
+      const trialLimit = latestTrialSnoozeTime(snoozeTarget);
+      if (trialLimit !== null && snoozeDate.getTime() > trialLimit) {
+        Alert.alert(
+          'Trial ends before then',
+          `${snoozeTarget.serviceName}'s free trial ends on ${formatSnoozedUntil(trialLimit + 60 * 60 * 1000)}. Pick an earlier date so you're reminded before you're charged.`
+        );
         return;
       }
       setIsSnoozing(true);
@@ -387,6 +421,22 @@ export default function RemindersScreen() {
             fresh.reminderDays,
             fresh.reminderHour ?? 12
           );
+          if (
+            !notificationId &&
+            !(await hasUpcomingReminder(fresh, fresh.reminderDays, fresh.reminderHour ?? 12))
+          ) {
+            // Nothing to restore (e.g. this trial's warning was already
+            // delivered): un-snoozing just clears the snooze.
+            if (fresh.notificationId) {
+              await cancelNotification(fresh.notificationId);
+            }
+            await upsertMutation.mutateAsync({
+              ...fresh,
+              notificationId: null,
+              snoozedUntil: null,
+            });
+            return;
+          }
           if (!notificationId) {
             Alert.alert(
               'Could not reschedule',
@@ -419,6 +469,8 @@ export default function RemindersScreen() {
   const renderItem = useCallback(
     ({ item }: { item: Subscription }) => {
       const snoozed = isSnoozedActive(item);
+      const trial = getTrialInfo(item);
+      const onTrial = Boolean(trial?.active) && item.status !== 'Paused';
       const busy = unsnoozeId === item.id;
       const dotColor = getCategoryColors(
         item.category,
@@ -440,9 +492,12 @@ export default function RemindersScreen() {
           <View style={styles.rowMain}>
             <View style={styles.titleRow}>
               <View style={[styles.categoryDot, { backgroundColor: dotColor }]} />
-              <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]}>
+              <Text style={[styles.rowTitle, { color: colors.text, flex: 1 }]} numberOfLines={1}>
                 {item.serviceName}
               </Text>
+              {onTrial && (
+                <TrialBadge urgent={(trial?.daysLeft ?? Infinity) <= TRIAL_URGENT_DAYS} />
+              )}
             </View>
 
             {snoozed && item.snoozedUntil ? (
@@ -502,6 +557,22 @@ export default function RemindersScreen() {
   );
 
   const keyExtractor = useCallback((item: Subscription) => item.id, []);
+
+  // Free trials: only offer snoozes that still fire before the trial converts.
+  // Re-evaluated on a new day too: options offered before midnight may no
+  // longer fit before the trial deadline after it.
+  const dayKey = useDayKey();
+  const snoozeOptions = useMemo(() => {
+    if (!snoozeTarget) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit: null };
+    const trialLimit = latestTrialSnoozeTime(snoozeTarget);
+    if (trialLimit === null) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit };
+    return {
+      presets: SNOOZE_PRESETS.filter((p) => snoozeDaysFitTrial(snoozeTarget, p.days)),
+      allowCustom: snoozeDaysFitTrial(snoozeTarget, 1),
+      trialLimit,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey invalidates "now"
+  }, [snoozeTarget, dayKey]);
 
   const ListEmptyComponent = useMemo(
     () => (
@@ -697,7 +768,14 @@ export default function RemindersScreen() {
           }
         }}
       >
-        {SNOOZE_PRESETS.map((preset) => (
+        {snoozeOptions.trialLimit !== null && (
+          <Text style={[styles.trialSnoozeNote, { color: colors.secondaryText }]}>
+            {snoozeOptions.presets.length === 0 && !snoozeOptions.allowCustom
+              ? 'This free trial ends too soon to snooze. Cancel with the provider now if you don’t want to keep it.'
+              : `Free trial ends ${formatSnoozedUntil(snoozeOptions.trialLimit + 60 * 60 * 1000)}, so snoozes stay before then.`}
+          </Text>
+        )}
+        {snoozeOptions.presets.map((preset) => (
           <BaseModalListItem
             key={preset.label}
             label={isSnoozing ? `${preset.label}…` : preset.label}
@@ -707,21 +785,26 @@ export default function RemindersScreen() {
             }}
           />
         ))}
-        <BaseModalListItem
-          label="Custom date…"
-          disabled={isSnoozing}
-          onPress={() => {
-            setCustomDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
-            setShowCustomDatePicker(true);
-          }}
-        />
-        {showCustomDatePicker && (
+        {snoozeOptions.allowCustom && (
+          <BaseModalListItem
+            label="Custom date…"
+            disabled={isSnoozing}
+            onPress={() => {
+              setCustomDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
+              setShowCustomDatePicker(true);
+            }}
+          />
+        )}
+        {showCustomDatePicker && snoozeOptions.allowCustom && (
           <View style={styles.customDatePicker}>
             <DateTimePicker
               value={customDate}
               mode="date"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
               minimumDate={new Date(Date.now() + 24 * 60 * 60 * 1000)}
+              maximumDate={
+                snoozeOptions.trialLimit !== null ? new Date(snoozeOptions.trialLimit) : undefined
+              }
               onChange={(event: { type: string }, selectedDate?: Date) => {
                 if (Platform.OS !== 'ios') {
                   setShowCustomDatePicker(false);
@@ -785,6 +868,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  trialSnoozeNote: {
+    fontSize: FONT_SIZE.sm,
+    lineHeight: 18,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.md,
+  },
   listContent: {
     padding: SPACING.lg,
     paddingBottom: SPACING.xxxl,
@@ -824,6 +913,7 @@ const styles = StyleSheet.create({
   },
   rowMain: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
   titleRow: {

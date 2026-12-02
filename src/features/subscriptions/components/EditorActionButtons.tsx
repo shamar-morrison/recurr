@@ -17,6 +17,8 @@ interface EditorActionButtonsProps {
   isPaused: boolean;
   processingAction: 'save' | 'pause' | 'delete' | null;
   isSaveDisabled?: boolean;
+  /** When set, Pause is disabled and this explanation is shown under it. */
+  pauseDisabledReason?: string | null;
   onSave: () => void;
   onPauseResume: () => void;
   onDelete: () => void;
@@ -30,6 +32,7 @@ export function EditorActionButtons({
   isPaused,
   processingAction,
   isSaveDisabled = false,
+  pauseDisabledReason = null,
   onSave,
   onPauseResume,
   onDelete,
@@ -63,7 +66,8 @@ export function EditorActionButtons({
             }}
             textStyle={{ color: '#fff' }}
             loading={processingAction === 'pause'}
-            disabled={isProcessing}
+            disabled={isProcessing || Boolean(pauseDisabledReason)}
+            testID="subscriptionEditorPause"
             icon={
               <AppIcon
                 icon={isPaused ? PlayCircle02Icon : PauseCircleIcon}
@@ -72,6 +76,14 @@ export function EditorActionButtons({
               />
             }
           />
+          {pauseDisabledReason ? (
+            <Text
+              style={[styles.pauseHint, { color: colors.secondaryText }]}
+              testID="subscriptionEditorPauseHint"
+            >
+              {pauseDisabledReason}
+            </Text>
+          ) : null}
 
           <Pressable
             onPress={onDelete}
@@ -108,6 +120,13 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.full,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.lg,
+  },
+  pauseHint: {
+    fontSize: FONT_SIZE.sm,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: -SPACING.sm,
+    marginBottom: SPACING.sm,
   },
   deleteText: {
     fontSize: FONT_SIZE.xl - 1,

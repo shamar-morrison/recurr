@@ -55,6 +55,15 @@ export type Subscription = {
   reminderHour?: number | null; // Hour of day for reminder (0-23, null = default noon)
   notificationId?: string | null; // Scheduled notification identifier
   snoozedUntil?: number | null; // Epoch ms the reminder is snoozed until (null = not snoozed)
+  /** Epoch ms (local midnight) the free trial began. Informational only. */
+  trialStartedAt?: number | null;
+  /**
+   * Epoch ms (local midnight) the free trial ends = the first paid charge.
+   * Invariant: when set, `startDate === trialEndsAt`, so all billing math
+   * (next charge, history, totals) already treats the trial as unpaid time.
+   * Trial state is derived from this (see getTrialInfo), never stored.
+   */
+  trialEndsAt?: number | null;
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
   createdAt: number;
@@ -83,6 +92,19 @@ export const REMINDER_TIME_OPTIONS: readonly { value: number }[] = Array.from(
 
 export type ReminderHour = number | null;
 
+/** Preset free-trial lengths offered in the editor. */
+export type TrialLength = { days: number } | { months: number };
+
+export const TRIAL_LENGTH_OPTIONS: readonly { label: string; value: TrialLength }[] = [
+  { label: '7 days', value: { days: 7 } },
+  { label: '14 days', value: { days: 14 } },
+  { label: '1 month', value: { months: 1 } },
+  { label: '3 months', value: { months: 3 } },
+];
+
+/** Reminder applied when a trial is saved with reminders off. */
+export const DEFAULT_TRIAL_REMINDER_DAYS = 2;
+
 export type SubscriptionInput = Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'> & {
   id?: string;
 };
@@ -100,6 +122,8 @@ export type SubscriptionListItem = {
   nextBillingDateISO: string;
   nextBillingInDays: number;
   status: Subscription['status'];
+  /** True while a free trial has not yet converted (see getTrialInfo). */
+  isOnTrial: boolean;
 };
 
 export const DEFAULT_CATEGORIES: DefaultCategory[] = [

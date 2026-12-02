@@ -32,6 +32,7 @@ import { AppColors } from '@/constants/colors';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
+import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { HORIZONTAL_SCROLL_PROPS } from '@/src/components/ui/horizontalScrollProps';
@@ -45,7 +46,9 @@ import {
   useSubscriptionListItems,
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
+import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
@@ -144,13 +147,18 @@ export default function SubscriptionsHomeScreen() {
       return billingDate.getMonth() === currentMonth && billingDate.getFullYear() === currentYear;
     });
 
-    const total = dueThisMonth.reduce((sum, item) => sum + item.amount, 0);
+    // Convert each amount into the display currency before summing, so
+    // subscriptions billed in other currencies don't get added at face value.
+    const total = dueThisMonth.reduce(
+      (sum, item) => sum + convertCurrency(item.amount, item.currency, settings.currency),
+      0
+    );
 
     return {
       subscriptionsDueThisMonth: dueThisMonth,
       totalMonthlySpend: total,
     };
-  }, [items]);
+  }, [items, settings.currency]);
 
   const handleAdd = useCallback(() => {
     if (atFreeLimit) {
@@ -168,6 +176,8 @@ export default function SubscriptionsHomeScreen() {
     );
   }, [handleAdd, colors]);
 
+  // Short on purpose: it shares a line with the badges. For trials the next
+  // charge is the trial end (startDate = trialEndsAt); the TRIAL badge says so.
   const getBillingText = useCallback((isPaused: boolean, daysUntilBilling: number): string => {
     if (isPaused) return 'Paused';
     if (daysUntilBilling === 0) return 'Today';
@@ -175,11 +185,23 @@ export default function SubscriptionsHomeScreen() {
     return `in ${daysUntilBilling} days`;
   }, []);
 
+  /** Paused -> warning, trial ending soon -> warning, otherwise muted. */
+  const getBillingColor = useCallback(
+    (isPaused: boolean, daysUntilBilling: number, isOnTrial: boolean) =>
+      isPaused || (isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS)
+        ? colors.warning
+        : colors.secondaryText,
+    [colors]
+  );
+
   const renderListItem = useCallback(
     ({ item }: { item: (typeof filteredItems)[number] }) => {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
+      const isOnTrial = item.isOnTrial && !isPaused;
       const billingText = getBillingText(isPaused, daysUntilBilling);
+      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
+      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -199,37 +221,41 @@ export default function SubscriptionsHomeScreen() {
             borderRadius={16}
           />
 
-          <View style={styles.rowMain}>
-            <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
-              {item.serviceName}
-            </Text>
-            <CategoryBadge category={item.category} size="sm" />
-          </View>
-
-          <View style={styles.rowRight}>
-            <Text style={[styles.rowAmount, { color: colors.text }]}>
-              {formatMoney(item.amount, item.currency)}
-            </Text>
-            <Text
-              style={[
-                styles.rowBillingDate,
-                { color: isPaused ? colors.warning : colors.secondaryText },
-              ]}
-            >
-              {billingText}
-            </Text>
+          {/* Two rows that each split their own width, so the badges and
+              the billing text can never crowd or overlap each other. */}
+          <View style={styles.rowBody}>
+            <View style={styles.rowLine}>
+              <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                {item.serviceName}
+              </Text>
+              <Text style={[styles.rowAmount, { color: colors.text }]} numberOfLines={1}>
+                {formatMoney(item.amount, item.currency)}
+              </Text>
+            </View>
+            <View style={styles.rowLine}>
+              <View style={styles.badgeRow}>
+                <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
+                {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+              </View>
+              <Text style={[styles.rowBillingDate, { color: billingColor }]} numberOfLines={1}>
+                {billingText}
+              </Text>
+            </View>
           </View>
         </Pressable>
       );
     },
-    [styles, colors]
+    [colors, getBillingColor, getBillingText]
   );
 
   const renderGridItem = useCallback(
     ({ item }: { item: (typeof filteredItems)[number] }) => {
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
+      const isOnTrial = item.isOnTrial && !isPaused;
       const billingText = getBillingText(isPaused, daysUntilBilling);
+      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
+      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -253,24 +279,22 @@ export default function SubscriptionsHomeScreen() {
             {item.serviceName}
           </Text>
 
-          <CategoryBadge category={item.category} size="sm" style={{ alignSelf: 'center' }} />
+          <View style={styles.gridBadgeRow}>
+            <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
+            {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+          </View>
 
           <Text style={[styles.gridCardPrice, { color: colors.text }]}>
             {formatMoney(item.amount, item.currency)}
           </Text>
 
-          <Text
-            style={[
-              styles.gridCardDate,
-              { color: isPaused ? colors.warning : colors.secondaryText },
-            ]}
-          >
+          <Text style={[styles.gridCardDate, { color: billingColor }]} numberOfLines={1}>
             {billingText}
           </Text>
         </Pressable>
       );
     },
-    [styles, colors]
+    [colors, getBillingColor, getBillingText]
   );
 
   const keyExtractor = useCallback((i: (typeof filteredItems)[number]) => i.id, []);
@@ -948,21 +972,46 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     fontSize: FONT_SIZE.xl,
   },
-  rowMain: {
+  rowBody: {
     flex: 1,
+    minWidth: 0,
     gap: 6,
   },
+  rowLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
+  },
+  badgeRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    overflow: 'hidden',
+  },
+  gridBadgeRow: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    overflow: 'hidden',
+  },
+  /** Lets a long category truncate ("…") instead of wrapping or overflowing. */
+  badgeShrink: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
   rowTitle: {
+    flex: 1,
     color: AppColors.text,
     fontSize: 17,
     fontFamily: FONT_FAMILY.bold,
     letterSpacing: -0.3,
   },
 
-  rowRight: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
   rowAmount: {
     color: AppColors.text,
     fontSize: FONT_SIZE.xxl,
@@ -970,6 +1019,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   rowBillingDate: {
+    flexShrink: 0,
     color: AppColors.secondaryText,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,

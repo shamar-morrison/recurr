@@ -28,6 +28,7 @@ import {
   cancelNotification,
   requestNotificationPermissions,
   scheduleSubscriptionReminder,
+  snoozeFitsTrial,
 } from '@/src/features/notifications/notificationService';
 import {
   BillingDatesSection,
@@ -37,6 +38,7 @@ import {
   EditorNotFoundState,
   PaymentMethodField,
   ReminderSection,
+  TrialSection,
 } from '@/src/features/subscriptions/components';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
@@ -51,6 +53,7 @@ import {
   ReminderDays,
   ReminderHour,
 } from '@/src/features/subscriptions/types';
+import { formatMoney } from '@/src/utils/formatMoney';
 
 type RouteParams = {
   id?: string;
@@ -172,6 +175,10 @@ export default function SubscriptionEditorScreen() {
         billingDay: number;
         billingCycle: BillingCycle;
         startDate: number;
+        amount: number;
+        currency: string;
+        trialStartedAt: number | null;
+        trialEndsAt: number | null;
       };
     }): Promise<string | null> => {
       const {
@@ -229,6 +236,10 @@ export default function SubscriptionEditorScreen() {
 
     setProcessingAction('save');
     try {
+      const trialFields = {
+        trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+        trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+      };
       const effectiveBillingDay = getEffectiveBillingDay(
         form.billingCycle,
         form.startDate,
@@ -269,6 +280,17 @@ export default function SubscriptionEditorScreen() {
           fresh: freshSub,
           keepsReminder: form.reminderDays !== null && form.reminderDays > 0,
         });
+        if (
+          preservedSnooze &&
+          !snoozeFitsTrial(
+            { ...trialFields, billingCycle: form.billingCycle },
+            preservedSnooze.snoozedUntil
+          )
+        ) {
+          // The edit moved the trial end before that snooze: drop it and
+          // recompute the reminder for the new trial below.
+          preservedSnooze = null;
+        }
         if (preservedSnooze) {
           // A newer snooze happened mid-edit: keep it (and its live
           // notification) instead of recomputing. No cancel/schedule here,
@@ -283,7 +305,10 @@ export default function SubscriptionEditorScreen() {
               serviceName: form.serviceName.trim(),
               billingDay: effectiveBillingDay,
               billingCycle: form.billingCycle,
-              startDate: form.startDate.getTime(),
+              startDate: form.effectiveStartDate.getTime(),
+              amount: form.amount,
+              currency: form.currency,
+              ...trialFields,
             },
           });
         }
@@ -297,8 +322,9 @@ export default function SubscriptionEditorScreen() {
         billingCycle: form.billingCycle,
         billingDay: effectiveBillingDay,
         notes: form.notes.trim() ? form.notes.trim() : undefined,
-        startDate: form.startDate.getTime(),
+        startDate: form.effectiveStartDate.getTime(),
         endDate: effectiveEndDate,
+        ...trialFields,
         paymentMethod: form.paymentMethod,
         reminderDays: form.reminderDays,
         reminderHour: form.reminderHour,
@@ -439,13 +465,28 @@ export default function SubscriptionEditorScreen() {
           setProcessingAction(null);
           return;
         }
-        const preservedSnooze = resolvePreservedSnooze({
+        let preservedSnooze = resolvePreservedSnooze({
           snapshot: existing,
           fresh: freshSub,
           keepsReminder: shouldMerge
             ? form.reminderDays !== null && form.reminderDays > 0
             : (existing.reminderDays ?? 0) > 0,
         });
+        if (
+          shouldMerge &&
+          preservedSnooze &&
+          !snoozeFitsTrial(
+            {
+              trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+              trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+              billingCycle: form.billingCycle,
+            },
+            preservedSnooze.snoozedUntil
+          )
+        ) {
+          // Same as the save path: never keep a snooze past the edited trial end.
+          preservedSnooze = null;
+        }
 
         let notificationIdToSave: string | null | undefined = existing.notificationId;
 
@@ -465,7 +506,11 @@ export default function SubscriptionEditorScreen() {
                 serviceName: trimmedName || existing.serviceName,
                 billingDay: effectiveBillingDay,
                 billingCycle: form.billingCycle,
-                startDate: form.startDate.getTime(),
+                startDate: form.effectiveStartDate.getTime(),
+                amount: form.amount ?? existing.amount,
+                currency: form.currency,
+                trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+                trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
               },
             });
           }
@@ -486,7 +531,18 @@ export default function SubscriptionEditorScreen() {
           billingCycle: shouldMerge ? form.billingCycle : existing.billingCycle,
           billingDay: shouldMerge ? effectiveBillingDay : existing.billingDay,
           notes: shouldMerge ? trimmedNotes || undefined : existing.notes,
-          startDate: shouldMerge ? form.startDate.getTime() : existing.startDate,
+          startDate: shouldMerge ? form.effectiveStartDate.getTime() : existing.startDate,
+          // undefined = keep the existing trial (status-only change).
+          trialStartedAt: shouldMerge
+            ? form.isTrial
+              ? form.trialStartDate.getTime()
+              : null
+            : undefined,
+          trialEndsAt: shouldMerge
+            ? form.isTrial
+              ? form.trialEndDate.getTime()
+              : null
+            : undefined,
           endDate: shouldMerge
             ? form.endDate
               ? form.endDate.getTime()
@@ -557,6 +613,15 @@ export default function SubscriptionEditorScreen() {
   );
 
   const isProcessing = processingAction !== null;
+
+  // Pausing in Recurr doesn't stop the provider converting the trial, and
+  // paused subscriptions get no reminders — so block Pause (and "Save &
+  // Pause") whenever the resulting subscription would be a running trial.
+  // Resuming is always allowed.
+  const pauseDisabledReason =
+    form.trialBlocksPause && form.existing?.status !== 'Paused'
+      ? `Pausing here won’t stop ${form.existing?.serviceName ?? 'the provider'} charging you when the trial ends. Cancel with them, or delete this trial instead.`
+      : null;
 
   return (
     <>
@@ -695,6 +760,26 @@ export default function SubscriptionEditorScreen() {
                 </View>
               </View>
 
+              {/* Free trial (recurring only) */}
+              {form.billingCycle !== 'One-Time' && (
+                <TrialSection
+                  isTrial={form.isTrial}
+                  onToggle={form.setIsTrial}
+                  trialStartDate={form.trialStartDate}
+                  onTrialStartChange={form.setTrialStartDate}
+                  trialEndDate={form.trialEndDate}
+                  onTrialEndChange={form.setTrialEndDate}
+                  onSelectPreset={form.selectTrialPreset}
+                  isPresetSelected={form.isTrialPresetSelected}
+                  formatDate={formatDate}
+                  amountLabel={form.amount > 0 ? formatMoney(form.amount, form.currency) : null}
+                  trialHasEnded={form.trialHasEnded}
+                  reminderDefaulted={form.trialReminderDefaulted}
+                  trialError={form.trialError}
+                  disabled={isProcessing}
+                />
+              )}
+
               {/* Billing Dates */}
               <BillingDatesSection
                 billingCycle={form.billingCycle}
@@ -708,6 +793,7 @@ export default function SubscriptionEditorScreen() {
                 normalizeToMidnight={form.normalizeToMidnight}
                 disabled={isProcessing}
                 dateError={form.dateError}
+                isTrial={form.isTrial}
               />
 
               {/* Reminders */}
@@ -766,6 +852,7 @@ export default function SubscriptionEditorScreen() {
                 isPaused={form.existing?.status === 'Paused'}
                 processingAction={processingAction}
                 isSaveDisabled={Boolean(form.existing) && !form.hasChanges}
+                pauseDisabledReason={pauseDisabledReason}
                 onSave={handleSave}
                 onPauseResume={handlePauseResume}
                 onDelete={handleDelete}
