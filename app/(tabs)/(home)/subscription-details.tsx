@@ -47,6 +47,7 @@ import {
   useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import {
+  billingAnchor,
   calculateSubscriptionDuration,
   calculateTotalSpent,
   countPaymentsMade,
@@ -177,7 +178,11 @@ export default function SubscriptionDetailsScreen() {
       ? new Date(subscription.startDate)
       : new Date(subscription.createdAt);
 
-    const nextPayment = nextBillingDate(now, subscription.billingCycle, startDate);
+    const nextPayment = nextBillingDate(
+      now,
+      subscription.billingCycle,
+      billingAnchor(subscription)
+    );
     const daysUntil = diffDays(now, nextPayment);
     const totalSpent = calculateTotalSpent(subscription, now);
     const paymentCount = countPaymentsMade(subscription, now);
