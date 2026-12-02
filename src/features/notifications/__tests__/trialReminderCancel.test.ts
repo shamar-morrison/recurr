@@ -5,6 +5,7 @@ import {
   cancelNotification,
   hasUpcomingReminder,
   scheduleSubscriptionReminder,
+  snoozeDaysFitTrial,
   snoozeFitsTrial,
   snoozeSubscriptionReminderUntil,
 } from '@/src/features/notifications/notificationService';
@@ -137,5 +138,36 @@ describe('concurrent record updates', () => {
 
     jest.setSystemTime(localDate(2026, 12, 8, 9)); // all delivered
     for (const s of subs) expect(await hasUpcomingReminder(s, 3, 12)).toBe(false);
+  });
+});
+
+describe('cancellation timing', () => {
+  it('judges "pending" by when the cancel happened, not when the record lock is acquired', async () => {
+    const id = await scheduleSubscriptionReminder(trial(), 3, 12); // fires Dec 7 12:00
+    jest.setSystemTime(localDate(2026, 12, 7, 12) - 1000); // cancelled 1s before it fires
+    // Simulate the record update being delayed (queued writes) past the fire time.
+    const realGet = AsyncStorage.getItem;
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementationOnce(async (key: string) => {
+      jest.setSystemTime(Date.now() + 5000);
+      return realGet(key);
+    });
+    await cancelNotification(id!);
+
+    jest.setSystemTime(localDate(2026, 12, 8, 9));
+    // It never fired, so a later reschedule must still warn (catch-up).
+    expect(await hasUpcomingReminder(trial(), 3, 12)).toBe(true);
+  });
+});
+
+describe('snoozeDaysFitTrial', () => {
+  const ends10 = trial({ reminderHour: 12 }); // deadline Dec 9 23:00
+
+  it('offers "1 day" late on Dec 8 but not after midnight', () => {
+    expect(snoozeDaysFitTrial(ends10, 1, localDate(2026, 12, 8, 23) + 59 * 60 * 1000)).toBe(true);
+    expect(snoozeDaysFitTrial(ends10, 1, localDate(2026, 12, 9, 0) + 60 * 1000)).toBe(false);
+  });
+
+  it('allows any snooze for non-trial subscriptions', () => {
+    expect(snoozeDaysFitTrial(makeSubscription(), 7, localDate(2026, 12, 9, 0))).toBe(true);
   });
 });

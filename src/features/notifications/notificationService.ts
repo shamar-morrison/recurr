@@ -252,15 +252,19 @@ async function recordTrialReminderTime(
  * when `notificationId` is null). Delivered records are kept so a warning is
  * never repeated.
  */
-async function forgetPendingTrialReminders(notificationId: string | null): Promise<void> {
+async function forgetPendingTrialReminders(
+  notificationId: string | null,
+  cancelledAt: number
+): Promise<void> {
   try {
     await withTrialRecordLock(async () => {
       const times = await readTrialReminderTimes();
-      const now = Date.now();
       let changed = false;
       for (const [key, rec] of Object.entries(times)) {
         const matches = notificationId === null || rec.notificationId === notificationId;
-        if (matches && rec.fireAt > now) {
+        // Judge "pending" at the moment of cancellation, not after waiting
+        // for the lock — queued writes could otherwise push us past fireAt.
+        if (matches && rec.fireAt > cancelledAt) {
           delete times[key];
           changed = true;
         }
@@ -698,16 +702,44 @@ export async function snoozeSubscriptionReminder(
   subscription: Subscription,
   snoozeDays: number
 ): Promise<SnoozeResult> {
+  return snoozeSubscriptionReminderUntil(
+    subscription,
+    snoozeDaysFireTime(subscription, snoozeDays)
+  );
+}
+
+/**
+ * When an "N days" snooze fires: N days from now at the reminder hour
+ * (default noon). Shared by snoozing and the picker that offers the options.
+ */
+export function snoozeDaysFireTime(
+  subscription: Pick<Subscription, 'reminderHour'>,
+  snoozeDays: number,
+  now: number = Date.now()
+): number {
   const safeDays = Number.isFinite(snoozeDays) && snoozeDays > 0 ? snoozeDays : 1;
-  const hour = subscription.reminderHour ?? 12;
-  const snoozeDate = new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000);
-  snoozeDate.setHours(hour, 0, 0, 0);
+  const snoozeDate = new Date(now + safeDays * 24 * 60 * 60 * 1000);
+  snoozeDate.setHours(subscription.reminderHour ?? 12, 0, 0, 0);
   // Whole-day snoozes landing exactly on the hour boundary could fall into
   // the past due to ms drift — push forward a minute to stay in the future.
-  if (snoozeDate.getTime() <= Date.now()) {
-    snoozeDate.setTime(Date.now() + 60_000);
-  }
-  return snoozeSubscriptionReminderUntil(subscription, snoozeDate);
+  return snoozeDate.getTime() <= now ? now + 60_000 : snoozeDate.getTime();
+}
+
+/**
+ * Whether an "N days" snooze still fires before an active trial's deadline
+ * (always true without an active trial). Re-check at the moment of
+ * snoozing: an option offered before midnight may no longer fit after it.
+ */
+export function snoozeDaysFitTrial(
+  subscription: Pick<
+    Subscription,
+    'reminderHour' | 'trialEndsAt' | 'trialStartedAt' | 'billingCycle'
+  >,
+  snoozeDays: number,
+  now: number = Date.now()
+): boolean {
+  const latest = latestTrialSnoozeTime(subscription, new Date(now));
+  return latest === null || snoozeDaysFireTime(subscription, snoozeDays, now) <= latest;
 }
 
 /**
@@ -717,7 +749,7 @@ export async function cancelNotification(notificationId: string): Promise<void> 
   try {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
     // A trial warning cancelled before it fired was never delivered.
-    await forgetPendingTrialReminders(notificationId);
+    await forgetPendingTrialReminders(notificationId, Date.now());
     console.log('[notifications] Cancelled notification:', notificationId);
   } catch (error) {
     console.error('[notifications] cancelNotification failed:', error);
@@ -843,7 +875,7 @@ export async function rescheduleAllReminders(
   // If push notifications are disabled, cancel all and return empty map
   if (!pushNotificationsEnabled) {
     await cancelAllNotifications();
-    await forgetPendingTrialReminders(null); // none of them will be delivered now
+    await forgetPendingTrialReminders(null, Date.now()); // none will be delivered now
     return notificationMap;
   }
 

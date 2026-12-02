@@ -33,6 +33,7 @@ import {
   hasUpcomingReminder,
   isSnoozedActive,
   latestTrialSnoozeTime,
+  snoozeDaysFitTrial,
   openAppNotificationSettings,
   scheduleSubscriptionReminder,
   snoozeSubscriptionReminder,
@@ -40,6 +41,7 @@ import {
   withSnoozeLock,
 } from '@/src/features/notifications/notificationService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 import { getTrialInfo, TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
@@ -323,6 +325,14 @@ export default function RemindersScreen() {
 
   const handleSnoozeDays = useCallback(
     async (subscription: Subscription, days: number) => {
+      // Re-check at tap time: the option may have been offered before midnight.
+      if (!snoozeDaysFitTrial(subscription, days)) {
+        Alert.alert(
+          'Trial ends before then',
+          `${subscription.serviceName}'s free trial ends too soon for that snooze. Pick a shorter one so you're reminded before you're charged.`
+        );
+        return;
+      }
       setIsSnoozing(true);
       try {
         // Guarded: shares the in-flight lock with the tray action handler,
@@ -549,22 +559,20 @@ export default function RemindersScreen() {
   const keyExtractor = useCallback((item: Subscription) => item.id, []);
 
   // Free trials: only offer snoozes that still fire before the trial converts.
+  // Re-evaluated on a new day too: options offered before midnight may no
+  // longer fit before the trial deadline after it.
+  const dayKey = useDayKey();
   const snoozeOptions = useMemo(() => {
     if (!snoozeTarget) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit: null };
     const trialLimit = latestTrialSnoozeTime(snoozeTarget);
     if (trialLimit === null) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit };
-    const hour = snoozeTarget.reminderHour ?? 12;
-    const fireTime = (days: number) => {
-      const t = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-      t.setHours(hour, 0, 0, 0);
-      return t.getTime();
-    };
     return {
-      presets: SNOOZE_PRESETS.filter((p) => fireTime(p.days) <= trialLimit),
-      allowCustom: fireTime(1) <= trialLimit,
+      presets: SNOOZE_PRESETS.filter((p) => snoozeDaysFitTrial(snoozeTarget, p.days)),
+      allowCustom: snoozeDaysFitTrial(snoozeTarget, 1),
       trialLimit,
     };
-  }, [snoozeTarget]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey invalidates "now"
+  }, [snoozeTarget, dayKey]);
 
   const ListEmptyComponent = useMemo(
     () => (
