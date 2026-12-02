@@ -22,6 +22,8 @@ type BaseModalListItemProps = {
   leftElement?: ReactNode;
   /** Override right element (defaults to check icon when selected) */
   rightElement?: ReactNode;
+  /** Test identifier for the pressable row. */
+  testID?: string;
 };
 
 export function BaseModalListItem({
@@ -32,6 +34,7 @@ export function BaseModalListItem({
   disabled = false,
   leftElement,
   rightElement,
+  testID,
 }: BaseModalListItemProps) {
   const { colors } = useTheme();
   const showCheckIcon = isSelected && rightElement === undefined;
@@ -48,6 +51,7 @@ export function BaseModalListItem({
         disabled && styles.itemDisabled,
       ]}
       disabled={disabled}
+      testID={testID}
     >
       <View style={styles.leftContainer}>
         {leftElement && <View style={styles.leftElement}>{leftElement}</View>}

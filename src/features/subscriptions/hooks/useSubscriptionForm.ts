@@ -21,6 +21,7 @@ import {
   TRIAL_LENGTH_OPTIONS,
   TrialLength,
 } from '@/src/features/subscriptions/types';
+import { priceChangeOptions as getPriceChangeOptions } from '@/src/features/subscriptions/priceHistory';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { getDefaultPriceInCurrency } from '@/src/lib/currencyConversion';
 
@@ -316,6 +317,31 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     return null;
   }, [amount, billingCycle, billingDay, dateError, serviceName, trialError]);
 
+  // Price changes on an existing subscription may need "price changed or
+  // fix a mistake?" (see priceHistory.ts). Judged on the EDITED schedule
+  // with the OLD price as current, which is what a recorded change applies to.
+  const priceChanged =
+    Boolean(existing) &&
+    (Math.abs(amount - (existing?.amount ?? 0)) > 0.001 || currency !== existing?.currency);
+
+  const priceChangeSchedule = useMemo(() => {
+    if (!existing) return null;
+    return {
+      ...existing,
+      billingCycle,
+      startDate: effectiveStartDate.getTime(),
+      endDate: billingCycle === 'One-Time' || !endDate ? undefined : endDate.getTime(),
+      amount: existing.amount,
+      currency: existing.currency,
+    };
+  }, [billingCycle, effectiveStartDate, endDate, existing]);
+
+  const priceChangeOptions = useMemo(
+    () => (priceChangeSchedule ? getPriceChangeOptions(priceChangeSchedule, new Date()) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey invalidates "now"
+    [priceChangeSchedule, dayKey]
+  );
+
   // Check for unsaved changes
   const hasChanges = useMemo(() => {
     if (!existing) return false;
@@ -466,6 +492,11 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     trialBlocksPause,
     trialError,
     effectiveStartDate,
+
+    // Price changes
+    priceChanged,
+    priceChangeSchedule,
+    priceChangeOptions,
 
     // Computed values
     amount,
