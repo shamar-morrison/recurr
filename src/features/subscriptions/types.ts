@@ -25,6 +25,17 @@ export type BillingCycle =
 
 export type CurrencyCode = string;
 
+/**
+ * A PREVIOUS price: charges before `until` (epoch ms, local midnight) cost
+ * `amount` in `currency`. The subscription's own amount/currency is the
+ * current price (always the price of the next charge). Oldest first.
+ */
+export type PriceHistoryEntry = {
+  amount: number;
+  currency: CurrencyCode;
+  until: number;
+};
+
 export type PaymentMethod =
   | 'Credit Card'
   | 'Debit Card'
@@ -64,6 +75,8 @@ export type Subscription = {
    * Trial state is derived from this (see getTrialInfo), never stored.
    */
   trialEndsAt?: number | null;
+  /** Previous prices, oldest first (see PriceHistoryEntry). Empty = never changed. */
+  priceHistory?: PriceHistoryEntry[];
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
   createdAt: number;

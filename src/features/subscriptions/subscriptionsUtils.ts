@@ -1,11 +1,13 @@
 import {
   BillingCycle,
   PaymentMethod,
+  PriceHistoryEntry,
   Subscription,
   SubscriptionCategory,
   SubscriptionListItem,
   TrialLength,
 } from '@/src/features/subscriptions/types';
+import { convertCurrency } from '@/src/lib/currencyConversion';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -33,6 +35,8 @@ export function buildSubscriptionPayload(
     trialStartedAt?: number | null;
     /** undefined preserves the existing value; null clears it. */
     trialEndsAt?: number | null;
+    /** undefined preserves the existing history. */
+    priceHistory?: PriceHistoryEntry[];
   }
 ) {
   // Trials don't apply to one-time payments. Otherwise resolve "undefined =
@@ -72,6 +76,7 @@ export function buildSubscriptionPayload(
     notificationId: base.notificationId ?? null,
     trialStartedAt,
     trialEndsAt,
+    priceHistory: base.priceHistory ?? existing?.priceHistory ?? [],
     isArchived: false,
     status: base.status ?? (existing?.isArchived ? 'Archived' : 'Active'),
   };
@@ -108,10 +113,7 @@ export function resolvePreservedSnooze(args: {
   const freshSnooze = args.fresh?.snoozedUntil ?? null;
   if (freshSnooze === null) return null;
   if (snapshotSnooze !== null && freshSnooze <= snapshotSnooze) return null;
-  return {
-    snoozedUntil: freshSnooze,
-    notificationId: args.fresh?.notificationId ?? null,
-  };
+  return { snoozedUntil: freshSnooze, notificationId: args.fresh?.notificationId ?? null };
 }
 
 export function clampBillingDay(day: number): number {
@@ -141,10 +143,7 @@ export function monthlyEquivalent(amount: number, cycle: BillingCycle): number {
   }
 }
 
-const CYCLE_DAYS: Partial<Record<BillingCycle, number>> = {
-  Weekly: 7,
-  'Bi-weekly': 14,
-};
+const CYCLE_DAYS: Partial<Record<BillingCycle, number>> = { Weekly: 7, 'Bi-weekly': 14 };
 const CYCLE_MONTHS: Partial<Record<BillingCycle, number>> = {
   Monthly: 1,
   Quarterly: 3,
@@ -362,6 +361,22 @@ export interface PaymentHistoryEntry {
 }
 
 /**
+ * The price charged on `date`: the earliest previous price whose period
+ * covers it, else the current price. With no history this is always the
+ * current price (the behaviour before price history existed).
+ */
+export function priceAt(
+  sub: Pick<Subscription, 'amount' | 'currency' | 'priceHistory'>,
+  date: Date
+): { amount: number; currency: string } {
+  const t = date.getTime();
+  for (const entry of sub.priceHistory ?? []) {
+    if (t < entry.until) return { amount: entry.amount, currency: entry.currency };
+  }
+  return { amount: sub.amount, currency: sub.currency };
+}
+
+/**
  * Generate payment history entries for a subscription.
  * Returns past payments (from the billing anchor to now, stopping at any end
  * date) and optionally future payments.
@@ -388,8 +403,7 @@ export function generatePaymentHistory(
   const withinEnd = (date: Date) => !endLimit || date.getTime() <= endLimit.getTime();
   const entry = (date: Date, isPast: boolean): PaymentHistoryEntry => ({
     date,
-    amount: sub.amount,
-    currency: sub.currency,
+    ...priceAt(sub, date),
     isPast,
   });
 
@@ -422,11 +436,19 @@ export function generatePaymentHistory(
 }
 
 /**
- * Calculate the total amount spent on a subscription since start date.
+ * Calculate the total amount spent on a subscription since start date, at
+ * the price actually charged each time, in the subscription's current
+ * currency (older payments in another currency are converted).
  */
 export function calculateTotalSpent(sub: Subscription, now: Date = new Date()): number {
-  const payments = countPaymentsMade(sub, now);
-  return payments * sub.amount;
+  if (!sub.priceHistory?.length) return countPaymentsMade(sub, now) * sub.amount;
+  return generatePaymentHistory(sub, {
+    now,
+    futureCount: 0,
+    maxPastCount: countPaymentsMade(sub, now),
+  })
+    .filter((p) => p.isPast)
+    .reduce((sum, p) => sum + convertCurrency(p.amount, p.currency, sub.currency), 0);
 }
 
 /**
