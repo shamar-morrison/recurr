@@ -139,10 +139,11 @@ export default function InsightsScreen() {
   // Trailing 12-month window (inclusive of today, exclusive of the same
   // date last year — exactly 12 months, not 12 months + 1 day). Every figure
   // on this screen derives from the payment schedule regenerated from each
-  // subscription's *current* amount/cycle inside it (converted to the user's
-  // currency) — not from billing-cycle estimates — so hero totals and the
-  // breakdown always agree. Note: there is no immutable payment ledger, so
-  // editing a subscription's amount also restates its past months.
+  // subscription (converted to the user's currency) — not from billing-cycle
+  // estimates — so hero totals and the breakdown always agree. Each payment
+  // uses the price in effect on its date (priceAt / priceHistory), so a
+  // recorded price change keeps earlier months at the old price; a "fix a
+  // mistake" edit or a billing-cycle change still restates past months.
   const [dayKey, setDayKey] = useState(() => startOfToday());
   // Tabs stay mounted, so recompute the window when the screen regains focus
   // (midnight rollover / background-across-days would otherwise show stale).

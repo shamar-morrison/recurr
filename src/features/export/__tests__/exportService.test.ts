@@ -16,15 +16,22 @@ describe('generateCSV', () => {
   it('appends trial columns after the existing ones', () => {
     const [header] = generateCSV([trial], 'DD/MM/YYYY').split('\n');
     const cols = header.split(',');
-    expect(cols.slice(-4)).toEqual(['Created At', 'Updated At', 'Trial Started', 'Trial Ends']);
+    expect(cols.slice(-5)).toEqual([
+      'Created At',
+      'Updated At',
+      'Trial Started',
+      'Trial Ends',
+      'Price History',
+    ]);
     expect(cols[0]).toBe('ID'); // existing positions unchanged
     expect(cols[7]).toBe('Start Date');
   });
 
   it('writes trial dates for trials and blanks otherwise', () => {
     const [, trialRow, plainRow] = generateCSV([trial, plain], 'DD/MM/YYYY').split('\n');
-    expect(trialRow.endsWith(',10/03/2026,24/03/2026')).toBe(true);
-    expect(plainRow.endsWith(',,')).toBe(true);
+    // Trial Started, Trial Ends, then an empty Price History
+    expect(trialRow.endsWith(',10/03/2026,24/03/2026,')).toBe(true);
+    expect(plainRow.endsWith(',,,')).toBe(true);
   });
 });
 
@@ -37,5 +44,22 @@ describe('generateMarkdown', () => {
       .filter((l) => l.startsWith('| Netflix') || l.startsWith('| Spotify'));
     expect(rows[0]).toContain(new Date(localDate(2026, 3, 24)).toLocaleDateString());
     expect(rows[1].trim().endsWith('| - |')).toBe(true);
+  });
+});
+
+describe('generateCSV price history', () => {
+  it('appends a Price History column listing previous prices', () => {
+    const changed = makeSubscription({
+      id: 'c1',
+      amount: 17.99,
+      priceHistory: [
+        { amount: 13.99, currency: 'USD', until: localDate(2025, 6, 10) },
+        { amount: 15.49, currency: 'USD', until: localDate(2026, 1, 10) },
+      ],
+    });
+    const [header, row, plainRow] = generateCSV([changed, plain], 'DD/MM/YYYY').split('\n');
+    expect(header.split(',').at(-1)).toBe('Price History');
+    expect(row.endsWith(',13.99 USD until 10/06/2025; 15.49 USD until 10/01/2026')).toBe(true);
+    expect(plainRow.endsWith(',')).toBe(true);
   });
 });

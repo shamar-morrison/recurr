@@ -40,6 +40,8 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { cancelNotification } from '@/src/features/notifications/notificationService';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
+import { PriceHistorySection } from '@/src/features/subscriptions/components/PriceHistorySection';
+import { undoLastPriceChange } from '@/src/features/subscriptions/priceHistory';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import {
   useDeleteSubscriptionMutation,
@@ -284,6 +286,33 @@ export default function SubscriptionDetailsScreen() {
     );
   }, [subscription, upsertMutation]);
 
+  /** Restore the previous price: past payments since the change revert to it. */
+  const handleUndoPriceChange = useCallback(() => {
+    if (!subscription) return;
+    const undone = undoLastPriceChange(subscription);
+    if (!undone) return;
+    const restored = formatMoney(undone.amount, undone.currency);
+    Alert.alert(
+      'Undo price change?',
+      `${restored} becomes the current price again, and payments since the change go back to ${restored}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Undo',
+          onPress: async () => {
+            try {
+              await upsertMutation.mutateAsync({ ...subscription, ...undone });
+            } catch (e) {
+              console.log('[subscription-details] undo price change failed', e);
+              const msg = e instanceof Error ? e.message : 'Unknown error';
+              Alert.alert(`Couldn't update`, msg);
+            }
+          },
+        },
+      ]
+    );
+  }, [subscription, upsertMutation]);
+
   const handleSeeAllPayments = useCallback(() => {
     router.push({
       pathname: '/(tabs)/(home)/payment-history',
@@ -459,6 +488,20 @@ export default function SubscriptionDetailsScreen() {
             />
           </View>
         </View>
+
+        {/* Price History (only once the price has changed) */}
+        {subscription.priceHistory?.length ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+              PRICE HISTORY
+            </Text>
+            <PriceHistorySection
+              subscription={subscription}
+              formatDate={formatDate}
+              onUndo={handleUndoPriceChange}
+            />
+          </View>
+        ) : null}
 
         {/* Statistics Section */}
         <View style={styles.section}>

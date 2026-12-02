@@ -56,6 +56,16 @@ export default function PaymentHistoryScreen() {
     return { pastPayments: past, futurePayments: future };
   }, [payments]);
 
+  // The first payment at each new price (one per recorded price change).
+  const newPriceDates = useMemo(() => {
+    const dates = new Set<number>();
+    for (const change of subscription?.priceHistory ?? []) {
+      const first = payments.find((p) => p.date.getTime() >= change.until);
+      if (first) dates.add(first.date.getTime());
+    }
+    return dates;
+  }, [payments, subscription?.priceHistory]);
+
   // Combine past and future payments for the FlatList (must be above early returns)
   const combinedPayments = useMemo(
     () => [...pastPayments, ...futurePayments],
@@ -78,6 +88,7 @@ export default function PaymentHistoryScreen() {
   const renderPaymentItem = useCallback(
     ({ item }: { item: PaymentHistoryEntry }) => {
       const isPast = item.isPast;
+      const isNewPrice = newPriceDates.has(item.date.getTime());
 
       return (
         <View
@@ -97,6 +108,11 @@ export default function PaymentHistoryScreen() {
               </Text>
               <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
                 {isPast ? 'Paid' : 'Upcoming'}
+                {isNewPrice && (
+                  <Text style={{ color: colors.tint }} testID="paymentNewPrice">
+                    {' · New price'}
+                  </Text>
+                )}
               </Text>
             </View>
           </View>
@@ -108,7 +124,7 @@ export default function PaymentHistoryScreen() {
         </View>
       );
     },
-    [colors, formatDate]
+    [colors, formatDate, newPriceDates]
   );
 
   const keyExtractor = useCallback(
