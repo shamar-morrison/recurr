@@ -21,6 +21,7 @@ import {
   TRIAL_LENGTH_OPTIONS,
   TrialLength,
 } from '@/src/features/subscriptions/types';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { getDefaultPriceInCurrency } from '@/src/lib/currencyConversion';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
@@ -222,10 +223,13 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   }, [trialActive, trialEndDate, trialStartDate]);
 
   /** The trial end has already passed: it's billed as a normal subscription now. */
+  // Today's date as a key, so this re-evaluates if the editor stays open
+  // across midnight (or returns from the background on a later day).
+  const dayKey = useDayKey();
   const trialHasEnded = useMemo(() => {
     if (!trialActive) return false;
-    return trialEndDate.getTime() < normalizeToMidnight(new Date()).getTime();
-  }, [normalizeToMidnight, trialActive, trialEndDate]);
+    return trialEndDate.getTime() < dayKey;
+  }, [dayKey, trialActive, trialEndDate]);
 
   /**
    * Pausing doesn't stop the provider converting a running trial, and paused

@@ -20,9 +20,10 @@ jest.mock('@/src/lib/firebase', () => ({
 
 // The SDK ships ESM Jest can't load; with Firebase unconfigured it is never called.
 jest.mock('firebase/firestore', () => {
-  const stub = () => jest.fn(() => {
-    throw new Error('Firestore should not be called in unit tests');
-  });
+  const stub = () =>
+    jest.fn(() => {
+      throw new Error('Firestore should not be called in unit tests');
+    });
   return {
     addDoc: stub(),
     collection: stub(),
@@ -40,6 +41,7 @@ jest.mock('firebase/firestore', () => {
 
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() },
+  useFocusEffect: jest.fn(),
 }));
 
 jest.mock('expo-notifications', () => {

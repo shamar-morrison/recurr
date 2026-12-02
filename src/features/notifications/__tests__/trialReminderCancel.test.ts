@@ -116,3 +116,26 @@ describe('snoozeFitsTrial', () => {
     ).toBe(false);
   });
 });
+
+describe('concurrent record updates', () => {
+  it('Clear All (parallel cancels) removes every pending trial record', async () => {
+    const a = trial({ id: 'a' });
+    const b = trial({ id: 'b' });
+    const idA = await scheduleSubscriptionReminder(a, 3, 12);
+    const idB = await scheduleSubscriptionReminder(b, 3, 12);
+
+    await Promise.all([cancelNotification(idA!), cancelNotification(idB!)]);
+
+    jest.setSystemTime(localDate(2026, 12, 8, 9)); // past the Dec 7 times
+    expect(await hasUpcomingReminder(a, 3, 12)).toBe(true);
+    expect(await hasUpcomingReminder(b, 3, 12)).toBe(true);
+  });
+
+  it('parallel scheduling keeps every trial record', async () => {
+    const subs = ['a', 'b', 'c'].map((id) => trial({ id }));
+    await Promise.all(subs.map((s) => scheduleSubscriptionReminder(s, 3, 12)));
+
+    jest.setSystemTime(localDate(2026, 12, 8, 9)); // all delivered
+    for (const s of subs) expect(await hasUpcomingReminder(s, 3, 12)).toBe(false);
+  });
+});

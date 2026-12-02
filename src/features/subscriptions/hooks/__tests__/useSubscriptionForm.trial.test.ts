@@ -196,6 +196,22 @@ describe('useSubscriptionForm — editing an existing trial', () => {
     expect(result.current.trialBlocksPause).toBe(false);
   });
 
+  it('stops blocking Pause once the trial-end day passes while the editor stays open', async () => {
+    const endingToday = makeSubscription({
+      id: 'ends-today',
+      trialStartedAt: localDate(2026, 3, 1),
+      trialEndsAt: localDate(2026, 3, 15),
+      startDate: localDate(2026, 3, 15),
+    });
+    const { result } = await setup(endingToday);
+    expect(result.current.trialBlocksPause).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(14 * 60 * 60 * 1000 + 1000); // 10:00 -> just past midnight
+    });
+    expect(result.current.trialBlocksPause).toBe(false);
+    expect(result.current.trialHasEnded).toBe(true);
+  });
+
   it('existing non-trial subscriptions load with the trial off and no changes', async () => {
     const { result } = await setup(makeSubscription({ id: 'plain' }));
     expect(result.current.isTrial).toBe(false);

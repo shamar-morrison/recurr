@@ -212,6 +212,18 @@ async function writeTrialReminderTimes(times: Record<string, TrialReminderRecord
   await AsyncStorage.setItem(TRIAL_REMINDER_TIMES_KEY, JSON.stringify(times));
 }
 
+/**
+ * Serialises read-modify-write updates of the trial records. Callers run in
+ * parallel (e.g. "Clear All" cancels every reminder at once); without this,
+ * two updates reading the map before either writes would lose one change.
+ */
+let trialRecordQueue: Promise<unknown> = Promise.resolve();
+function withTrialRecordLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = trialRecordQueue.then(task, task);
+  trialRecordQueue = run.catch(() => undefined);
+  return run;
+}
+
 /** Record a trial reminder's fire time, pruning records for trials long over. */
 async function recordTrialReminderTime(
   key: string,
@@ -219,14 +231,16 @@ async function recordTrialReminderTime(
   notificationId: string
 ): Promise<void> {
   try {
-    const times = await readTrialReminderTimes();
-    times[key] = { fireAt, notificationId };
-    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    for (const k of Object.keys(times)) {
-      const trialEndsAt = Number(k.slice(k.lastIndexOf(':') + 1));
-      if (Number.isFinite(trialEndsAt) && trialEndsAt < cutoff) delete times[k];
-    }
-    await writeTrialReminderTimes(times);
+    await withTrialRecordLock(async () => {
+      const times = await readTrialReminderTimes();
+      times[key] = { fireAt, notificationId };
+      const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      for (const k of Object.keys(times)) {
+        const trialEndsAt = Number(k.slice(k.lastIndexOf(':') + 1));
+        if (Number.isFinite(trialEndsAt) && trialEndsAt < cutoff) delete times[k];
+      }
+      await writeTrialReminderTimes(times);
+    });
   } catch (error) {
     console.warn('[notifications] recordTrialReminderTime failed:', error);
   }
@@ -240,17 +254,19 @@ async function recordTrialReminderTime(
  */
 async function forgetPendingTrialReminders(notificationId: string | null): Promise<void> {
   try {
-    const times = await readTrialReminderTimes();
-    const now = Date.now();
-    let changed = false;
-    for (const [key, rec] of Object.entries(times)) {
-      const matches = notificationId === null || rec.notificationId === notificationId;
-      if (matches && rec.fireAt > now) {
-        delete times[key];
-        changed = true;
+    await withTrialRecordLock(async () => {
+      const times = await readTrialReminderTimes();
+      const now = Date.now();
+      let changed = false;
+      for (const [key, rec] of Object.entries(times)) {
+        const matches = notificationId === null || rec.notificationId === notificationId;
+        if (matches && rec.fireAt > now) {
+          delete times[key];
+          changed = true;
+        }
       }
-    }
-    if (changed) await writeTrialReminderTimes(times);
+      if (changed) await writeTrialReminderTimes(times);
+    });
   } catch (error) {
     console.warn('[notifications] forgetPendingTrialReminders failed:', error);
   }
