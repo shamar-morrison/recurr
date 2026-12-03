@@ -33,6 +33,8 @@ import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
 import { TrialBadge } from '@/src/components/ui/TrialBadge';
+import { BudgetMeter } from '@/src/features/budgets/BudgetMeter';
+import { budgetStatus, NO_BUDGETS } from '@/src/features/budgets/budgets';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { HORIZONTAL_SCROLL_PROPS } from '@/src/components/ui/horizontalScrollProps';
@@ -52,6 +54,7 @@ import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
+const BUDGET_HINT_DISMISSED_KEY = '@recurr/budget_hint_dismissed';
 
 type FilterChip = SubscriptionCategory | 'All';
 type SortOption = 'Date' | 'CostAsc' | 'CostDesc' | 'Name';
@@ -159,6 +162,27 @@ export default function SubscriptionsHomeScreen() {
       totalMonthlySpend: total,
     };
   }, [items, settings.currency]);
+
+  // Monthly budget (overall). Measures monthly cost, not "due this month".
+  const budgets = settings.budgets ?? NO_BUDGETS;
+  const overallBudget = useMemo(
+    () =>
+      budgets.overall !== null
+        ? budgetStatus(items, { overall: budgets.overall, categories: {} }, settings.currency)
+            .overall
+        : null,
+    [budgets.overall, items, settings.currency]
+  );
+  const [budgetHintDismissed, setBudgetHintDismissed] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem(BUDGET_HINT_DISMISSED_KEY)
+      .then((v) => setBudgetHintDismissed(v === '1'))
+      .catch(() => {});
+  }, []);
+  const dismissBudgetHint = useCallback(() => {
+    setBudgetHintDismissed(true);
+    AsyncStorage.setItem(BUDGET_HINT_DISMISSED_KEY, '1').catch(() => {});
+  }, []);
 
   const handleAdd = useCallback(() => {
     if (atFreeLimit) {
@@ -331,6 +355,36 @@ export default function SubscriptionsHomeScreen() {
             </View>
             <Text style={styles.activeSubsLabel}>Active subscriptions this month</Text>
           </View>
+
+          {/* Monthly budget (or a one-time hint to set one) */}
+          {overallBudget ? (
+            <Pressable
+              onPress={() => router.push('/budgets')}
+              style={styles.heroBudget}
+              testID="homeBudgetMeter"
+            >
+              <BudgetMeter
+                line={overallBudget}
+                currency={settings.currency}
+                label="Monthly cost vs budget"
+                onPrimary
+              />
+            </Pressable>
+          ) : !budgetHintDismissed && items.length > 0 ? (
+            <View style={styles.budgetHintRow}>
+              <Pressable onPress={() => router.push('/budgets')} testID="homeBudgetHint">
+                <Text style={styles.budgetHintText}>Set a monthly budget →</Text>
+              </Pressable>
+              <Pressable
+                onPress={dismissBudgetHint}
+                hitSlop={8}
+                accessibilityLabel="Dismiss budget hint"
+                testID="homeBudgetHintDismiss"
+              >
+                <Text style={styles.budgetHintDismiss}>✕</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           {!isPremium ? (
             <View style={styles.limitRow}>
@@ -600,6 +654,9 @@ export default function SubscriptionsHomeScreen() {
     viewMode,
     toggleViewMode,
     allCategories,
+    overallBudget,
+    budgetHintDismissed,
+    dismissBudgetHint,
   ]);
 
   return (
@@ -725,6 +782,25 @@ const styles = StyleSheet.create({
     fontSize: 42,
     fontFamily: FONT_FAMILY.bold,
     letterSpacing: -1.5,
+  },
+  heroBudget: {
+    marginTop: SPACING.md,
+  },
+  budgetHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.md,
+  },
+  budgetHintText: {
+    color: '#fff',
+    fontSize: FONT_SIZE.sm,
+    fontFamily: FONT_FAMILY.semiBold,
+  },
+  budgetHintDismiss: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: FONT_SIZE.md,
+    paddingHorizontal: SPACING.xs,
   },
   activeSubsPill: {
     flexDirection: 'row',
