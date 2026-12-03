@@ -192,6 +192,7 @@ export default function SubscriptionsHomeScreen() {
       router.push('/paywall');
       return;
     }
+    if (__DEV__) console.log('[editor timing] add pressed', Math.round(performance.now()));
     router.push('/(tabs)/(home)/subscription-editor');
   }, [atFreeLimit]);
 

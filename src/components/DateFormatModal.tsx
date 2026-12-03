@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
@@ -14,7 +15,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function DateFormatModal({ visible, selectedFormat, onSelect, onClose }: Props) {
+export const DateFormatModal = mountOnFirstOpen(DateFormatPicker);
+
+function DateFormatPicker({ visible, selectedFormat, onSelect, onClose }: Props) {
   const { colors } = useTheme();
 
   const handleSelect = useCallback(

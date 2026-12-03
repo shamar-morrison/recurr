@@ -1,6 +1,6 @@
 // Subscription editor components
 export { BillingDatesSection } from './BillingDatesSection';
-export { CategoryChips } from './CategoryChips';
+export { CategoryField } from './CategoryField';
 export { EditorActionButtons } from './EditorActionButtons';
 export { EditorLoadingState, EditorNotFoundState } from './EditorStates';
 export { PaymentMethodField } from './PaymentMethodField';

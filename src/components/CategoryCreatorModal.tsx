@@ -1,5 +1,6 @@
 import { Tick02Icon, PencilEdit01Icon, Add01Icon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useState } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import {
   ActivityIndicator,
   Alert,
@@ -33,7 +34,9 @@ interface CategoryEditorModalProps {
  * Modal for creating or editing a custom category with color picker.
  * Validates input and prevents duplicates.
  */
-export function CategoryCreatorModal({
+export const CategoryCreatorModal = mountOnFirstOpen(CategoryEditor);
+
+function CategoryEditor({
   visible,
   onClose,
   onSave,

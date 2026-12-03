@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
@@ -25,7 +26,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function ThemeSelectorModal({ visible, selectedTheme, onSelect, onClose }: Props) {
+export const ThemeSelectorModal = mountOnFirstOpen(ThemePicker);
+
+function ThemePicker({ visible, selectedTheme, onSelect, onClose }: Props) {
   const { colors } = useTheme();
 
   const handleSelect = useCallback(

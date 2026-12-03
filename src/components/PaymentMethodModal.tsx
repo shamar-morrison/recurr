@@ -10,6 +10,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react-native';
 import React, { useCallback } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
@@ -41,7 +42,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function PaymentMethodModal({ visible, selectedMethod, onSelect, onClose }: Props) {
+export const PaymentMethodModal = mountOnFirstOpen(PaymentMethodPicker);
+
+function PaymentMethodPicker({ visible, selectedMethod, onSelect, onClose }: Props) {
   const { colors } = useTheme();
 
   const handleSelect = useCallback(
