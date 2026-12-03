@@ -1,4 +1,8 @@
-import { budgetWarningMessage, projectBudgetWarnings } from '@/src/features/budgets/editorBudget';
+import {
+  budgetWarningMessage,
+  loadSubscriptionsForBudgetCheck,
+  projectBudgetWarnings,
+} from '@/src/features/budgets/editorBudget';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 
 const NOW = new Date(localDate(2026, 3, 15, 10));
@@ -85,5 +89,28 @@ describe('budgetWarningMessage', () => {
     ).toBe(
       'This puts you $5.00/mo over your monthly budget ($40.00).\nThis puts you $6.50/mo over your Streaming budget ($26.00).'
     );
+  });
+});
+
+describe('loadSubscriptionsForBudgetCheck', () => {
+  it('uses the cached list when it has loaded (even if empty)', async () => {
+    const load = jest.fn();
+    expect(await loadSubscriptionsForBudgetCheck(subs, load)).toBe(subs);
+    expect(await loadSubscriptionsForBudgetCheck([], load)).toEqual([]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('loads the list when it has not loaded yet, instead of treating it as empty', async () => {
+    const load = jest.fn(async () => subs);
+    expect(await loadSubscriptionsForBudgetCheck(undefined, load)).toBe(subs);
+  });
+
+  it('returns null (skip the check, never block saving) if loading fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(
+      await loadSubscriptionsForBudgetCheck(undefined, async () => {
+        throw new Error('offline');
+      })
+    ).toBeNull();
   });
 });

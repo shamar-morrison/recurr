@@ -36,9 +36,13 @@ const mockItems = [
   toListItem(makeSubscription({ id: 'n', amount: 15, category: 'Streaming' }), NOW),
   toListItem(makeSubscription({ id: 's', amount: 12, category: 'Music' }), NOW),
 ];
+let mockQuery: { data: unknown; isLoading: boolean; isError?: boolean } = {
+  data: [],
+  isLoading: false,
+};
 jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => ({
-  useSubscriptionsQuery: () => ({ data: [] }),
-  useSubscriptionListItems: () => mockItems,
+  useSubscriptionsQuery: () => mockQuery,
+  useSubscriptionListItems: (data: unknown) => (data ? mockItems : []),
 }));
 
 beforeEach(() => {
@@ -47,6 +51,8 @@ beforeEach(() => {
   mockRouter.back.mockClear();
   mockPremium = false;
   mockBudgets = { overall: null, categories: {} };
+  mockQuery = { data: [], isLoading: false };
+  mockSetBudgets.mockImplementation(async () => {});
 });
 
 describe('BudgetsScreen', () => {
@@ -109,5 +115,44 @@ describe('BudgetsScreen', () => {
     await render(<BudgetsScreen />);
     await fireEvent.press(screen.getByTestId('budgetSave'));
     expect(mockSetBudgets).not.toHaveBeenCalled();
+  });
+});
+
+describe('BudgetsScreen review fixes', () => {
+  it('shows a loading state instead of $0.00 while subscriptions load', async () => {
+    mockQuery = { data: undefined, isLoading: true };
+    await render(<BudgetsScreen />);
+    expect(screen.queryByText('Currently $0.00/mo')).toBeNull();
+    expect(screen.getAllByText('Loading current cost…').length).toBeGreaterThan(0);
+  });
+
+  it('keeps an unsaved draft when settings refresh with the same budget values', async () => {
+    mockBudgets = { overall: 60, categories: {} };
+    const view = await render(<BudgetsScreen />);
+    await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '75');
+    mockBudgets = { overall: 60, categories: {} }; // new object, same values (snapshot)
+    await view.rerender(<BudgetsScreen />);
+    expect(screen.getByTestId('budgetOverallInput').props.value).toBe('75');
+  });
+
+  it('re-syncs the form when the saved values really change (e.g. currency conversion)', async () => {
+    mockBudgets = { overall: 60, categories: {} };
+    const view = await render(<BudgetsScreen />);
+    mockBudgets = { overall: 55.2, categories: {} };
+    await view.rerender(<BudgetsScreen />);
+    expect(screen.getByTestId('budgetOverallInput').props.value).toBe('55.2');
+  });
+
+  it('stays on the screen and reports a failed save', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockSetBudgets.mockImplementationOnce(async () => {
+      throw new Error('permission-denied');
+    });
+    await render(<BudgetsScreen />);
+    await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '60');
+    await fireEvent.press(screen.getByTestId('budgetSave'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith("Couldn't save budgets", expect.any(String));
+    alert.mockRestore();
   });
 });

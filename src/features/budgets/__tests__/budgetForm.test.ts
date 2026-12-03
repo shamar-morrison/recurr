@@ -14,13 +14,20 @@ describe('parseBudgetAmount', () => {
     ['1,234.50', 1234.5],
     ['$60', 60],
     ['12.345', 12.35],
+    ['59,50', 59.5], // decimal comma
+    ['9,5', 9.5],
+    ['1,234', 1234], // thousands separator
+    ['12,345,678.90', 12345678.9],
   ])('%p -> %p', (text, expected) => {
     expect(parseBudgetAmount(text)).toEqual(expected);
   });
 
-  it.each(['abc', '1.2.3', '-5'])('%p is invalid', (text) => {
-    expect(parseBudgetAmount(text)).toBe('invalid');
-  });
+  it.each(['abc', '1.2.3', '-5', '1,2345', '12,34,567', '1.234,50', ',5'])(
+    '%p is invalid',
+    (text) => {
+      expect(parseBudgetAmount(text)).toBe('invalid');
+    }
+  );
 });
 
 describe('budgetsFromForm', () => {
@@ -54,5 +61,17 @@ describe('formFromBudgets', () => {
       overall: '',
       categories: {},
     });
+  });
+});
+
+describe('category names that are also object keys', () => {
+  it('keeps "constructor" and "__proto__" as ordinary categories', () => {
+    // Built from JSON like stored data: an object literal's `__proto__: '6'`
+    // would not create a key at all.
+    const result = budgetsFromForm('', JSON.parse('{"constructor":"5","__proto__":"6"}'));
+    expect('budgets' in result && Object.keys(result.budgets.categories).sort()).toEqual([
+      '__proto__',
+      'constructor',
+    ]);
   });
 });

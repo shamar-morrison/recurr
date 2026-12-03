@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -21,7 +21,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { budgetsFromForm, formFromBudgets } from '@/src/features/budgets/budgetForm';
-import { budgetStatus, NO_BUDGETS } from '@/src/features/budgets/budgets';
+import { budgetStatus, hasOwn, NO_BUDGETS } from '@/src/features/budgets/budgets';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import {
   useSubscriptionListItems,
@@ -39,12 +39,26 @@ export default function BudgetsScreen() {
   const currency = settings.currency;
   const saved = settings.budgets ?? NO_BUDGETS;
   const { allCategories, customCategories } = useCategories();
-  const items = useSubscriptionListItems(useSubscriptionsQuery().data);
+  const subscriptionsQuery = useSubscriptionsQuery();
+  const items = useSubscriptionListItems(subscriptionsQuery.data);
+  // Unknown until the list loads: don't show "$0.00" for spending we don't know.
+  const costPending = subscriptionsQuery.data === undefined;
+  const costText = (amount: number) =>
+    costPending
+      ? subscriptionsQuery.isError
+        ? 'Current cost unavailable'
+        : 'Loading current cost…'
+      : `Currently ${formatMoney(amount, currency)}/mo`;
 
   const [form, setForm] = useState(() => formFromBudgets(saved));
   const [isSaving, setIsSaving] = useState(false);
-  // Re-sync if budgets change elsewhere (e.g. a currency change converts them).
-  useEffect(() => setForm(formFromBudgets(saved)), [saved]);
+  // Re-sync only when the saved VALUES change (e.g. a currency change
+  // converts them), not whenever a settings snapshot recreates the object,
+  // which would wipe an unsaved draft.
+  const savedKey = JSON.stringify(saved);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  useEffect(() => setForm(formFromBudgets(savedRef.current)), [savedKey]);
 
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
   const spentByCategory = useMemo(
@@ -72,10 +86,29 @@ export default function BudgetsScreen() {
     setIsSaving(true);
     try {
       // Non-premium users keep any category budgets they had (just hidden).
-      await setBudgets(
+      const save = setBudgets(
         isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories }
       );
+      // Offline, Firestore keeps the write queued and the promise pending:
+      // after a moment, treat it as saved (it's applied locally and syncs
+      // later) instead of spinning. A rejection still lands in the catch.
+      let cancelTimer = () => {};
+      const queued = new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 4000);
+        cancelTimer = () => clearTimeout(timer);
+      });
+      try {
+        await Promise.race([save, queued]);
+      } finally {
+        cancelTimer(); // don't leave the timer running after the save settles
+      }
       router.back();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Unknown error';
+      Alert.alert(
+        "Couldn't save budgets",
+        `Your budgets weren't saved (${msg}). Please try again.`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -106,7 +139,7 @@ export default function BudgetsScreen() {
                 <View style={styles.rowText}>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Monthly budget</Text>
                   <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
-                    Currently {formatMoney(totalSpent, currency)}/mo
+                    {costText(totalSpent)}
                   </Text>
                 </View>
                 <AmountInput
@@ -144,12 +177,12 @@ export default function BudgetsScreen() {
                     <View style={styles.rowText}>
                       <CategoryBadge category={name} customColor={customColor(name)} size="sm" />
                       <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
-                        Currently {formatMoney(spentByCategory[name] ?? 0, currency)}/mo
+                        {costText(spentByCategory[name] ?? 0)}
                       </Text>
                     </View>
                     <AmountInput
                       symbol={symbol}
-                      value={form.categories[name] ?? ''}
+                      value={hasOwn(form.categories, name) ? form.categories[name] : ''}
                       onChange={(text) =>
                         setForm((f) => ({ ...f, categories: { ...f.categories, [name]: text } }))
                       }

@@ -57,7 +57,12 @@ export function useCategories() {
       // Also invalidate subscriptions since category names may have changed
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       const renamed = renameBudgetCategory(budgets, oldName, result.name);
-      if (renamed !== budgets) await setBudgets(renamed);
+      // The rename itself succeeded; a failed budget update mustn't undo that.
+      if (renamed !== budgets) {
+        await setBudgets(renamed).catch((e) =>
+          console.warn('[categories] could not move the budget for a renamed category', e)
+        );
+      }
       return result;
     },
     onSuccess: () => {
@@ -77,7 +82,11 @@ export function useCategories() {
       // Also invalidate subscriptions since they may have been updated
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       const remaining = removeBudgetCategory(budgets, categoryName);
-      if (remaining !== budgets) await setBudgets(remaining);
+      if (remaining !== budgets) {
+        await setBudgets(remaining).catch((e) =>
+          console.warn('[categories] could not remove the budget for a deleted category', e)
+        );
+      }
       return count;
     },
     onSuccess: () => {

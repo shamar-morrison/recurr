@@ -45,10 +45,15 @@ import {
   PriceChangeModal,
 } from '@/src/features/subscriptions/components/PriceChangeModal';
 import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
-import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { getSubscription, listSubscriptions } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { NO_BUDGETS } from '@/src/features/budgets/budgets';
-import { budgetWarningMessage, projectBudgetWarnings } from '@/src/features/budgets/editorBudget';
+import {
+  budgetWarningMessage,
+  loadSubscriptionsForBudgetCheck,
+  projectBudgetWarnings,
+} from '@/src/features/budgets/editorBudget';
+import { confirmAsync } from '@/src/utils/confirm';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
   buildSubscriptionPayload,
@@ -317,28 +322,31 @@ export default function SubscriptionEditorScreen() {
    * Resolves true to go ahead.
    */
   const confirmWithinBudget = useCallback(
-    (edited: Subscription): Promise<boolean> => {
+    async (edited: Subscription): Promise<boolean> => {
+      const budgets = settings.budgets ?? NO_BUDGETS;
+      if (budgets.overall === null && !(isPremium && Object.keys(budgets.categories).length)) {
+        return true; // no budgets that apply: nothing to check
+      }
+      // Not loaded yet is not the same as "no subscriptions": load the list.
+      const subscriptions = await loadSubscriptionsForBudgetCheck(allSubscriptions, () =>
+        listSubscriptions(form.userId)
+      );
+      if (!subscriptions) return true; // couldn't load: never block the save
       const warnings = projectBudgetWarnings({
-        subscriptions: allSubscriptions ?? [],
+        subscriptions,
         edited,
-        budgets: settings.budgets ?? NO_BUDGETS,
+        budgets,
         currency: settings.currency,
         isPremium,
       });
-      if (!warnings.length) return Promise.resolve(true);
-      return new Promise((resolve) => {
-        Alert.alert(
-          'Over budget',
-          budgetWarningMessage(warnings, settings.currency),
-          [
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Save anyway', onPress: () => resolve(true) },
-          ],
-          { cancelable: true, onDismiss: () => resolve(false) }
-        );
-      });
+      if (!warnings.length) return true;
+      return confirmAsync(
+        'Over budget',
+        budgetWarningMessage(warnings, settings.currency),
+        'Save anyway'
+      );
     },
-    [allSubscriptions, isPremium, settings.budgets, settings.currency]
+    [allSubscriptions, form.userId, isPremium, settings.budgets, settings.currency]
   );
 
   const handleSave = useCallback(async () => {

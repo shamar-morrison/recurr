@@ -57,6 +57,19 @@ type CostItem = Pick<
   'category' | 'currency' | 'monthlyEquivalent' | 'isOnTrial'
 >;
 
+/**
+ * Category maps are keyed by user-chosen names, which can collide with
+ * built-in object keys ("constructor", "__proto__"). Use dictionaries with
+ * no prototype and own-key checks so those names behave like any other.
+ */
+export function dict<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>;
+}
+
+export function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
 function isValidAmount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
@@ -65,7 +78,7 @@ function isValidAmount(value: unknown): value is number {
 export function normalizeBudgets(raw: unknown): Budgets {
   if (!raw || typeof raw !== 'object') return NO_BUDGETS;
   const r = raw as { overall?: unknown; categories?: unknown };
-  const categories: Record<string, number> = {};
+  const categories = dict<number>();
   if (r.categories && typeof r.categories === 'object') {
     for (const [name, amount] of Object.entries(r.categories as Record<string, unknown>)) {
       if (isValidAmount(amount)) categories[name] = amount;
@@ -96,8 +109,8 @@ function line(limit: number, spent: number, trialSpent: number): BudgetLine {
 }
 
 export function budgetStatus(items: CostItem[], budgets: Budgets, currency: string): BudgetStatus {
-  const spentByCategory: Record<string, number> = {};
-  const trialByCategory: Record<string, number> = {};
+  const spentByCategory = dict<number>();
+  const trialByCategory = dict<number>();
   let totalSpent = 0;
   let totalTrial = 0;
 
@@ -112,7 +125,7 @@ export function budgetStatus(items: CostItem[], budgets: Budgets, currency: stri
     }
   }
 
-  const categories: Record<string, BudgetLine> = {};
+  const categories = dict<BudgetLine>();
   for (const [name, limit] of Object.entries(budgets.categories)) {
     categories[name] = line(limit, spentByCategory[name] ?? 0, trialByCategory[name] ?? 0);
   }
@@ -162,8 +175,8 @@ export function budgetWarnings(
 
 /** A renamed category keeps its budget under the new name. */
 export function renameBudgetCategory(budgets: Budgets, oldName: string, newName: string): Budgets {
-  if (!(oldName in budgets.categories) || oldName === newName) return budgets;
-  const categories = { ...budgets.categories };
+  if (!hasOwn(budgets.categories, oldName) || oldName === newName) return budgets;
+  const categories = Object.assign(dict<number>(), budgets.categories);
   categories[newName] = categories[oldName];
   delete categories[oldName];
   return { ...budgets, categories };
@@ -171,8 +184,8 @@ export function renameBudgetCategory(budgets: Budgets, oldName: string, newName:
 
 /** A deleted category's budget goes with it. */
 export function removeBudgetCategory(budgets: Budgets, name: string): Budgets {
-  if (!(name in budgets.categories)) return budgets;
-  const categories = { ...budgets.categories };
+  if (!hasOwn(budgets.categories, name)) return budgets;
+  const categories = Object.assign(dict<number>(), budgets.categories);
   delete categories[name];
   return { ...budgets, categories };
 }
@@ -185,7 +198,7 @@ const toCents = (n: number) => Math.round(n * 100) / 100;
  */
 export function convertBudgets(budgets: Budgets, from: string, to: string): Budgets {
   if (from === to || !hasAnyBudget(budgets)) return budgets;
-  const categories: Record<string, number> = {};
+  const categories = dict<number>();
   for (const [name, amount] of Object.entries(budgets.categories)) {
     categories[name] = toCents(convertCurrency(amount, from, to));
   }

@@ -612,9 +612,16 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     [isFirebaseReady, user]
   );
 
+  /**
+   * Save budgets. Applied locally right away; if the write is rejected the
+   * previous budgets are restored and the error is rethrown so callers can
+   * report it and let the user retry. (While offline, Firestore keeps the
+   * write queued and this promise pending until it reaches the server.)
+   */
   const setBudgets = useCallback(
     async (next: Budgets) => {
       const budgets = normalizeBudgets(next);
+      const previous = settingsRef.current.budgets;
       setSettings((prev) => ({ ...prev, budgets }));
 
       if (!isFirebaseReady || !user) return;
@@ -624,6 +631,8 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         await updateDoc(userRef, { 'settings.budgets': budgets });
       } catch (e) {
         console.log('[auth] setBudgets update failed', e);
+        setSettings((prev) => (prev.budgets === budgets ? { ...prev, budgets: previous } : prev));
+        throw e;
       }
     },
     [isFirebaseReady, user]

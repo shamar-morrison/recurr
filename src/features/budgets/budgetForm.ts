@@ -1,4 +1,4 @@
-import { Budgets, normalizeBudgets } from '@/src/features/budgets/budgets';
+import { Budgets, dict, normalizeBudgets } from '@/src/features/budgets/budgets';
 
 /**
  * Parse a budget input. Blank or zero = no budget (null); anything that
@@ -8,11 +8,22 @@ import { Budgets, normalizeBudgets } from '@/src/features/budgets/budgets';
 export function parseBudgetAmount(text: string): number | null | 'invalid' {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  // Symbols ($, €) and separators are fine; letters or a minus sign are not.
+  // Symbols ($, €) and spaces are fine; letters or a minus sign are not.
   if (trimmed.includes('-') || /\p{L}/u.test(trimmed)) return 'invalid';
-  const cleaned = trimmed.replace(/[^0-9.]/g, '');
-  if (!cleaned || (cleaned.match(/\./g) ?? []).length > 1) return 'invalid';
-  const value = Number(cleaned);
+  const cleaned = trimmed.replace(/[^\d.,]/g, '');
+
+  // Commas: proper thousands grouping ("1,234.50") or a decimal comma
+  // ("59,50"). Anything else is rejected rather than guessed: stripping the
+  // comma from "59,50" would save a budget 100x too large.
+  let normalized = cleaned;
+  if (cleaned.includes(',')) {
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) normalized = cleaned.replace(/,/g, '');
+    else if (/^\d+,\d{1,2}$/.test(cleaned)) normalized = cleaned.replace(',', '.');
+    else return 'invalid';
+  }
+  if (!/^\d*\.?\d+$/.test(normalized)) return 'invalid';
+
+  const value = Number(normalized);
   if (!Number.isFinite(value)) return 'invalid';
   if (value === 0) return null;
   return Math.round(value * 100) / 100;
@@ -27,7 +38,7 @@ export function budgetsFromForm(
   const overall = parseBudgetAmount(overallText);
   if (overall === 'invalid') return { error: 'Enter a valid overall budget.' };
 
-  const categories: Record<string, number> = {};
+  const categories = dict<number>();
   if (includeCategories) {
     for (const [name, text] of Object.entries(categoryTexts)) {
       const amount = parseBudgetAmount(text);
@@ -42,7 +53,7 @@ export function formFromBudgets(budgets: Budgets): {
   overall: string;
   categories: Record<string, string>;
 } {
-  const categories: Record<string, string> = {};
+  const categories = dict<string>();
   for (const [name, amount] of Object.entries(budgets.categories))
     categories[name] = String(amount);
   return { overall: budgets.overall !== null ? String(budgets.overall) : '', categories };

@@ -95,3 +95,20 @@ it('leaves budgets alone when the category had none', async () => {
   });
   expect(mockSetBudgets).not.toHaveBeenCalled();
 });
+
+it('still renames the category if saving its budget fails', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockSetBudgets.mockImplementationOnce(async () => {
+    throw new Error('offline');
+  });
+  const { result } = await renderHook(() => useCategories(), { wrapper });
+  let renamed: unknown;
+  await act(async () => {
+    renamed = await result.current.updateCategory({
+      categoryId: 'g',
+      oldName: 'Gaming',
+      input: { name: 'Games', color: '#000' },
+    });
+  });
+  expect(renamed).toMatchObject({ name: 'Games' });
+});

@@ -37,3 +37,22 @@ export function budgetWarningMessage(warnings: BudgetWarning[], currency: string
     })
     .join('\n');
 }
+
+/**
+ * The subscription list for the budget check. A list that hasn't loaded yet
+ * (undefined) is not the same as an empty one: load it instead of checking
+ * against nothing. If loading fails, return null so the caller skips the
+ * check rather than blocking the save.
+ */
+export async function loadSubscriptionsForBudgetCheck(
+  cached: Subscription[] | undefined,
+  load: () => Promise<Subscription[]>
+): Promise<Subscription[] | null> {
+  if (cached) return cached;
+  try {
+    return await load();
+  } catch (error) {
+    console.warn('[budgets] could not load subscriptions for the budget check', error);
+    return null;
+  }
+}

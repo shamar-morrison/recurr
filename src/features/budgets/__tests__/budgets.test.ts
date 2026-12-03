@@ -159,3 +159,27 @@ describe('keeping budgets in sync', () => {
     expect(convertBudgets(NO_BUDGETS, 'USD', 'EUR')).toEqual(NO_BUDGETS);
   });
 });
+
+describe('category names that are also object keys', () => {
+  it('counts a "constructor" category like any other', () => {
+    const odd = item({ amount: 30, category: 'constructor' });
+    const status = budgetStatus([odd], { overall: null, categories: { constructor: 20 } }, 'USD');
+    expect(status.spentByCategory.constructor).toBe(30);
+    expect(status.categories.constructor).toMatchObject({ spent: 30, state: 'over' });
+    expect(
+      budgetWarnings([], [odd], { overall: null, categories: { constructor: 20 } }, 'USD')
+    ).toHaveLength(1);
+  });
+
+  it('keeps a "__proto__" budget through normalize, rename and remove', () => {
+    const raw = JSON.parse('{"overall":null,"categories":{"__proto__":7}}');
+    const b = normalizeBudgets(raw);
+    expect(Object.keys(b.categories)).toEqual(['__proto__']);
+    expect(Object.keys(renameBudgetCategory(b, '__proto__', 'Misc').categories)).toEqual(['Misc']);
+    expect(Object.keys(removeBudgetCategory(b, '__proto__').categories)).toEqual([]);
+    // A category budget that isn't set is not found via the prototype.
+    expect(removeBudgetCategory({ overall: 1, categories: {} }, 'constructor').categories).toEqual(
+      {}
+    );
+  });
+});
