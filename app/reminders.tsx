@@ -41,6 +41,7 @@ import {
   withSnoozeLock,
 } from '@/src/features/notifications/notificationService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
+import { cancellationState } from '@/src/features/subscriptions/cancellation';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
@@ -57,6 +58,15 @@ import {
 import { scheduleTestNotification } from '@/src/utils/devUtils';
 
 type FilterCategory = SubscriptionCategory | 'All';
+
+/** A reminder is set and the subscription isn't archived, cancelled or ended. */
+function hasActiveReminder(s: Subscription): boolean {
+  return (
+    Boolean(s.reminderDays && s.reminderDays > 0) &&
+    !s.isArchived &&
+    cancellationState(s).kind === 'active'
+  );
+}
 
 export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
@@ -80,7 +90,7 @@ export default function RemindersScreen() {
   // Filter to only subscriptions with reminders set
   const subscriptionsWithReminders = useMemo(() => {
     const subs = subscriptionsQuery.data ?? [];
-    let filtered = subs.filter((s) => s.reminderDays && s.reminderDays > 0 && !s.isArchived);
+    let filtered = subs.filter(hasActiveReminder);
 
     // Apply category filter
     if (selectedCategory !== 'All') {
@@ -93,9 +103,7 @@ export default function RemindersScreen() {
   // Get unique categories that have reminders set
   const categoriesWithReminders = useMemo(() => {
     const subs = subscriptionsQuery.data ?? [];
-    const reminderedSubs = subs.filter(
-      (s) => s.reminderDays && s.reminderDays > 0 && !s.isArchived
-    );
+    const reminderedSubs = subs.filter(hasActiveReminder);
     const categories = new Set(reminderedSubs.map((s) => s.category));
     return Array.from(categories);
   }, [subscriptionsQuery.data]);
