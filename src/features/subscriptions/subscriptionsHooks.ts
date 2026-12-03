@@ -10,6 +10,7 @@ import {
   upsertSubscription,
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import {
   Subscription,
   SubscriptionInput,
@@ -71,6 +72,9 @@ export function useSubscriptionQuery(subscriptionId: string | undefined) {
 }
 
 export function useSubscriptionListItems(subs: Subscription[] | undefined): SubscriptionListItem[] {
+  // Items depend on today's date (days until billing, whether a subscription
+  // has ended): recompute on a new day, not only when the list changes.
+  const dayKey = useDayKey();
   return useMemo(() => {
     const list = subs ?? [];
     const now = new Date();
@@ -78,7 +82,8 @@ export function useSubscriptionListItems(subs: Subscription[] | undefined): Subs
       .filter((s) => s.status !== 'Archived')
       .map((s) => toListItem(s, now))
       .sort((a, b) => a.nextBillingInDays - b.nextBillingInDays);
-  }, [subs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dayKey invalidates `now`
+  }, [subs, dayKey]);
 }
 
 export function useUpsertSubscriptionMutation() {
@@ -103,9 +108,7 @@ export function useUpsertSubscriptionMutation() {
         // on mount) instead of seeding a synthetic one-row list that could
         // sit until staleTime expires.
         if (!old) return undefined;
-        const list = old.filter(
-          (s) => s.id !== input.id && s.id !== savedSub.id
-        );
+        const list = old.filter((s) => s.id !== input.id && s.id !== savedSub.id);
         list.unshift(savedSub);
         // Maintain sort order (updatedAt desc would be ideal, or just let next fetch clean up)
         return list;

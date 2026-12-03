@@ -9,6 +9,7 @@ import {
   ChartBarLineIcon,
   Notification01Icon,
   Upload01Icon,
+  Wallet01Icon,
   ZapIcon,
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react-native';
@@ -59,6 +60,13 @@ export function getPremiumFeatures(freeTierLimit: number): PremiumFeature[] {
       shortTitle: 'Detailed reports & analytics',
       description: 'Access charts, trends and analytics to understand your spending patterns.',
       icon: ChartBarLineIcon,
+    },
+    {
+      id: 'category-budgets',
+      title: 'Category Budgets',
+      shortTitle: 'Budgets per category',
+      description: 'Set a monthly budget for each category and get warned before going over.',
+      icon: Wallet01Icon,
     },
   ];
 }

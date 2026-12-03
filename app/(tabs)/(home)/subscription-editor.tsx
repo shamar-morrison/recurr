@@ -45,7 +45,16 @@ import {
   PriceChangeModal,
 } from '@/src/features/subscriptions/components/PriceChangeModal';
 import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
-import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { getSubscription, listSubscriptions } from '@/src/features/subscriptions/subscriptionsRepo';
+import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
+import { categoryKeyResolver, NO_BUDGETS } from '@/src/features/budgets/budgets';
+import {
+  budgetWarningMessage,
+  loadSubscriptionsForBudgetCheck,
+  projectBudgetWarnings,
+} from '@/src/features/budgets/editorBudget';
+import { useSingleFlight } from '@/src/hooks/useSingleFlight';
+import { confirmAsync } from '@/src/utils/confirm';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
   buildSubscriptionPayload,
@@ -58,6 +67,7 @@ import {
   ReminderDays,
   PriceHistoryEntry,
   ReminderHour,
+  Subscription,
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 
@@ -69,11 +79,16 @@ export default function SubscriptionEditorScreen() {
   const params = useLocalSearchParams<RouteParams>();
   const editingId = typeof params.id === 'string' ? params.id : undefined;
 
-  const { settings } = useAuth();
+  const { settings, isPremium } = useAuth();
+  const allSubscriptions = useSubscriptionsQuery().data;
   const { colors } = useTheme();
 
   // Use the form hook for state management
   const form = useSubscriptionForm({ editingId });
+  // Save and Pause/Resume await questions and a budget check before their
+  // buttons disable, so guard against a double tap starting them twice
+  // (which could create two new subscriptions).
+  const runExclusive = useSingleFlight();
 
   // Modal visibility states
   const [showServiceModal, setShowServiceModal] = useState(false);
@@ -96,9 +111,11 @@ export default function SubscriptionEditorScreen() {
 
   const {
     allCategories,
+    customCategories,
     addCategory,
     isAdding: isAddingCategory,
     isLoading: isLoadingCategories,
+    isError: isCategoriesError,
   } = useCategories();
 
   const handleAddCategory = useCallback(
@@ -272,7 +289,88 @@ export default function SubscriptionEditorScreen() {
     return history;
   }, [askPriceChange, form.priceChangeOptions, form.priceChangeSchedule, form.priceChanged]);
 
-  const handleSave = useCallback(async () => {
+  /** The subscription as the form would save it (for the budget check). */
+  const projectFormSubscription = useCallback(
+    (status: Subscription['status']): Subscription => {
+      const now = Date.now();
+      const base: Subscription = form.existing ?? {
+        id: '',
+        userId: form.userId,
+        serviceName: '',
+        category: form.category,
+        amount: 0,
+        currency: form.currency,
+        billingCycle: form.billingCycle,
+        billingDay: form.billingDay,
+        status: 'Active',
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        ...base,
+        category: form.category,
+        amount: form.amount,
+        currency: form.currency,
+        billingCycle: form.billingCycle,
+        billingDay: form.billingDay,
+        startDate: form.effectiveStartDate.getTime(),
+        endDate:
+          form.billingCycle === 'One-Time' || !form.endDate ? undefined : form.endDate.getTime(),
+        trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+        trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+        status,
+      };
+    },
+    [form]
+  );
+
+  /**
+   * Warn before a save pushes a monthly budget over (or further over).
+   * Resolves true to go ahead.
+   */
+  const confirmWithinBudget = useCallback(
+    async (edited: Subscription): Promise<boolean> => {
+      // Custom-category budgets are keyed by category id, which needs the
+      // category list: until it has loaded, only the overall budget is checked.
+      const categoriesKnown = !isLoadingCategories && !isCategoriesError;
+      const allBudgets = settings.budgets ?? NO_BUDGETS;
+      const budgets = categoriesKnown ? allBudgets : { ...allBudgets, categories: {} };
+      if (budgets.overall === null && !(isPremium && Object.keys(budgets.categories).length)) {
+        return true; // no budgets that apply: nothing to check
+      }
+      // Not loaded yet is not the same as "no subscriptions": load the list.
+      const subscriptions = await loadSubscriptionsForBudgetCheck(allSubscriptions, () =>
+        listSubscriptions(form.userId)
+      );
+      if (!subscriptions) return true; // couldn't load: never block the save
+      const warnings = projectBudgetWarnings({
+        subscriptions,
+        edited,
+        budgets,
+        currency: settings.currency,
+        isPremium,
+        keyOf: categoryKeyResolver(customCategories),
+      });
+      if (!warnings.length) return true;
+      return confirmAsync(
+        'Over budget',
+        budgetWarningMessage(warnings, settings.currency),
+        'Save anyway'
+      );
+    },
+    [
+      allSubscriptions,
+      customCategories,
+      form.userId,
+      isCategoriesError,
+      isLoadingCategories,
+      isPremium,
+      settings.budgets,
+      settings.currency,
+    ]
+  );
+
+  const saveSubscription = useCallback(async () => {
     const error = form.validate();
     if (error) {
       Alert.alert('Check your details', error);
@@ -282,7 +380,11 @@ export default function SubscriptionEditorScreen() {
     const priceHistory = await resolvePriceHistory();
     if (priceHistory === false) return;
 
+    const status = form.existing?.status ?? 'Active';
+    if (!(await confirmWithinBudget(projectFormSubscription(status)))) return;
+
     setProcessingAction('save');
+    let saved = false;
     try {
       const trialFields = {
         trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
@@ -432,14 +534,22 @@ export default function SubscriptionEditorScreen() {
           // Ignore navigation errors
         }
       }, 100);
+      // Saved: keep Save disabled until the screen closes, so a quick second
+      // tap can't save again (for a new subscription, a duplicate).
+      saved = true;
     } catch (e) {
       console.log('[subscription-editor] save failed', e);
       const msg = e instanceof Error ? e.message : 'Unknown error';
       Alert.alert(`Couldn't Save`, msg);
     } finally {
-      setProcessingAction(null);
+      if (!saved) setProcessingAction(null);
     }
-  }, [form, resolvePriceHistory, updateNotification]);
+  }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
+
+  const handleSave = useCallback(
+    () => void runExclusive(saveSubscription),
+    [runExclusive, saveSubscription]
+  );
 
   const handleDelete = useCallback(() => {
     if (!form.existing) return;
@@ -488,6 +598,13 @@ export default function SubscriptionEditorScreen() {
       // Merging form changes saves them too, so a new price is asked about here as well.
       const priceHistory = shouldMerge ? await resolvePriceHistory() : undefined;
       if (priceHistory === false) return;
+      // Resuming adds the subscription's cost back: check budgets first.
+      if (form.existing!.status === 'Paused') {
+        const resumed = shouldMerge
+          ? projectFormSubscription('Active')
+          : { ...form.existing!, status: 'Active' as const };
+        if (!(await confirmWithinBudget(resumed))) return;
+      }
       setProcessingAction('pause');
       try {
         const newStatus = (form.existing!.status === 'Paused' ? 'Active' : 'Paused') as
@@ -642,15 +759,22 @@ export default function SubscriptionEditorScreen() {
                 Alert.alert('Check your details', error);
                 return;
               }
-              performPauseResume(true);
+              void runExclusive(() => performPauseResume(true));
             },
           },
         ]
       );
     } else {
-      performPauseResume(false);
+      void runExclusive(() => performPauseResume(false));
     }
-  }, [form, resolvePriceHistory, updateNotification]);
+  }, [
+    confirmWithinBudget,
+    form,
+    projectFormSubscription,
+    resolvePriceHistory,
+    runExclusive,
+    updateNotification,
+  ]);
 
   const headerLeft = useCallback(
     () => (

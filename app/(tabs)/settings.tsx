@@ -47,6 +47,7 @@ import {
   Share01Icon,
   StarIcon,
   Tag01Icon,
+  Wallet01Icon,
 } from '@hugeicons/core-free-icons';
 import { WarningDot } from '@/src/components/ui/WarningDot';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -576,6 +577,17 @@ export default function SettingsScreen() {
               iconBg="#FCE7F3"
               label="Manage Categories"
               onPress={() => router.push('/categories')}
+            />
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <SettingRow
+              colors={colors}
+              icon={<AppIcon icon={Wallet01Icon} />}
+              iconColor="#F59E0B"
+              iconBg="#FEF3C7"
+              label="Budgets"
+              onPress={() => router.push('/budgets')}
             />
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />

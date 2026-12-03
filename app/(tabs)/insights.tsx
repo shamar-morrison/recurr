@@ -14,6 +14,14 @@ import {
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { describeBudget } from '@/src/features/budgets/BudgetMeter';
+import {
+  BudgetLine,
+  budgetStatus,
+  categoryKeyResolver,
+  CUSTOM_CATEGORY_KEY_PREFIX,
+  NO_BUDGETS,
+} from '@/src/features/budgets/budgets';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import {
   calculateSpendingByCategory,
@@ -39,6 +47,8 @@ interface CategoryRow {
   category: SubscriptionCategory;
   monthlyTotal: number;
   customColor?: string;
+  /** Category budget status (premium, only when a budget is set). */
+  budget?: BudgetLine;
 }
 
 interface CategoryBreakdownCardProps {
@@ -101,6 +111,24 @@ function CategoryBreakdownCard({
                   ]}
                 />
               </View>
+              {row.budget && (
+                <Text
+                  style={[
+                    styles.budgetLine,
+                    {
+                      color:
+                        row.budget.state === 'over'
+                          ? colors.negative
+                          : row.budget.state === 'near'
+                            ? colors.warning
+                            : colors.secondaryText,
+                    },
+                  ]}
+                  testID={`insightsCategoryBudget_${row.category}`}
+                >
+                  Monthly cost {describeBudget(row.budget, currency)}
+                </Text>
+              )}
             </View>
           );
         })}
@@ -128,6 +156,7 @@ function CategoryBreakdownCard({
 
 export default function InsightsScreen() {
   const { isPremium, settings } = useAuth();
+  const budgets = settings.budgets ?? NO_BUDGETS;
   const { colors } = useTheme();
 
   const subscriptionsQuery = useSubscriptionsQuery();
@@ -193,6 +222,28 @@ export default function InsightsScreen() {
         });
       }
     }
+    // Category budgets (premium) measure monthly cost; budgeted categories
+    // are shown even without recent spending so their budget stays visible.
+    if (isPremium && Object.keys(budgets.categories).length) {
+      // Budget keys: custom categories by id (see categoryKeyResolver).
+      const status = budgetStatus(
+        items,
+        { overall: null, categories: budgets.categories },
+        currency,
+        categoryKeyResolver(customCategories)
+      );
+      for (const [key, line] of Object.entries(status.categories)) {
+        const name =
+          status.nameByKey[key] ??
+          (key.startsWith(CUSTOM_CATEGORY_KEY_PREFIX)
+            ? customCategories.find((c) => CUSTOM_CATEGORY_KEY_PREFIX + c.id === key)?.name
+            : key);
+        if (!name) continue; // budget left over from a deleted category
+        const row = categoryRows.find((r) => r.category === name);
+        if (row) row.budget = line;
+        else categoryRows.push({ category: name, monthlyTotal: 0, budget: line });
+      }
+    }
     categoryRows.sort((a, b) => b.monthlyTotal - a.monthlyTotal);
 
     // Compare in a common currency; raw amounts across currencies aren't comparable.
@@ -217,7 +268,7 @@ export default function InsightsScreen() {
       upcoming,
       next7Days,
     };
-  }, [items, subs, range, customCategories, currency]);
+  }, [items, subs, range, customCategories, currency, isPremium, budgets.categories]);
 
   return (
     <SafeAreaView
@@ -624,6 +675,10 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.bold,
     letterSpacing: -0.1,
+  },
+  budgetLine: {
+    fontSize: FONT_SIZE.sm,
+    fontFamily: FONT_FAMILY.medium,
   },
   track: {
     height: 12,

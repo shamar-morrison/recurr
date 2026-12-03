@@ -12,7 +12,7 @@ import {
   validatePassword,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { GoogleAuth } from 'react-native-google-auth';
 
@@ -23,6 +23,13 @@ import {
   DEFAULT_DATE_FORMAT,
   isValidDateFormatId,
 } from '@/src/constants/dateFormats';
+import {
+  Budgets,
+  convertBudgets,
+  NO_BUDGETS,
+  normalizeBudgets,
+  restoreBudgetsAfterFailedSave,
+} from '@/src/features/budgets/budgets';
 import { firestore, getFirebaseAuth, isFirebaseConfigured } from '@/src/lib/firebase';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
 
@@ -33,6 +40,8 @@ export type UserSettings = {
   remindDaysBeforeBilling: number;
   currency: string;
   dateFormat: DateFormatId;
+  /** Monthly budgets in `currency` (see features/budgets). */
+  budgets: Budgets;
 };
 
 export type PlanStatus = {
@@ -52,6 +61,7 @@ export type AuthState = {
   setReminderDays: (days: number) => Promise<void>;
   setCurrency: (currency: string) => Promise<void>;
   setDateFormat: (format: DateFormatId) => Promise<void>;
+  setBudgets: (budgets: Budgets) => Promise<void>;
   setPremiumMock: (value: boolean) => Promise<void>;
   markOnboardingComplete: () => Promise<void>;
   hasCompletedOnboarding: boolean;
@@ -61,6 +71,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   remindDaysBeforeBilling: 3,
   currency: 'USD',
   dateFormat: DEFAULT_DATE_FORMAT,
+  budgets: NO_BUDGETS,
 };
 
 const ONBOARDING_KEY = 'onboardingComplete:v1';
@@ -150,6 +161,9 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
   const [isReady, setIsReady] = useState<boolean>(false);
   const [isPremium, setIsPremium] = useState<boolean>(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  // Latest settings for setters that derive one field from another.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(false);
 
   const isFirebaseReady = isFirebaseConfigured();
@@ -280,6 +294,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
               data.settings?.remindDaysBeforeBilling ?? DEFAULT_SETTINGS.remindDaysBeforeBilling,
             currency: data.settings?.currency ?? DEFAULT_SETTINGS.currency,
             dateFormat: validatedDateFormat,
+            budgets: normalizeBudgets(data.settings?.budgets),
           });
 
           setIsReady(true);
@@ -551,13 +566,18 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       }
 
       try {
-        setSettings((prev) => ({ ...prev, currency }));
+        // Budgets are amounts in the default currency: convert them once so
+        // a $60 budget becomes about €55 rather than silently meaning €60.
+        const previous = settingsRef.current;
+        const budgets = convertBudgets(previous.budgets, previous.currency, currency);
+        setSettings((prev) => ({ ...prev, currency, budgets }));
 
         if (!isFirebaseReady || !user) return;
 
         const userRef = doc(firestore, 'users', user.uid);
         await updateDoc(userRef, {
           'settings.currency': currency,
+          ...(budgets !== previous.budgets && { 'settings.budgets': budgets }),
         });
       } catch (e) {
         console.log('[auth] setCurrency update failed', e);
@@ -588,6 +608,35 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         });
       } catch (e) {
         console.log('[auth] setDateFormat update failed', e);
+      }
+    },
+    [isFirebaseReady, user]
+  );
+
+  /**
+   * Save budgets. Applied locally right away; if the write is rejected the
+   * previous budgets are restored and the error is rethrown so callers can
+   * report it and let the user retry. (While offline, Firestore keeps the
+   * write queued and this promise pending until it reaches the server.)
+   */
+  const setBudgets = useCallback(
+    async (next: Budgets) => {
+      const budgets = normalizeBudgets(next);
+      const previous = settingsRef.current.budgets;
+      setSettings((prev) => ({ ...prev, budgets }));
+
+      if (!isFirebaseReady || !user) return;
+
+      try {
+        const userRef = doc(firestore, 'users', user.uid);
+        await updateDoc(userRef, { 'settings.budgets': budgets });
+      } catch (e) {
+        console.log('[auth] setBudgets update failed', e);
+        setSettings((prev) => ({
+          ...prev,
+          budgets: restoreBudgetsAfterFailedSave(prev.budgets, budgets, previous),
+        }));
+        throw e;
       }
     },
     [isFirebaseReady, user]
@@ -634,6 +683,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setReminderDays,
       setCurrency,
       setDateFormat,
+      setBudgets,
       setPremiumMock,
       markOnboardingComplete,
       hasCompletedOnboarding,
@@ -650,6 +700,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setReminderDays,
       setCurrency,
       setDateFormat,
+      setBudgets,
       setPremiumMock,
       markOnboardingComplete,
       hasCompletedOnboarding,

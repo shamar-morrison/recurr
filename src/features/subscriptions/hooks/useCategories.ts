@@ -91,6 +91,7 @@ export function useCategories() {
     allCategories,
     customCategories,
     isLoading: customCategoriesQuery.isLoading,
+    isError: customCategoriesQuery.isError,
     addCategory: addMutation.mutateAsync,
     updateCategory: updateMutation.mutateAsync,
     deleteCategory: deleteMutation.mutateAsync,
