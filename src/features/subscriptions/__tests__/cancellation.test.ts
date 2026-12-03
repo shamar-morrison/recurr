@@ -8,6 +8,14 @@ import {
   savingsSinceCancellation,
   undoCancelFields,
 } from '@/src/features/subscriptions/cancellation';
+import {
+  buildSubscriptionPayload,
+  calculateTotalSpent,
+  countPaymentsMade,
+  generatePaymentHistory,
+  getLastPaymentDate,
+  toListItem,
+} from '@/src/features/subscriptions/subscriptionsUtils';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 
 const NOW = new Date(localDate(2026, 3, 15, 10)); // Sun 15 Mar 2026
@@ -23,6 +31,20 @@ describe('cancellationEndDate (last day of the paid period)', () => {
   it('treats a charge due today as already taken', () => {
     const dueToday = netflix({ startDate: localDate(2025, 1, 15) });
     expect(cancellationEndDate(dueToday, NOW)).toEqual(d(2026, 4, 14));
+    expect(toListItem(dueToday, NOW).hasUpcomingCharge).toBe(true);
+    expect(toListItem({ ...dueToday, ...cancelFields(dueToday, NOW) }, NOW)).toMatchObject({
+      hasUpcomingCharge: false,
+      monthlyEquivalent: 0,
+    });
+  });
+
+  it('retains the first paid charge when cancelling on the trial conversion day', () => {
+    const anchor = localDate(2026, 3, 15);
+    const trial = netflix({ trialEndsAt: anchor, startDate: anchor });
+    const cancelled = { ...trial, ...cancelFields(trial, NOW) };
+    expect(cancelled.endDate).toBe(localDate(2026, 4, 14));
+    expect(countPaymentsMade(cancelled, NOW)).toBe(1);
+    expect(toListItem(cancelled, NOW).hasUpcomingCharge).toBe(false);
   });
 
   it('is today for a paused subscription', () => {
@@ -67,9 +89,52 @@ describe('cancel / undo / resubscribe', () => {
     expect(undoCancelFields(noPrior).endDate).toBeUndefined();
   });
 
-  it('resubscribing clears the end date and the cancellation', () => {
-    expect(resubscribeFields()).toEqual({
-      endDate: undefined,
+  it('resubscribing preserves past payments without billing the unpaid months', () => {
+    const ended = netflix({
+      startDate: localDate(2025, 12, 10),
+      endDate: localDate(2026, 1, 9),
+      cancelledAt: 1,
+    });
+    const resumed = { ...ended, ...resubscribeFields(ended, NOW) };
+    expect(cancellationState(resumed, NOW).kind).toBe('active');
+    expect(toListItem(resumed, NOW).hasUpcomingCharge).toBe(true);
+    expect(countPaymentsMade(resumed, NOW)).toBe(1);
+    expect(calculateTotalSpent(resumed, NOW)).toBe(10);
+    expect(getLastPaymentDate(resumed, NOW)).toEqual(d(2025, 12, 10));
+    expect(
+      generatePaymentHistory(resumed, { now: NOW, futureCount: 1 }).map((p) => p.date)
+    ).toEqual([d(2025, 12, 10), d(2026, 4, 10)]);
+
+    // A second gap keeps the first; charges on the end and restart days count.
+    const endedAgain = { ...resumed, endDate: localDate(2026, 4, 10) };
+    const restart = d(2026, 6, 10);
+    const twice = {
+      ...endedAgain,
+      ...resubscribeFields(endedAgain, restart),
+      priceHistory: [{ amount: 5, currency: 'USD', until: localDate(2026, 4, 10) }],
+    };
+    expect(countPaymentsMade(twice, restart)).toBe(3);
+    expect(calculateTotalSpent(twice, restart)).toBe(25);
+    expect(getLastPaymentDate(twice, restart)).toEqual(restart);
+    expect(
+      generatePaymentHistory(twice, { now: restart, futureCount: 0 }).map((p) => p.date)
+    ).toEqual([d(2025, 12, 10), d(2026, 4, 10), restart]);
+  });
+
+  it('clearing an end date in the editor clears cancellation metadata, but ordinary edits keep it', () => {
+    const sub = netflix({
+      endDate: localDate(2026, 4, 10),
+      cancelledAt: 123,
+      endDateBeforeCancel: localDate(2026, 12, 31),
+    });
+    const { cancelledAt, endDateBeforeCancel, ...form } = sub;
+    expect(buildSubscriptionPayload(sub, sub.userId, form)).toMatchObject({
+      cancelledAt,
+      endDateBeforeCancel,
+    });
+    expect(
+      buildSubscriptionPayload(sub, sub.userId, { ...form, endDate: undefined })
+    ).toMatchObject({
       cancelledAt: null,
       endDateBeforeCancel: null,
     });
@@ -97,6 +162,14 @@ describe('cancellationState', () => {
 });
 
 describe('savingsSinceCancellation', () => {
+  it('counts avoided charges only through the original fixed-term end, inclusive', () => {
+    const sub = netflix({
+      endDate: localDate(2026, 1, 9),
+      cancelledAt: 1,
+      endDateBeforeCancel: localDate(2026, 1, 10),
+    });
+    expect(savingsSinceCancellation(sub, NOW)).toBe(10);
+  });
   it('adds up the charges that would have happened since it ended', () => {
     // Cancelled with access until Jan 9 2026: Jan 10, Feb 10, Mar 10 were not charged.
     const cancelled = netflix({ cancelledAt: 1, endDate: localDate(2026, 1, 9) });
@@ -122,7 +195,6 @@ describe('savingsSinceCancellation', () => {
 });
 
 describe('listItemEndState', () => {
-  const { toListItem } = jest.requireActual('@/src/features/subscriptions/subscriptionsUtils');
   it('is "active", "cancelled" (still has access) or "ended" for list items', () => {
     expect(listItemEndState(toListItem(netflix(), NOW), NOW)).toEqual({ kind: 'active' });
     expect(

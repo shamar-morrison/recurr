@@ -63,15 +63,13 @@ import {
   useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import {
-  billingAnchor,
   calculateSubscriptionDuration,
   calculateTotalSpent,
   countPaymentsMade,
-  diffDays,
   formatTrialCountdown,
   getLastPaymentDate,
   getTrialInfo,
-  nextBillingDate,
+  toListItem,
   TRIAL_URGENT_DAYS,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
@@ -194,12 +192,10 @@ export default function SubscriptionDetailsScreen() {
       ? new Date(subscription.startDate)
       : new Date(subscription.createdAt);
 
-    const nextPayment = nextBillingDate(
-      now,
-      subscription.billingCycle,
-      billingAnchor(subscription)
-    );
-    const daysUntil = diffDays(now, nextPayment);
+    const item = toListItem(subscription, now);
+    const showNext = item.hasUpcomingCharge && item.billingCycle !== 'One-Time';
+    const nextPayment = showNext ? new Date(item.nextBillingDateISO) : null;
+    const daysUntil = showNext ? item.nextBillingInDays : null;
     const totalSpent = calculateTotalSpent(subscription, now);
     const paymentCount = countPaymentsMade(subscription, now);
     const duration = calculateSubscriptionDuration(subscription, now);
@@ -269,10 +265,6 @@ export default function SubscriptionDetailsScreen() {
     );
   }, [subscription, deleteMutation]);
 
-  /**
-   * The user cancelled with the provider during the trial: archive it (kept
-   * but hidden, never billed) and turn its reminder off.
-   */
   /** Save the subscription and (re)schedule its reminder if it still has one. */
   const saveWithReminder = useCallback(
     async (next: Subscription) => {
@@ -284,7 +276,12 @@ export default function SubscriptionDetailsScreen() {
           next.reminderHour ?? 12
         );
       }
-      await upsertMutation.mutateAsync({ ...next, notificationId, snoozedUntil: null });
+      try {
+        await upsertMutation.mutateAsync({ ...next, notificationId, snoozedUntil: null });
+      } catch (error) {
+        if (notificationId) await cancelNotification(notificationId);
+        throw error;
+      }
     },
     [upsertMutation]
   );
@@ -344,7 +341,7 @@ export default function SubscriptionDetailsScreen() {
   const handleResubscribe = useCallback(async () => {
     if (!subscription) return;
     try {
-      await saveWithReminder({ ...subscription, ...resubscribeFields() });
+      await saveWithReminder({ ...subscription, ...resubscribeFields(subscription) });
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unknown error';
       Alert.alert(`Couldn't update`, msg);
@@ -576,7 +573,7 @@ export default function SubscriptionDetailsScreen() {
               iconBg="#FEF3C7"
               label={activeTrial ? 'Trial ends in' : 'Due in'}
               value={
-                subscription.billingCycle === 'One-Time'
+                derivedData.daysUntil === null
                   ? '—'
                   : derivedData.daysUntil === 0
                     ? 'Today'
@@ -593,7 +590,7 @@ export default function SubscriptionDetailsScreen() {
               iconBg="#EDE9FE"
               label={activeTrial ? 'First charge' : 'Next payment'}
               value={
-                subscription.billingCycle === 'One-Time' ? '—' : formatDate(derivedData.nextPayment)
+                derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'
               }
             />
           </View>

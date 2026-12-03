@@ -85,6 +85,8 @@ export type Subscription = {
   cancelledAt?: number | null;
   /** The end date in place before cancelling (restored on undo); null = none. */
   endDateBeforeCancel?: number | null;
+  /** Unpaid calendar days strictly between the last day of access and resubscription. */
+  billingGaps?: { endedOn: number; resumedOn: number }[];
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
   createdAt: number;

@@ -60,11 +60,11 @@ import { scheduleTestNotification } from '@/src/utils/devUtils';
 type FilterCategory = SubscriptionCategory | 'All';
 
 /** A reminder is set and the subscription isn't archived, cancelled or ended. */
-function hasActiveReminder(s: Subscription): boolean {
+function hasActiveReminder(s: Subscription, day: Date): boolean {
   return (
     Boolean(s.reminderDays && s.reminderDays > 0) &&
     !s.isArchived &&
-    cancellationState(s).kind === 'active'
+    cancellationState(s, day).kind === 'active'
   );
 }
 
@@ -87,26 +87,24 @@ export default function RemindersScreen() {
   // the OS status. Refreshes on focus + app foreground (see hook).
   const notificationsEnabled = useNotificationStatus();
 
-  // Filter to only subscriptions with reminders set
-  const subscriptionsWithReminders = useMemo(() => {
-    const subs = subscriptionsQuery.data ?? [];
-    let filtered = subs.filter(hasActiveReminder);
+  const dayKey = useDayKey();
+  const activeReminders = useMemo(() => {
+    const day = new Date(dayKey);
+    return (subscriptionsQuery.data ?? []).filter((s) => hasActiveReminder(s, day));
+  }, [subscriptionsQuery.data, dayKey]);
 
-    // Apply category filter
-    if (selectedCategory !== 'All') {
-      filtered = filtered.filter((s) => s.category === selectedCategory);
-    }
-
-    return filtered;
-  }, [subscriptionsQuery.data, selectedCategory]);
+  const subscriptionsWithReminders = useMemo(
+    () => selectedCategory === 'All'
+      ? activeReminders
+      : activeReminders.filter((s) => s.category === selectedCategory),
+    [activeReminders, selectedCategory]
+  );
 
   // Get unique categories that have reminders set
   const categoriesWithReminders = useMemo(() => {
-    const subs = subscriptionsQuery.data ?? [];
-    const reminderedSubs = subs.filter(hasActiveReminder);
-    const categories = new Set(reminderedSubs.map((s) => s.category));
+    const categories = new Set(activeReminders.map((s) => s.category));
     return Array.from(categories);
-  }, [subscriptionsQuery.data]);
+  }, [activeReminders]);
 
   const getReminderLabel = useCallback((days: number | null | undefined) => {
     if (!days) return 'None';
@@ -569,7 +567,6 @@ export default function RemindersScreen() {
   // Free trials: only offer snoozes that still fire before the trial converts.
   // Re-evaluated on a new day too: options offered before midnight may no
   // longer fit before the trial deadline after it.
-  const dayKey = useDayKey();
   const snoozeOptions = useMemo(() => {
     if (!snoozeTarget) return { presets: SNOOZE_PRESETS, allowCustom: true, trialLimit: null };
     const trialLimit = latestTrialSnoozeTime(snoozeTarget);

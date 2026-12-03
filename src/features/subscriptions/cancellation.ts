@@ -30,7 +30,7 @@ export function cancellationEndDate(sub: Subscription, now: Date = new Date()): 
   const trial = getTrialInfo(sub, now);
   if (sub.status === 'Paused') {
     end = today;
-  } else if (trial?.active) {
+  } else if (trial && trial.daysLeft > 0) {
     end = dayBefore(trial.endsAt);
   } else {
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
@@ -80,8 +80,16 @@ export function undoCancelFields(sub: Subscription) {
 }
 
 /** Resubscribe after it ended: no end date, not cancelled (history is kept). */
-export function resubscribeFields() {
-  return { endDate: undefined, cancelledAt: null, endDateBeforeCancel: null };
+export function resubscribeFields(sub: Subscription, now: Date = new Date()) {
+  const gaps = sub.billingGaps ?? [];
+  const resumedOn = midnight(now).getTime();
+  const endedOn = typeof sub.endDate === 'number' ? midnight(sub.endDate).getTime() : null;
+  return {
+    endDate: undefined,
+    cancelledAt: null,
+    endDateBeforeCancel: null,
+    billingGaps: endedOn !== null && endedOn < resumedOn ? [...gaps, { endedOn, resumedOn }] : gaps,
+  };
 }
 
 /**
@@ -93,7 +101,7 @@ export function savingsSinceCancellation(sub: Subscription, now: Date = new Date
   if (!sub.cancelledAt || typeof sub.endDate !== 'number') return 0;
   const end = midnight(sub.endDate).getTime();
   const wouldHave = generatePaymentHistory(
-    { ...sub, endDate: undefined },
+    { ...sub, endDate: sub.endDateBeforeCancel ?? undefined },
     { now, futureCount: 0, maxPastCount: 10000 }
   );
   return wouldHave

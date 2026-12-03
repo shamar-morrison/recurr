@@ -31,6 +31,7 @@ describe('subscriptionsRepo (local store)', () => {
       reminderDays: 3,
       reminderHour: 9,
       notes: 'family plan',
+      billingGaps: [{ endedOn: localDate2(2026, 1, 9), resumedOn: localDate2(2026, 3, 15) }],
       paymentMethod: 'Credit Card',
     });
     const saved = await upsertSubscription('user-1', input);
@@ -39,6 +40,7 @@ describe('subscriptionsRepo (local store)', () => {
     const loaded = await getSubscription('user-1', saved.id);
     expect(loaded).toMatchObject({
       serviceName: 'Netflix',
+      billingGaps: input.billingGaps,
       amount: 15.49,
       billingCycle: 'Monthly',
       startDate: input.startDate,
