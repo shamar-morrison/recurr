@@ -1,6 +1,7 @@
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import React from 'react';
+import { Alert } from 'react-native';
 
 import type { Budgets } from '@/src/features/budgets/budgets';
 import { useCategories } from '@/src/features/subscriptions/hooks/useCategories';
@@ -10,6 +11,7 @@ let mockBudgets: Budgets = { overall: 60, categories: { Gaming: 15, Music: 10 } 
 jest.mock('@/src/features/auth/AuthProvider', () => ({
   useAuth: () => ({
     user: { uid: 'u' },
+    isReady: true,
     settings: { currency: 'USD', budgets: mockBudgets },
     setBudgets: mockSetBudgets,
   }),
@@ -98,6 +100,7 @@ it('leaves budgets alone when the category had none', async () => {
 
 it('still renames the category if saving its budget fails', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   mockSetBudgets.mockImplementationOnce(async () => {
     throw new Error('offline');
   });

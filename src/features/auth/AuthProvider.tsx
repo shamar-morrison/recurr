@@ -28,6 +28,7 @@ import {
   convertBudgets,
   NO_BUDGETS,
   normalizeBudgets,
+  restoreBudgetsAfterFailedSave,
 } from '@/src/features/budgets/budgets';
 import { firestore, getFirebaseAuth, isFirebaseConfigured } from '@/src/lib/firebase';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
@@ -631,7 +632,10 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         await updateDoc(userRef, { 'settings.budgets': budgets });
       } catch (e) {
         console.log('[auth] setBudgets update failed', e);
-        setSettings((prev) => (prev.budgets === budgets ? { ...prev, budgets: previous } : prev));
+        setSettings((prev) => ({
+          ...prev,
+          budgets: restoreBudgetsAfterFailedSave(prev.budgets, budgets, previous),
+        }));
         throw e;
       }
     },

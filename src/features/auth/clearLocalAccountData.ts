@@ -11,6 +11,8 @@ const PER_USER_KEY_PREFIXES = [
   'subscriptions:v1:',
   'categories:v1:',
   'customServices:v1:',
+  // Category-budget changes waiting to be retried (see useCategories).
+  '@recurr/pending_budget_ops:',
 ] as const;
 
 // Device-local IAP retry queue (see iapService saveFailedPurchase).

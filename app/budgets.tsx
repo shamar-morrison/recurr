@@ -58,7 +58,13 @@ export default function BudgetsScreen() {
   const savedKey = JSON.stringify(saved);
   const savedRef = useRef(saved);
   savedRef.current = saved;
-  useEffect(() => setForm(formFromBudgets(savedRef.current)), [savedKey]);
+  // Paused from the moment Save is pressed: the optimistic update and a
+  // rollback after a failure both change the saved values, and re-syncing
+  // then would wipe the draft the user wants to retry.
+  const keepDraft = useRef(false);
+  useEffect(() => {
+    if (!keepDraft.current) setForm(formFromBudgets(savedRef.current));
+  }, [savedKey]);
 
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
   const spentByCategory = useMemo(
@@ -83,35 +89,51 @@ export default function BudgetsScreen() {
       Alert.alert('Check your budgets', parsed.error);
       return;
     }
+    keepDraft.current = true;
     setIsSaving(true);
-    try {
-      // Non-premium users keep any category budgets they had (just hidden).
-      const save = setBudgets(
-        isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories }
-      );
-      // Offline, Firestore keeps the write queued and the promise pending:
-      // after a moment, treat it as saved (it's applied locally and syncs
-      // later) instead of spinning. A rejection still lands in the catch.
-      let cancelTimer = () => {};
-      const queued = new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 4000);
-        cancelTimer = () => clearTimeout(timer);
-      });
-      try {
-        await Promise.race([save, queued]);
-      } finally {
-        cancelTimer(); // don't leave the timer running after the save settles
-      }
+    // Non-premium users keep any category budgets they had (just hidden).
+    const save = setBudgets(
+      isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories }
+    );
+    // The outcome is attached to the save itself, so it is reported even if
+    // it arrives after this screen has closed.
+    const outcome = save.then(
+      () => ({ ok: true as const }),
+      (error: unknown) => ({ ok: false as const, error })
+    );
+    // Offline, Firestore keeps the write queued and the promise pending:
+    // after a moment, treat it as saved (applied locally, syncs later)
+    // instead of spinning.
+    let cancelTimer = () => {};
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      const timer = setTimeout(() => resolve('timeout'), 4000);
+      cancelTimer = () => clearTimeout(timer);
+    });
+    const first = await Promise.race([outcome, timedOut]);
+    cancelTimer(); // don't leave the timer running after the save settles
+
+    if (first === 'timeout') {
       router.back();
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert(
-        "Couldn't save budgets",
-        `Your budgets weren't saved (${msg}). Please try again.`
-      );
-    } finally {
-      setIsSaving(false);
+      void outcome.then((result) => {
+        if (!result.ok) {
+          Alert.alert(
+            "Couldn't save budgets",
+            "Your budget changes couldn't be saved, so your previous budgets were restored. Open Budgets to try again."
+          );
+        }
+      });
+      return;
     }
+
+    setIsSaving(false);
+    if (first.ok) {
+      router.back();
+      return;
+    }
+    // Failed while still here: keep the draft (keepDraft stays on) so the
+    // user can retry; the restored budgets make Save enabled again.
+    const msg = first.error instanceof Error ? first.error.message : 'Unknown error';
+    Alert.alert("Couldn't save budgets", `Your budgets weren't saved (${msg}). Please try again.`);
   }, [isPremium, parsed, saved.categories, setBudgets]);
 
   const customColor = (name: string) => customCategories.find((c) => c.name === name)?.color;

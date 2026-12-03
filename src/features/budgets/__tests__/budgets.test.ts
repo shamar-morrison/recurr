@@ -1,4 +1,5 @@
 import {
+  applyPendingBudgetOps,
   budgetStatus,
   budgetWarnings,
   convertBudgets,
@@ -7,6 +8,7 @@ import {
   normalizeBudgets,
   removeBudgetCategory,
   renameBudgetCategory,
+  restoreBudgetsAfterFailedSave,
 } from '@/src/features/budgets/budgets';
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
 import { convertCurrency } from '@/src/lib/currencyConversion';
@@ -181,5 +183,36 @@ describe('category names that are also object keys', () => {
     expect(removeBudgetCategory({ overall: 1, categories: {} }, 'constructor').categories).toEqual(
       {}
     );
+  });
+});
+
+describe('restoreBudgetsAfterFailedSave', () => {
+  const previous = { overall: 60, categories: {} };
+  const attempted = { overall: 75, categories: {} };
+
+  it('restores the previous budgets if the failed attempt is still current', () => {
+    expect(restoreBudgetsAfterFailedSave(attempted, attempted, previous)).toBe(previous);
+  });
+
+  it('leaves newer budgets alone (a later save or snapshot already replaced them)', () => {
+    const newer = { overall: 80, categories: {} };
+    expect(restoreBudgetsAfterFailedSave(newer, attempted, previous)).toBe(newer);
+  });
+});
+
+describe('applyPendingBudgetOps', () => {
+  it('replays a failed rename and removal', () => {
+    const b = { overall: 60, categories: { Gaming: 15, Old: 5 } };
+    expect(
+      applyPendingBudgetOps(b, [
+        { kind: 'rename', from: 'Gaming', to: 'Games' },
+        { kind: 'remove', name: 'Old' },
+      ])
+    ).toEqual({ overall: 60, categories: { Games: 15 } });
+  });
+
+  it('is a no-op once already applied', () => {
+    const b = { overall: 60, categories: { Games: 15 } };
+    expect(applyPendingBudgetOps(b, [{ kind: 'rename', from: 'Gaming', to: 'Games' }])).toBe(b);
   });
 });

@@ -17,7 +17,7 @@ export function parseBudgetAmount(text: string): number | null | 'invalid' {
   // comma from "59,50" would save a budget 100x too large.
   let normalized = cleaned;
   if (cleaned.includes(',')) {
-    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) normalized = cleaned.replace(/,/g, '');
+    if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(cleaned)) normalized = cleaned.replace(/,/g, '');
     else if (/^\d+,\d{1,2}$/.test(cleaned)) normalized = cleaned.replace(',', '.');
     else return 'invalid';
   }
@@ -26,7 +26,9 @@ export function parseBudgetAmount(text: string): number | null | 'invalid' {
   const value = Number(normalized);
   if (!Number.isFinite(value)) return 'invalid';
   if (value === 0) return null;
-  return Math.round(value * 100) / 100;
+  const rounded = Math.round(value * 100) / 100;
+  // A positive amount below half a cent would silently clear the budget.
+  return rounded === 0 ? 'invalid' : rounded;
 }
 
 export function budgetsFromForm(

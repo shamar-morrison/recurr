@@ -53,6 +53,7 @@ import {
   loadSubscriptionsForBudgetCheck,
   projectBudgetWarnings,
 } from '@/src/features/budgets/editorBudget';
+import { useSingleFlight } from '@/src/hooks/useSingleFlight';
 import { confirmAsync } from '@/src/utils/confirm';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
@@ -84,6 +85,10 @@ export default function SubscriptionEditorScreen() {
 
   // Use the form hook for state management
   const form = useSubscriptionForm({ editingId });
+  // Save and Pause/Resume await questions and a budget check before their
+  // buttons disable, so guard against a double tap starting them twice
+  // (which could create two new subscriptions).
+  const runExclusive = useSingleFlight();
 
   // Modal visibility states
   const [showServiceModal, setShowServiceModal] = useState(false);
@@ -349,7 +354,7 @@ export default function SubscriptionEditorScreen() {
     [allSubscriptions, form.userId, isPremium, settings.budgets, settings.currency]
   );
 
-  const handleSave = useCallback(async () => {
+  const saveSubscription = useCallback(async () => {
     const error = form.validate();
     if (error) {
       Alert.alert('Check your details', error);
@@ -520,6 +525,11 @@ export default function SubscriptionEditorScreen() {
       setProcessingAction(null);
     }
   }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
+
+  const handleSave = useCallback(
+    () => void runExclusive(saveSubscription),
+    [runExclusive, saveSubscription]
+  );
 
   const handleDelete = useCallback(() => {
     if (!form.existing) return;
@@ -729,15 +739,22 @@ export default function SubscriptionEditorScreen() {
                 Alert.alert('Check your details', error);
                 return;
               }
-              performPauseResume(true);
+              void runExclusive(() => performPauseResume(true));
             },
           },
         ]
       );
     } else {
-      performPauseResume(false);
+      void runExclusive(() => performPauseResume(false));
     }
-  }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
+  }, [
+    confirmWithinBudget,
+    form,
+    projectFormSubscription,
+    resolvePriceHistory,
+    runExclusive,
+    updateNotification,
+  ]);
 
   const headerLeft = useCallback(
     () => (

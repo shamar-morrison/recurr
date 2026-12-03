@@ -75,3 +75,12 @@ describe('category names that are also object keys', () => {
     ]);
   });
 });
+
+describe('tiny amounts', () => {
+  it('rejects a positive amount that rounds to zero instead of clearing the budget', () => {
+    expect(parseBudgetAmount('0.001')).toBe('invalid');
+    expect(parseBudgetAmount('0,004')).toBe('invalid');
+    expect(parseBudgetAmount('0.005')).toBe(0.01);
+    expect(budgetsFromForm('0.001', {})).toEqual({ error: 'Enter a valid overall budget.' });
+  });
+});

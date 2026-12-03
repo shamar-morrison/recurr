@@ -207,3 +207,31 @@ export function convertBudgets(budgets: Budgets, from: string, to: string): Budg
     categories,
   };
 }
+
+/**
+ * After a failed save, restore the previous budgets, but only if the failed
+ * attempt is still what's shown (a later save or snapshot wins).
+ */
+export function restoreBudgetsAfterFailedSave(
+  current: Budgets,
+  attempted: Budgets,
+  previous: Budgets
+): Budgets {
+  return current === attempted ? previous : current;
+}
+
+/** A category-budget change that couldn't be saved yet (retried later). */
+export type PendingBudgetOp =
+  | { kind: 'rename'; from: string; to: string }
+  | { kind: 'remove'; name: string };
+
+/** Replay pending changes; returns the same object if nothing applies. */
+export function applyPendingBudgetOps(budgets: Budgets, ops: PendingBudgetOp[]): Budgets {
+  return ops.reduce(
+    (b, op) =>
+      op.kind === 'rename'
+        ? renameBudgetCategory(b, op.from, op.to)
+        : removeBudgetCategory(b, op.name),
+    budgets
+  );
+}
