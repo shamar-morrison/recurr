@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Alert, Linking, Platform } from 'react-native';
 
 import {
+  billingAnchor,
   diffDays,
   getTrialInfo,
   nextBillingDate,
@@ -314,9 +315,7 @@ function planReminder(
     billingDate = new Date(subscription.startDate);
   } else {
     // For recurring subscriptions, calculate next billing date
-    anchor = subscription.startDate
-      ? new Date(subscription.startDate)
-      : new Date(subscription.createdAt);
+    anchor = billingAnchor(subscription);
     billingDate = nextBillingDate(now, subscription.billingCycle, anchor);
   }
 

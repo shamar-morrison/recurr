@@ -13,7 +13,11 @@ import {
   where,
 } from 'firebase/firestore';
 
-import { Subscription, SubscriptionInput } from '@/src/features/subscriptions/types';
+import {
+  PriceHistoryEntry,
+  Subscription,
+  SubscriptionInput,
+} from '@/src/features/subscriptions/types';
 import { firestore, isFirebaseConfigured } from '@/src/lib/firebase';
 
 const STORAGE_KEY_PREFIX = 'subscriptions:v1:';
@@ -24,6 +28,24 @@ function storageKey(userId: string) {
 
 function nowMillis() {
   return Date.now();
+}
+
+/** Keep only well-formed entries, oldest first. Unknown input -> []. */
+function normalizePriceHistory(raw: unknown): PriceHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (e): e is PriceHistoryEntry =>
+        !!e &&
+        typeof e === 'object' &&
+        typeof (e as PriceHistoryEntry).amount === 'number' &&
+        Number.isFinite((e as PriceHistoryEntry).amount) &&
+        typeof (e as PriceHistoryEntry).currency === 'string' &&
+        typeof (e as PriceHistoryEntry).until === 'number' &&
+        Number.isFinite((e as PriceHistoryEntry).until)
+    )
+    .map((e) => ({ amount: e.amount, currency: e.currency, until: e.until }))
+    .sort((a, b) => a.until - b.until);
 }
 
 function normalizeSubscription(raw: unknown): Subscription | null {
@@ -63,6 +85,7 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     snoozedUntil: typeof r.snoozedUntil === 'number' ? r.snoozedUntil : null,
     trialStartedAt: typeof r.trialStartedAt === 'number' ? r.trialStartedAt : null,
     trialEndsAt: typeof r.trialEndsAt === 'number' ? r.trialEndsAt : null,
+    priceHistory: normalizePriceHistory(r.priceHistory),
     // Local-only flag (AsyncStorage cache). Never trust a remote value for this.
     pendingSync: r.pendingSync === true ? true : undefined,
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : nowMillis(),
@@ -125,6 +148,7 @@ function mapDocToSubscription(
     snoozedUntil: typeof data.snoozedUntil === 'number' ? data.snoozedUntil : null,
     trialStartedAt: typeof data.trialStartedAt === 'number' ? data.trialStartedAt : null,
     trialEndsAt: typeof data.trialEndsAt === 'number' ? data.trialEndsAt : null,
+    priceHistory: normalizePriceHistory(data.priceHistory),
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : nowMillis(),
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : nowMillis(),
   };
@@ -260,11 +284,8 @@ async function rekeySyncedRowNotifications(
     typeof localSub.snoozedUntil === 'number' && localSub.snoozedUntil > Date.now();
   if (!hasLiveRef && !snoozeActive) return saved;
 
-  const {
-    cancelNotification,
-    scheduleSubscriptionReminder,
-    snoozeSubscriptionReminderUntil,
-  } = await import('@/src/features/notifications/notificationService');
+  const { cancelNotification, scheduleSubscriptionReminder, snoozeSubscriptionReminderUntil } =
+    await import('@/src/features/notifications/notificationService');
 
   let notificationId: string | null = null;
   if (snoozeActive && typeof localSub.snoozedUntil === 'number') {
@@ -355,6 +376,7 @@ export async function upsertSubscription(
     snoozedUntil: input.snoozedUntil ?? null,
     trialStartedAt: input.trialStartedAt ?? null,
     trialEndsAt: input.trialEndsAt ?? null,
+    priceHistory: normalizePriceHistory(input.priceHistory),
     // Optimistic: cleared below on Firestore success, set on Firestore failure.
     // Never sent to Firestore (see payloads below).
     pendingSync: undefined,
@@ -395,6 +417,7 @@ export async function upsertSubscription(
         snoozedUntil: sub.snoozedUntil ?? null,
         trialStartedAt: sub.trialStartedAt ?? null,
         trialEndsAt: sub.trialEndsAt ?? null,
+        priceHistory: sub.priceHistory ?? [],
         createdAt: now,
         updatedAt: now,
       });
@@ -437,6 +460,7 @@ export async function upsertSubscription(
         snoozedUntil: sub.snoozedUntil ?? null,
         trialStartedAt: sub.trialStartedAt ?? null,
         trialEndsAt: sub.trialEndsAt ?? null,
+        priceHistory: sub.priceHistory ?? [],
         updatedAt: now,
       },
       { merge: true }
@@ -499,7 +523,10 @@ export async function retryPendingSyncs(
     })
   );
   return settled
-    .filter((r): r is PromiseFulfilledResult<{ originalId: string; subscription: Subscription } | null> => r.status === 'fulfilled')
+    .filter(
+      (r): r is PromiseFulfilledResult<{ originalId: string; subscription: Subscription } | null> =>
+        r.status === 'fulfilled'
+    )
     .map((r) => r.value)
     .filter((v): v is { originalId: string; subscription: Subscription } => v !== null);
 }

@@ -40,6 +40,11 @@ import {
   ReminderSection,
   TrialSection,
 } from '@/src/features/subscriptions/components';
+import {
+  PriceChangeDecision,
+  PriceChangeModal,
+} from '@/src/features/subscriptions/components/PriceChangeModal';
+import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
@@ -51,6 +56,7 @@ import {
   BillingCycle,
   PaymentMethod,
   ReminderDays,
+  PriceHistoryEntry,
   ReminderHour,
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -227,12 +233,54 @@ export default function SubscriptionEditorScreen() {
     []
   );
 
+  // "Did the price change?" is asked as a promise so both save paths can
+  // await the answer (null = cancelled).
+  const [priceQuestion, setPriceQuestion] = useState<{
+    resolve: (decision: PriceChangeDecision | null) => void;
+  } | null>(null);
+  const askPriceChange = useCallback(
+    () => new Promise<PriceChangeDecision | null>((resolve) => setPriceQuestion({ resolve })),
+    []
+  );
+  const answerPriceQuestion = useCallback(
+    (decision: PriceChangeDecision | null) => {
+      priceQuestion?.resolve(decision);
+      setPriceQuestion(null);
+    },
+    [priceQuestion]
+  );
+
+  /**
+   * Work out the price history to save for a new price on an existing
+   * subscription. undefined = keep the history as is (no change, a
+   * correction, or nothing to protect); false = the user cancelled.
+   */
+  const resolvePriceHistory = useCallback(async (): Promise<
+    PriceHistoryEntry[] | undefined | false
+  > => {
+    if (!form.priceChanged || !form.priceChangeOptions?.shouldAsk || !form.priceChangeSchedule) {
+      return undefined;
+    }
+    const decision = await askPriceChange();
+    if (!decision) return false;
+    if (decision.kind === 'correction') return undefined;
+    const history = applyPriceChange(form.priceChangeSchedule, decision.effectiveFrom);
+    if (!history) {
+      Alert.alert('Check the date', 'That date can’t be used for this price change.');
+      return false;
+    }
+    return history;
+  }, [askPriceChange, form.priceChangeOptions, form.priceChangeSchedule, form.priceChanged]);
+
   const handleSave = useCallback(async () => {
     const error = form.validate();
     if (error) {
       Alert.alert('Check your details', error);
       return;
     }
+
+    const priceHistory = await resolvePriceHistory();
+    if (priceHistory === false) return;
 
     setProcessingAction('save');
     try {
@@ -329,6 +377,7 @@ export default function SubscriptionEditorScreen() {
         reminderDays: form.reminderDays,
         reminderHour: form.reminderHour,
         status: form.existing?.status ?? (form.existing?.isArchived ? 'Archived' : 'Active'),
+        priceHistory,
         // Editing normally re-computes the reminder from scratch (snooze
         // cleared) — unless a newer snooze landed mid-edit (see above).
         snoozedUntil: preservedSnooze ? preservedSnooze.snoozedUntil : null,
@@ -390,7 +439,7 @@ export default function SubscriptionEditorScreen() {
     } finally {
       setProcessingAction(null);
     }
-  }, [form, updateNotification]);
+  }, [form, resolvePriceHistory, updateNotification]);
 
   const handleDelete = useCallback(() => {
     if (!form.existing) return;
@@ -436,6 +485,9 @@ export default function SubscriptionEditorScreen() {
     if (!form.existing) return;
 
     const performPauseResume = async (shouldMerge: boolean) => {
+      // Merging form changes saves them too, so a new price is asked about here as well.
+      const priceHistory = shouldMerge ? await resolvePriceHistory() : undefined;
+      if (priceHistory === false) return;
       setProcessingAction('pause');
       try {
         const newStatus = (form.existing!.status === 'Paused' ? 'Active' : 'Paused') as
@@ -562,6 +614,7 @@ export default function SubscriptionEditorScreen() {
               ? null
               : (freshSub?.snoozedUntil ?? null),
           status: newStatus,
+          priceHistory,
         };
 
         await form.upsertMutation.mutateAsync(
@@ -597,7 +650,7 @@ export default function SubscriptionEditorScreen() {
     } else {
       performPauseResume(false);
     }
-  }, [form, updateNotification]);
+  }, [form, resolvePriceHistory, updateNotification]);
 
   const headerLeft = useCallback(
     () => (
@@ -881,6 +934,19 @@ export default function SubscriptionEditorScreen() {
         onSelect={handleFrequencySelect}
         onClose={() => setShowFrequencyModal(false)}
       />
+      {form.existing && form.priceChangeOptions && (
+        <PriceChangeModal
+          visible={priceQuestion !== null}
+          oldPriceLabel={formatMoney(form.existing.amount, form.existing.currency)}
+          newPriceLabel={formatMoney(form.amount, form.currency)}
+          options={form.priceChangeOptions}
+          correctionSince={correctionStartDate(form.existing)}
+          formatDate={formatDate}
+          onConfirm={answerPriceQuestion}
+          onCancel={() => answerPriceQuestion(null)}
+        />
+      )}
+
       <CategoryCreatorModal
         visible={showCategoryCreatorModal}
         onClose={() => setShowCategoryCreatorModal(false)}

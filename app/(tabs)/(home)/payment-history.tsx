@@ -17,6 +17,7 @@ import {
   generatePaymentHistory,
   PaymentHistoryEntry,
 } from '@/src/features/subscriptions/subscriptionsUtils';
+import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const Separator = () => <View style={styles.separator} />;
@@ -56,6 +57,13 @@ export default function PaymentHistoryScreen() {
     return { pastPayments: past, futurePayments: future };
   }, [payments]);
 
+  // The first payment at each new price, found from the billing schedule
+  // (the list above is capped, so it can't be scanned for this).
+  const newPriceDates = useMemo(
+    () => (subscription ? newPriceChargeDates(subscription, payments) : new Set<number>()),
+    [payments, subscription]
+  );
+
   // Combine past and future payments for the FlatList (must be above early returns)
   const combinedPayments = useMemo(
     () => [...pastPayments, ...futurePayments],
@@ -78,6 +86,7 @@ export default function PaymentHistoryScreen() {
   const renderPaymentItem = useCallback(
     ({ item }: { item: PaymentHistoryEntry }) => {
       const isPast = item.isPast;
+      const isNewPrice = newPriceDates.has(item.date.getTime());
 
       return (
         <View
@@ -97,6 +106,11 @@ export default function PaymentHistoryScreen() {
               </Text>
               <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
                 {isPast ? 'Paid' : 'Upcoming'}
+                {isNewPrice && (
+                  <Text style={{ color: colors.tint }} testID="paymentNewPrice">
+                    {' · New price'}
+                  </Text>
+                )}
               </Text>
             </View>
           </View>
@@ -108,7 +122,7 @@ export default function PaymentHistoryScreen() {
         </View>
       );
     },
-    [colors, formatDate]
+    [colors, formatDate, newPriceDates]
   );
 
   const keyExtractor = useCallback(

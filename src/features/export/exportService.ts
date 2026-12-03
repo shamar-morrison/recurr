@@ -64,6 +64,7 @@ const CSV_HEADERS = [
   // Appended (not inserted) so existing column positions stay stable.
   'Trial Started',
   'Trial Ends',
+  'Price History',
 ];
 
 /**
@@ -96,6 +97,12 @@ export function generateCSV(subscriptions: Subscription[], dateFormat: DateForma
       escapeCSV(formatTimestamp(sub.updatedAt, dateFormat, true)),
       escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
       escapeCSV(formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)),
+      // Previous prices, oldest first: "13.99 USD until <date>; ..."
+      escapeCSV(
+        (sub.priceHistory ?? [])
+          .map((p) => `${p.amount} ${p.currency} until ${formatTimestamp(p.until, dateFormat)}`)
+          .join('; ')
+      ),
     ];
     rows.push(row.join(','));
   }

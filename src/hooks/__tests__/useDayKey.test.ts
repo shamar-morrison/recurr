@@ -74,7 +74,7 @@ it('keeps advancing on following midnights, across a DST change', async () => {
 });
 
 it('clears its midnight timer on unmount', async () => {
-  const clearSpy = jest.spyOn(global, 'clearTimeout');
+  const clearSpy = jest.spyOn(globalThis, 'clearTimeout');
   const { unmount } = await renderHook(() => useDayKey());
   const before = clearSpy.mock.calls.length;
   await unmount();

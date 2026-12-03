@@ -1,11 +1,13 @@
 import {
   BillingCycle,
   PaymentMethod,
+  PriceHistoryEntry,
   Subscription,
   SubscriptionCategory,
   SubscriptionListItem,
   TrialLength,
 } from '@/src/features/subscriptions/types';
+import { convertCurrency } from '@/src/lib/currencyConversion';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -33,6 +35,8 @@ export function buildSubscriptionPayload(
     trialStartedAt?: number | null;
     /** undefined preserves the existing value; null clears it. */
     trialEndsAt?: number | null;
+    /** undefined preserves the existing history. */
+    priceHistory?: PriceHistoryEntry[];
   }
 ) {
   // Trials don't apply to one-time payments. Otherwise resolve "undefined =
@@ -72,6 +76,7 @@ export function buildSubscriptionPayload(
     notificationId: base.notificationId ?? null,
     trialStartedAt,
     trialEndsAt,
+    priceHistory: base.priceHistory ?? existing?.priceHistory ?? [],
     isArchived: false,
     status: base.status ?? (existing?.isArchived ? 'Archived' : 'Active'),
   };
@@ -138,96 +143,122 @@ export function monthlyEquivalent(amount: number, cycle: BillingCycle): number {
   }
 }
 
-/**
- * Advance a date by one billing cycle period.
- * Shared helper used by both nextBillingDate and advanceByBillingCycle.
- *
- * @param date - The date to advance. **Note:** This date is mutated in place.
- * @param cycle - The billing cycle period to advance by.
- */
-function applyBillingCycleStep(date: Date, cycle: BillingCycle): void {
-  switch (cycle) {
-    case 'Weekly':
-      date.setDate(date.getDate() + 7);
-      break;
-    case 'Bi-weekly':
-      date.setDate(date.getDate() + 14);
-      break;
-    case 'Monthly':
-      date.setMonth(date.getMonth() + 1);
-      break;
-    case 'Quarterly':
-      date.setMonth(date.getMonth() + 3);
-      break;
-    case 'Semiannual':
-      date.setMonth(date.getMonth() + 6);
-      break;
-    case 'Yearly':
-      date.setFullYear(date.getFullYear() + 1);
-      break;
-    case 'One-Time':
-      // No advancement for one-time
-      break;
-  }
+const CYCLE_DAYS: Partial<Record<BillingCycle, number>> = { Weekly: 7, 'Bi-weekly': 14 };
+const CYCLE_MONTHS: Partial<Record<BillingCycle, number>> = {
+  Monthly: 1,
+  Quarterly: 3,
+  Semiannual: 6,
+  Yearly: 12,
+};
+
+function midnight(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
 
-export function nextBillingDate(from: Date, cycle: BillingCycle, anchor: Date): Date {
-  // One-Time subscriptions don't recur
-  if (cycle === 'One-Time') {
-    return anchor;
+/**
+ * The nth charge date (n = 0 is the anchor itself), at local midnight.
+ *
+ * Computed from the anchor, never by stepping from the previous charge, so
+ * month-based cycles clamp to the end of shorter months without drifting:
+ * Jan 31 -> Feb 28 -> Mar 31 (stepping gave Jan 31 -> Mar 3 -> Apr 3 ...),
+ * and a Feb 29 yearly charge falls on Feb 28 in common years. Day-based
+ * cycles use calendar days, so DST changes can't shift them.
+ */
+export function nthBillingDate(anchor: Date, cycle: BillingCycle, n: number): Date {
+  const a = midnight(anchor);
+  if (cycle === 'One-Time' || n <= 0) return a;
+  const days = CYCLE_DAYS[cycle];
+  if (days) return new Date(a.getFullYear(), a.getMonth(), a.getDate() + days * n);
+  const month = a.getMonth() + (CYCLE_MONTHS[cycle] ?? 1) * n;
+  const lastDay = new Date(a.getFullYear(), month + 1, 0).getDate();
+  return new Date(a.getFullYear(), month, Math.min(a.getDate(), lastDay));
+}
+
+/** How many charges fall on or before `day` (0 if the anchor is later). */
+function chargesOnOrBefore(anchor: Date, cycle: BillingCycle, day: Date): number {
+  const a = midnight(anchor);
+  const end = midnight(day);
+  if (a.getTime() > end.getTime()) return 0;
+  if (cycle === 'One-Time') return 1;
+
+  // Estimate from whole calendar days / months, then correct exactly.
+  const days = CYCLE_DAYS[cycle];
+  let n: number;
+  if (days) {
+    n = Math.floor(diffDays(a, end) / days);
+  } else {
+    const months = (end.getFullYear() - a.getFullYear()) * 12 + (end.getMonth() - a.getMonth());
+    n = Math.floor(months / (CYCLE_MONTHS[cycle] ?? 1));
   }
+  n = Math.max(0, n);
+  while (n > 0 && nthBillingDate(a, cycle, n).getTime() > end.getTime()) n--;
+  while (nthBillingDate(a, cycle, n + 1).getTime() <= end.getTime()) n++;
+  return n + 1; // charges 0..n
+}
 
-  const today = new Date(from);
-  today.setHours(0, 0, 0, 0);
-
-  // Start checking from the anchor date (e.g. startDate or createdAt)
-  const candidate = new Date(anchor);
-  candidate.setHours(0, 0, 0, 0);
-
-  // Optimize: Jump ahead if anchor is far in the past to avoid thousands of loop iterations
-  // This is a rough estimation to get us close to "today"
-  if (candidate.getTime() < today.getTime()) {
-    // How many ms in a day
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    const diffTime = today.getTime() - candidate.getTime();
-
-    // Jump forward based on cycle length roughly
-    if (cycle === 'Yearly') {
-      const yearDiff = today.getFullYear() - candidate.getFullYear();
-      if (yearDiff > 1) {
-        candidate.setFullYear(candidate.getFullYear() + yearDiff - 1);
-      }
-    } else if (cycle === 'Monthly' || cycle === 'Quarterly' || cycle === 'Semiannual') {
-      const monthDiff =
-        (today.getFullYear() - candidate.getFullYear()) * 12 +
-        (today.getMonth() - candidate.getMonth());
-      if (monthDiff > 1) {
-        if (cycle === 'Monthly') candidate.setMonth(candidate.getMonth() + monthDiff - 1);
-        if (cycle === 'Quarterly')
-          candidate.setMonth(candidate.getMonth() + Math.floor((monthDiff - 1) / 3) * 3);
-        if (cycle === 'Semiannual')
-          candidate.setMonth(candidate.getMonth() + Math.floor((monthDiff - 1) / 6) * 6);
-      }
-    } else if (cycle === 'Bi-weekly') {
-      const weeks = Math.floor(diffTime / (14 * DAY_MS));
-      if (weeks > 1) {
-        candidate.setDate(candidate.getDate() + (weeks - 1) * 14);
-      }
-    } else {
-      // Weekly
-      const weeks = Math.floor(diffTime / (7 * DAY_MS));
-      if (weeks > 1) {
-        candidate.setDate(candidate.getDate() + (weeks - 1) * 7);
+/**
+ * The date billing is anchored to: the start date, or for legacy rows
+ * without one, createdAt moved to the stored billing day (Monthly/Yearly).
+ * A billing day that doesn't exist in createdAt's month (e.g. 31 in Feb)
+ * anchors to the previous month that has it, so later charges still land
+ * on the 31st where possible (and month-end otherwise).
+ */
+export function billingAnchor(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle' | 'billingDay'>
+): Date {
+  if (sub.startDate) return midnight(new Date(sub.startDate));
+  const anchor = midnight(new Date(sub.createdAt));
+  if ((sub.billingCycle === 'Monthly' || sub.billingCycle === 'Yearly') && sub.billingDay) {
+    const day = clampBillingDay(sub.billingDay);
+    let year = anchor.getFullYear();
+    let month = anchor.getMonth();
+    while (new Date(year, month + 1, 0).getDate() < day) {
+      month -= 1;
+      if (month < 0) {
+        month = 11;
+        year -= 1;
       }
     }
+    return new Date(year, month, day);
   }
+  return anchor;
+}
 
-  // Iterate forward until we find a date >= today
-  while (candidate.getTime() < today.getTime()) {
-    applyBillingCycleStep(candidate, cycle);
-  }
+/**
+ * How many scheduled charges come before the first one that was actually
+ * paid. Legacy rows (no start date) anchor to their billing day, which can
+ * fall before createdAt (e.g. Jan 31 for a row created Feb 2): those
+ * earlier charges belong to the schedule but were never paid, so history,
+ * payment counts and totals start at createdAt. Rows with a start date
+ * count from it.
+ */
+function unpaidLeadingCharges(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle'>,
+  anchor: Date
+): number {
+  if (sub.startDate || sub.billingCycle === 'One-Time') return 0;
+  const created = midnight(new Date(sub.createdAt));
+  const dayBefore = new Date(created.getFullYear(), created.getMonth(), created.getDate() - 1);
+  return chargesOnOrBefore(anchor, sub.billingCycle, dayBefore);
+}
 
-  return candidate;
+/** The first charge that counts as paid (see unpaidLeadingCharges). */
+export function firstChargeDate(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle' | 'billingDay'>
+): Date {
+  const anchor = billingAnchor(sub);
+  return nthBillingDate(anchor, sub.billingCycle, unpaidLeadingCharges(sub, anchor));
+}
+
+/** The first charge on or after `from`'s calendar day. */
+export function nextBillingDate(from: Date, cycle: BillingCycle, anchor: Date): Date {
+  // One-Time subscriptions don't recur
+  if (cycle === 'One-Time') return midnight(anchor);
+  const today = midnight(from);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  return nthBillingDate(anchor, cycle, chargesOnOrBefore(anchor, cycle, yesterday));
 }
 
 export function diffDays(from: Date, to: Date): number {
@@ -240,33 +271,8 @@ export function diffDays(from: Date, to: Date): number {
 }
 
 export function toListItem(sub: Subscription, now: Date = new Date()): SubscriptionListItem {
-  let next: Date;
-
-  // Use startDate as anchor, fallback to createdAt (timestamp -> Date)
-  const anchor = sub.startDate ? new Date(sub.startDate) : new Date(sub.createdAt);
-
-  // Also respect specific billingDay override if provided for Monthly cycles,
-  // but for the new flexible logic we primarily rely on the anchor alignment.
-  // Legacy support: if it's Monthly and we have a specific billingDay not matching startDate,
-  // we might want to respect it, but generally startDate is the source of truth.
-  // For simplicity and consistency, we'll try to sync the anchor to billingDay
-  // if it's a Monthly/Yearly cycle and the user explicitly set a billing day separate from start date.
-  if ((sub.billingCycle === 'Monthly' || sub.billingCycle === 'Yearly') && sub.billingDay) {
-    // Adjust anchor's day of month to match billingDay
-    // Careful: billingDay might be 31, but current month only has 30.
-    // The Date object auto-rolls over (e.g. Feb 31 -> Mar 3), which might be what we want
-    // or we might want to clamp. Existing logic had clampBillingDay.
-    // Let's stick to the simpler anchor projection for now as it's more robust for Weekly.
-    // If the user wants a specific day, they should set startDate to that day.
-
-    // However, to avoid breaking existing users who only have `billingDay` set and weird `createdAt`:
-    // We can force the anchor date's day to be `billingDay` if `startDate` was missing.
-    if (!sub.startDate) {
-      anchor.setDate(clampBillingDay(sub.billingDay));
-    }
-  }
-
-  next = nextBillingDate(now, sub.billingCycle, anchor);
+  const anchor = billingAnchor(sub);
+  const next = nextBillingDate(now, sub.billingCycle, anchor);
 
   const status = sub.status ?? (sub.isArchived ? 'Archived' : 'Active');
 
@@ -381,17 +387,33 @@ export interface PaymentHistoryEntry {
 }
 
 /**
- * Advance a date by one billing cycle.
+ * The price charged on `date`: the earliest previous price whose period
+ * covers it, else the current price. With no history this is always the
+ * current price (the behaviour before price history existed).
+ *
+ * Compared by calendar day: `until` is a local midnight from the device
+ * that saved it, so it is normalised to midnight here (as priceTimeline and
+ * the effective-date rules do). Otherwise, after a time-zone change, a
+ * charge on the change day could get the old price while being marked as
+ * the first charge at the new price.
  */
-function advanceByBillingCycle(date: Date, cycle: BillingCycle): Date {
-  const next = new Date(date);
-  applyBillingCycleStep(next, cycle);
-  return next;
+export function priceAt(
+  sub: Pick<Subscription, 'amount' | 'currency' | 'priceHistory'>,
+  date: Date
+): { amount: number; currency: string } {
+  const t = midnight(date).getTime();
+  for (const entry of sub.priceHistory ?? []) {
+    if (t < midnight(new Date(entry.until)).getTime()) {
+      return { amount: entry.amount, currency: entry.currency };
+    }
+  }
+  return { amount: sub.amount, currency: sub.currency };
 }
 
 /**
  * Generate payment history entries for a subscription.
- * Returns past payments (from startDate to now) and optionally future payments.
+ * Returns past payments (from the billing anchor to now, stopping at any end
+ * date) and optionally future payments.
  *
  * @param sub - The subscription to generate history for
  * @param options - Configuration options
@@ -408,165 +430,78 @@ export function generatePaymentHistory(
   } = {}
 ): PaymentHistoryEntry[] {
   const { now = new Date(), futureCount = 6, maxPastCount = 100 } = options;
+  const cycle = sub.billingCycle;
+  const anchor = billingAnchor(sub);
+  const today = midnight(now);
+  const endLimit = sub.endDate ? midnight(new Date(sub.endDate)) : null;
+  const withinEnd = (date: Date) => !endLimit || date.getTime() <= endLimit.getTime();
+  const entry = (date: Date, isPast: boolean): PaymentHistoryEntry => ({
+    date,
+    ...priceAt(sub, date),
+    isPast,
+  });
 
-  const anchor = sub.startDate ? new Date(sub.startDate) : new Date(sub.createdAt);
-  anchor.setHours(0, 0, 0, 0);
-
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-
-  // Calculate end date limit if subscription has an end date
-  const endLimit = sub.endDate ? new Date(sub.endDate) : null;
-  if (endLimit) endLimit.setHours(23, 59, 59, 999);
+  // One-Time subscriptions have only one payment
+  if (cycle === 'One-Time') {
+    return [entry(anchor, anchor.getTime() <= today.getTime())];
+  }
 
   const entries: PaymentHistoryEntry[] = [];
 
-  // One-Time subscriptions have only one payment
-  if (sub.billingCycle === 'One-Time') {
-    entries.push({
-      date: new Date(anchor),
-      amount: sub.amount,
-      currency: sub.currency,
-      isPast: anchor.getTime() <= today.getTime(),
-    });
-    return entries;
+  // Past payments: charges on or before today (and the end date), starting
+  // at the first paid charge
+  let n = unpaidLeadingCharges(sub, anchor);
+  while (entries.length < maxPastCount) {
+    const date = nthBillingDate(anchor, cycle, n);
+    if (date.getTime() > today.getTime() || !withinEnd(date)) break;
+    entries.push(entry(date, true));
+    n++;
   }
 
-  // Generate past payments
-  let current = new Date(anchor);
-  while (
-    current.getTime() <= today.getTime() &&
-    entries.length < maxPastCount &&
-    (!endLimit || current.getTime() <= endLimit.getTime())
-  ) {
-    entries.push({
-      date: new Date(current),
-      amount: sub.amount,
-      currency: sub.currency,
-      isPast: true,
-    });
-    current = advanceByBillingCycle(current, sub.billingCycle);
-  }
-
-  // Generate future payments (only if within end date limit)
-  let futureAdded = 0;
-  while (futureAdded < futureCount && (!endLimit || current.getTime() <= endLimit.getTime())) {
-    entries.push({
-      date: new Date(current),
-      amount: sub.amount,
-      currency: sub.currency,
-      isPast: false,
-    });
-    current = advanceByBillingCycle(current, sub.billingCycle);
-    futureAdded++;
+  // Future payments start at the first charge after today, even if the past
+  // list was capped by maxPastCount.
+  n = Math.max(n, chargesOnOrBefore(anchor, cycle, today));
+  for (let added = 0; added < futureCount; added++, n++) {
+    const date = nthBillingDate(anchor, cycle, n);
+    if (!withinEnd(date)) break;
+    entries.push(entry(date, false));
   }
 
   return entries;
 }
 
 /**
- * Calculate the total amount spent on a subscription since start date.
+ * Calculate the total amount spent on a subscription since start date, at
+ * the price actually charged each time, in the subscription's current
+ * currency (older payments in another currency are converted).
  */
 export function calculateTotalSpent(sub: Subscription, now: Date = new Date()): number {
-  const payments = countPaymentsMade(sub, now);
-  return payments * sub.amount;
+  if (!sub.priceHistory?.length) return countPaymentsMade(sub, now) * sub.amount;
+  return generatePaymentHistory(sub, {
+    now,
+    futureCount: 0,
+    maxPastCount: countPaymentsMade(sub, now),
+  })
+    .filter((p) => p.isPast)
+    .reduce((sum, p) => sum + convertCurrency(p.amount, p.currency, sub.currency), 0);
 }
 
 /**
- * Helper for counting payments in multi-month billing cycles (Quarterly, Semiannual).
- * Computes the last anniversary date with month-end day clamping to handle edge cases
- * like Jan 31 + 3 months → April 30 (not May 1).
+ * Count the payments made so far: charges on or before today, stopping at
+ * any end date. Consistent with generatePaymentHistory and getLastPaymentDate.
  */
-function countMultiMonthPayments(anchor: Date, today: Date, periodMonths: number): number {
-  const months =
-    (today.getFullYear() - anchor.getFullYear()) * 12 + (today.getMonth() - anchor.getMonth());
-  const fullPeriods = Math.floor(months / periodMonths);
-
-  // Compute the last anniversary date with clamping to avoid month-end overflow
-  const targetYear =
-    anchor.getFullYear() + Math.floor((anchor.getMonth() + fullPeriods * periodMonths) / 12);
-  const targetMonth = (anchor.getMonth() + fullPeriods * periodMonths) % 12;
-  const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-  const clampedDay = Math.min(anchor.getDate(), daysInTargetMonth);
-  const lastAnniversary = new Date(targetYear, targetMonth, clampedDay);
-
-  // Check if today >= last anniversary
-  return today >= lastAnniversary ? fullPeriods + 1 : fullPeriods;
-}
-
-/**
- * Count the number of payments made since the subscription started.
- */
-export function countPaymentsMade(sub: Subscription, now: Date = new Date()): number {
-  const anchor = sub.startDate ? new Date(sub.startDate) : new Date(sub.createdAt);
-  anchor.setHours(0, 0, 0, 0);
-
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-
-  // If start date is in the future, no payments made yet
-  if (anchor.getTime() > today.getTime()) {
-    return 0;
+export function countPaymentsMade(
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle' | 'billingDay' | 'endDate'>,
+  now: Date = new Date()
+): number {
+  const anchor = billingAnchor(sub);
+  let last = midnight(now);
+  if (sub.endDate) {
+    const end = midnight(new Date(sub.endDate));
+    if (end.getTime() < last.getTime()) last = end;
   }
-
-  // One-Time has exactly one payment if the date has passed
-  if (sub.billingCycle === 'One-Time') {
-    return 1;
-  }
-
-  // Count payments by iterating
-  let count = 0;
-
-  // Optimization: calculate roughly for efficiency
-  const diffMs = today.getTime() - anchor.getTime();
-  const DAY_MS = 24 * 60 * 60 * 1000;
-
-  switch (sub.billingCycle) {
-    case 'Weekly':
-      count = Math.floor(diffMs / (7 * DAY_MS)) + 1;
-      break;
-    case 'Bi-weekly':
-      count = Math.floor(diffMs / (14 * DAY_MS)) + 1;
-      break;
-    case 'Monthly': {
-      const months =
-        (today.getFullYear() - anchor.getFullYear()) * 12 + (today.getMonth() - anchor.getMonth());
-      // Clamp anchor day to valid day in current month (e.g., Jan 31 -> Feb 28)
-      const daysInCurrentMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-      const clampedAnchorDay = Math.min(anchor.getDate(), daysInCurrentMonth);
-      // Check if we've passed this month's (clamped) billing day
-      count = today.getDate() >= clampedAnchorDay ? months + 1 : months;
-      break;
-    }
-    case 'Quarterly':
-    case 'Semiannual': {
-      count = countMultiMonthPayments(anchor, today, sub.billingCycle === 'Quarterly' ? 3 : 6);
-      break;
-    }
-    case 'Yearly': {
-      const years = today.getFullYear() - anchor.getFullYear();
-      // Compute the anniversary date for this year with day clamping (e.g., Feb 29 -> Feb 28 in non-leap years)
-      const anniversaryMonth = anchor.getMonth();
-      const daysInAnniversaryMonth = new Date(
-        today.getFullYear(),
-        anniversaryMonth + 1,
-        0
-      ).getDate();
-      const clampedAnniversaryDay = Math.min(anchor.getDate(), daysInAnniversaryMonth);
-      const anniversaryThisYear = new Date(
-        today.getFullYear(),
-        anniversaryMonth,
-        clampedAnniversaryDay
-      );
-      // Check if we've passed the (clamped) anniversary this year
-      count = today >= anniversaryThisYear ? years + 1 : years;
-      break;
-    }
-    default:
-      count = 1;
-  }
-
-  return Math.max(1, count); // At least 1 payment if started
+  const unpaid = unpaidLeadingCharges(sub, anchor);
+  return Math.max(0, chargesOnOrBefore(anchor, sub.billingCycle, last) - unpaid);
 }
 
 /**
@@ -618,41 +553,8 @@ export function calculateSubscriptionDuration(
  * Returns null if no payments have been made yet.
  */
 export function getLastPaymentDate(sub: Subscription, now: Date = new Date()): Date | null {
-  const anchor = sub.startDate ? new Date(sub.startDate) : new Date(sub.createdAt);
-  anchor.setHours(0, 0, 0, 0);
-
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-
-  // If start date is in the future, no payment yet
-  if (anchor.getTime() > today.getTime()) {
-    return null;
-  }
-
-  // One-Time: the start date is the only payment
-  if (sub.billingCycle === 'One-Time') {
-    return new Date(anchor);
-  }
-
-  // Optimization: use countPaymentsMade to jump close to the last payment
-  // instead of iterating from anchor (could be hundreds of iterations for old subscriptions)
-  const paymentCount = countPaymentsMade(sub, now);
-  if (paymentCount <= 0) {
-    return null;
-  }
-
-  // Jump forward (paymentCount - 1) cycles from anchor to get near the last payment
-  let lastPayment = new Date(anchor);
-  for (let i = 1; i < paymentCount; i++) {
-    applyBillingCycleStep(lastPayment, sub.billingCycle);
-  }
-
-  // Fine-tune: iterate forward in case of any edge cases with date boundaries
-  let next = advanceByBillingCycle(lastPayment, sub.billingCycle);
-  while (next.getTime() <= today.getTime()) {
-    lastPayment = new Date(next);
-    next = advanceByBillingCycle(next, sub.billingCycle);
-  }
-
-  return lastPayment;
+  const count = countPaymentsMade(sub, now);
+  if (count === 0) return null;
+  const anchor = billingAnchor(sub);
+  return nthBillingDate(anchor, sub.billingCycle, unpaidLeadingCharges(sub, anchor) + count - 1);
 }

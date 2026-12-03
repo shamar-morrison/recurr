@@ -60,6 +60,7 @@ export function BaseModal({
           <Pressable
             onPress={onClose}
             style={[styles.closeButton, { backgroundColor: colors.tertiaryBackground }]}
+            testID="baseModalClose"
           >
             <AppIcon icon={Cancel01Icon} color={colors.text} size={22} />
           </Pressable>
