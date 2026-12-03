@@ -308,15 +308,16 @@ export default function SubscriptionDetailsScreen() {
           text: 'I cancelled it',
           onPress: async () => {
             try {
-              if (subscription.notificationId) {
-                await cancelNotification(subscription.notificationId);
-              }
               await upsertMutation.mutateAsync({
                 ...subscription,
                 ...fields,
                 notificationId: null,
                 snoozedUntil: null,
               });
+              // Keep the existing reminder live if saving the cancellation fails.
+              if (subscription.notificationId) {
+                await cancelNotification(subscription.notificationId);
+              }
             } catch (e) {
               console.log('[subscription-details] cancel failed', e);
               const msg = e instanceof Error ? e.message : 'Unknown error';
