@@ -272,3 +272,26 @@ describe('review fixes', () => {
     expect(correctionStartDate(netflix())).toBeNull(); // no history: every past payment
   });
 });
+
+describe('time zones', () => {
+  // Tests run in New York. Simulate a change saved on a device in Los Angeles
+  // (local midnight Jan 10 = 08:00 UTC), then viewed after moving to New York,
+  // where that instant is already 03:00 on Jan 10. (Changing TZ mid-run has
+  // no effect in this test environment, hence the reverse direction.)
+  it('a change saved in another zone still applies from that calendar day here', () => {
+    const until = Date.UTC(2026, 0, 10, 8);
+    const sub = netflix({
+      amount: 17.99,
+      priceHistory: [{ amount: 15.49, currency: 'USD', until }],
+    });
+
+    expect(priceAt(sub, d(2026, 1, 10)).amount).toBe(17.99); // new price from that day
+    expect(priceAt(sub, d(2026, 1, 9)).amount).toBe(15.49);
+
+    const payments = generatePaymentHistory(sub, { now: NOW, futureCount: 0 });
+    const marked = newPriceChargeDates(sub, payments);
+    const markedPayment = payments.find((p) => marked.has(p.date.getTime()));
+    expect(markedPayment?.date).toEqual(d(2026, 1, 10));
+    expect(markedPayment?.amount).toBe(17.99); // marker and price agree
+  });
+});

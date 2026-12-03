@@ -390,14 +390,22 @@ export interface PaymentHistoryEntry {
  * The price charged on `date`: the earliest previous price whose period
  * covers it, else the current price. With no history this is always the
  * current price (the behaviour before price history existed).
+ *
+ * Compared by calendar day: `until` is a local midnight from the device
+ * that saved it, so it is normalised to midnight here (as priceTimeline and
+ * the effective-date rules do). Otherwise, after a time-zone change, a
+ * charge on the change day could get the old price while being marked as
+ * the first charge at the new price.
  */
 export function priceAt(
   sub: Pick<Subscription, 'amount' | 'currency' | 'priceHistory'>,
   date: Date
 ): { amount: number; currency: string } {
-  const t = date.getTime();
+  const t = midnight(date).getTime();
   for (const entry of sub.priceHistory ?? []) {
-    if (t < entry.until) return { amount: entry.amount, currency: entry.currency };
+    if (t < midnight(new Date(entry.until)).getTime()) {
+      return { amount: entry.amount, currency: entry.currency };
+    }
   }
   return { amount: sub.amount, currency: sub.currency };
 }
