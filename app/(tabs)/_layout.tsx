@@ -7,6 +7,7 @@ import { WarningDot } from '@/src/components/ui/WarningDot';
 import { FONT_FAMILY } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
+import { useReminderTopUp } from '@/src/features/notifications/useReminderTopUp';
 import { CreditCardIcon, ChartBarLineIcon, Settings01Icon } from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -16,6 +17,8 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const notificationsEnabled = useNotificationStatus();
   const showNotificationWarning = notificationsEnabled === false;
+  // Reminders are one-shot: schedule each subscription's next one after it fires.
+  useReminderTopUp();
 
   return (
     <Tabs

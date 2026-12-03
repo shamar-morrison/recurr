@@ -561,9 +561,32 @@ export type SnoozeResult = {
 const snoozeInflight = new Map<string, Promise<unknown>>();
 
 /**
- * Run `task` exclusively per subscriptionId. Returns the task result, or
+ * Per-subscription work queue: tasks for the same subscription run one after
+ * another (never in parallel, never dropped). Used by reminder top-up, and
+ * underneath withSnoozeLock, so a snooze tapped while top-up is updating the
+ * same subscription waits its turn instead of being discarded.
+ */
+const subscriptionQueues = new Map<string, Promise<unknown>>();
+
+export function withSubscriptionQueue<T>(
+  subscriptionId: string,
+  task: () => Promise<T>
+): Promise<T> {
+  const previous = subscriptionQueues.get(subscriptionId) ?? Promise.resolve();
+  const run = previous.then(task, task);
+  const tail = run.catch(() => undefined);
+  subscriptionQueues.set(subscriptionId, tail);
+  void tail.then(() => {
+    if (subscriptionQueues.get(subscriptionId) === tail) subscriptionQueues.delete(subscriptionId);
+  });
+  return run;
+}
+
+/**
+ * Run a snooze-type `task` for a subscription. Returns the task result, or
  * null if another snooze for the same subscription is already in-flight
- * (caller should treat null as "already handled, do nothing").
+ * (a duplicate, e.g. a double tap: treat null as "already handled").
+ * Other work on the subscription (top-up) is waited for, not a reason to drop.
  */
 export async function withSnoozeLock<T>(
   subscriptionId: string,
@@ -573,7 +596,7 @@ export async function withSnoozeLock<T>(
     console.log('[notifications] Snooze already in-flight, ignoring duplicate:', subscriptionId);
     return null;
   }
-  const p = task().finally(() => {
+  const p = withSubscriptionQueue(subscriptionId, task).finally(() => {
     snoozeInflight.delete(subscriptionId);
   });
   snoozeInflight.set(subscriptionId, p);
@@ -863,8 +886,10 @@ export function setupNotificationHandler(): () => void {
 }
 
 /**
- * Reschedule all reminders for active subscriptions
- * Call this when app opens to ensure reminders are up to date
+ * Cancel every scheduled notification and reschedule reminders from scratch.
+ * Not used by the app: it wipes active snoozes and doesn't persist the new
+ * notification ids. To keep reminders scheduled, use topUpReminders
+ * (reminderTopUp.ts), which only fills in reminders that have fired.
  */
 export async function rescheduleAllReminders(
   subscriptions: Subscription[],
