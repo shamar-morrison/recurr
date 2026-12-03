@@ -198,6 +198,7 @@ export default function SubscriptionEditorScreen() {
         billingDay: number;
         billingCycle: BillingCycle;
         startDate: number;
+        endDate: number | undefined;
         amount: number;
         currency: string;
         trialStartedAt: number | null;
@@ -456,6 +457,7 @@ export default function SubscriptionEditorScreen() {
               billingDay: effectiveBillingDay,
               billingCycle: form.billingCycle,
               startDate: form.effectiveStartDate.getTime(),
+              endDate: effectiveEndDate,
               amount: form.amount,
               currency: form.currency,
               ...trialFields,
@@ -614,6 +616,11 @@ export default function SubscriptionEditorScreen() {
           ? getEffectiveBillingDay(form.billingCycle, form.startDate, form.billingDay)
           : form.existing!.billingDay;
         const existing = form.existing!;
+        const endDate = shouldMerge
+          ? form.billingCycle === 'One-Time'
+            ? undefined
+            : form.endDate?.getTime()
+          : existing.endDate;
         const trimmedName = form.serviceName.trim();
         const trimmedNotes = form.notes.trim();
 
@@ -677,6 +684,7 @@ export default function SubscriptionEditorScreen() {
                 billingCycle: form.billingCycle,
                 startDate: form.effectiveStartDate.getTime(),
                 amount: form.amount ?? existing.amount,
+                endDate,
                 currency: form.currency,
                 trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
                 trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
@@ -712,11 +720,7 @@ export default function SubscriptionEditorScreen() {
               ? form.trialEndDate.getTime()
               : null
             : undefined,
-          endDate: shouldMerge
-            ? form.endDate
-              ? form.endDate.getTime()
-              : undefined
-            : existing.endDate,
+          endDate,
           paymentMethod: shouldMerge ? form.paymentMethod : existing.paymentMethod,
           reminderDays: shouldMerge ? form.reminderDays : existing.reminderDays,
           reminderHour: shouldMerge ? form.reminderHour : existing.reminderHour,

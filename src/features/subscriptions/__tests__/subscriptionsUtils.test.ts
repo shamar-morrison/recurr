@@ -224,12 +224,51 @@ describe('resolvePreservedSnooze', () => {
 });
 
 describe('toListItem monthly equivalent after an end date', () => {
-  it('is zero once the subscription has ended, but not on its end day', () => {
+  it('is zero once no further charge is due before the end date', () => {
+    // Next charge is Apr 10.
     expect(
       toListItem(makeSubscription({ endDate: localDate(2026, 3, 14) }), NOW).monthlyEquivalent
-    ).toBe(0);
+    ).toBe(0); // already ended
     expect(
-      toListItem(makeSubscription({ endDate: localDate(2026, 3, 15) }), NOW).monthlyEquivalent
-    ).toBeCloseTo(15.49);
+      toListItem(makeSubscription({ endDate: localDate(2026, 4, 9) }), NOW).monthlyEquivalent
+    ).toBe(0); // cancelled: access until Apr 9, no more charges
+    expect(
+      toListItem(makeSubscription({ endDate: localDate(2026, 4, 10) }), NOW).monthlyEquivalent
+    ).toBeCloseTo(15.49); // the Apr 10 charge is still due
+  });
+});
+
+describe('toListItem hasUpcomingCharge', () => {
+  it('is true while a further charge is due', () => {
+    expect(toListItem(makeSubscription(), NOW).hasUpcomingCharge).toBe(true);
+    expect(
+      toListItem(makeSubscription({ endDate: localDate(2026, 4, 10) }), NOW).hasUpcomingCharge
+    ).toBe(true);
+  });
+
+  it('is false when the next charge falls after the end date (cancelled or ended)', () => {
+    const item = toListItem(
+      makeSubscription({ endDate: localDate(2026, 4, 9), cancelledAt: 1 }),
+      NOW
+    );
+    expect(item.hasUpcomingCharge).toBe(false);
+    expect(item.endDate).toBe(localDate(2026, 4, 9));
+    expect(item.cancelledAt).toBe(1);
+  });
+
+  it('is false while paused, and for a one-time payment already made', () => {
+    expect(toListItem(makeSubscription({ status: 'Paused' }), NOW).hasUpcomingCharge).toBe(false);
+    expect(
+      toListItem(
+        makeSubscription({ billingCycle: 'One-Time', startDate: localDate(2026, 3, 1) }),
+        NOW
+      ).hasUpcomingCharge
+    ).toBe(false);
+    expect(
+      toListItem(
+        makeSubscription({ billingCycle: 'One-Time', startDate: localDate(2026, 3, 20) }),
+        NOW
+      ).hasUpcomingCharge
+    ).toBe(true);
   });
 });

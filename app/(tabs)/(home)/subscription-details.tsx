@@ -21,6 +21,7 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -38,7 +39,20 @@ import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
-import { cancelNotification } from '@/src/features/notifications/notificationService';
+import {
+  cancelNotification,
+  scheduleSubscriptionReminder,
+} from '@/src/features/notifications/notificationService';
+import {
+  cancelFields,
+  cancellationState,
+  canCancel,
+  resubscribeFields,
+  savingsSinceCancellation,
+  undoCancelFields,
+} from '@/src/features/subscriptions/cancellation';
+import type { Subscription } from '@/src/features/subscriptions/types';
+import { cancelHelp } from '@/src/features/subscriptions/cancelHelp';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
 import { PriceHistorySection } from '@/src/features/subscriptions/components/PriceHistorySection';
 import { undoLastPriceChange } from '@/src/features/subscriptions/priceHistory';
@@ -49,15 +63,13 @@ import {
   useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import {
-  billingAnchor,
   calculateSubscriptionDuration,
   calculateTotalSpent,
   countPaymentsMade,
-  diffDays,
   formatTrialCountdown,
   getLastPaymentDate,
   getTrialInfo,
-  nextBillingDate,
+  toListItem,
   TRIAL_URGENT_DAYS,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
@@ -180,20 +192,24 @@ export default function SubscriptionDetailsScreen() {
       ? new Date(subscription.startDate)
       : new Date(subscription.createdAt);
 
-    const nextPayment = nextBillingDate(
-      now,
-      subscription.billingCycle,
-      billingAnchor(subscription)
-    );
-    const daysUntil = diffDays(now, nextPayment);
+    const item = toListItem(subscription, now);
+    const showNext = item.hasUpcomingCharge && item.billingCycle !== 'One-Time';
+    const nextPayment = showNext ? new Date(item.nextBillingDateISO) : null;
+    const daysUntil = showNext ? item.nextBillingInDays : null;
     const totalSpent = calculateTotalSpent(subscription, now);
     const paymentCount = countPaymentsMade(subscription, now);
     const duration = calculateSubscriptionDuration(subscription, now);
     const lastPayment = getLastPaymentDate(subscription, now);
     const trial = getTrialInfo(subscription, now);
+    const cancel = cancellationState(subscription, now);
+    const savings = savingsSinceCancellation(subscription, now);
+    const cancellable = canCancel(subscription, now);
 
     return {
       trial,
+      cancel,
+      savings,
+      cancellable,
       nextPayment,
       daysUntil,
       totalSpent,
@@ -249,34 +265,61 @@ export default function SubscriptionDetailsScreen() {
     );
   }, [subscription, deleteMutation]);
 
+  /** Save the subscription and (re)schedule its reminder if it still has one. */
+  const saveWithReminder = useCallback(
+    async (next: Subscription) => {
+      let notificationId: string | null = null;
+      if (next.reminderDays && next.reminderDays > 0 && next.status === 'Active') {
+        notificationId = await scheduleSubscriptionReminder(
+          next,
+          next.reminderDays,
+          next.reminderHour ?? 12
+        );
+      }
+      try {
+        await upsertMutation.mutateAsync({ ...next, notificationId, snoozedUntil: null });
+      } catch (error) {
+        if (notificationId) await cancelNotification(notificationId);
+        throw error;
+      }
+    },
+    [upsertMutation]
+  );
+
   /**
-   * The user cancelled with the provider during the trial: archive it (kept
-   * but hidden, never billed) and turn its reminder off.
+   * "I cancelled": access runs to the end of the period already paid for;
+   * no further charges are counted and the reminder is turned off. Works
+   * for trials too (ends before the first charge, so nothing is paid).
    */
-  const handleCancelledTrial = useCallback(() => {
-    if (!subscription) return;
+  const handleCancel = useCallback(() => {
+    if (!subscription || !derivedData) return;
+    const fields = cancelFields(subscription);
+    const until = formatDate(new Date(fields.endDate));
+    const todayNote =
+      derivedData.daysUntil === 0
+        ? " Today's charge is assumed to have been taken; if it was refunded, edit the end date."
+        : '';
     Alert.alert(
-      'Cancelled this trial?',
-      `${subscription.serviceName} will be removed from your list and its reminder turned off. Make sure you've cancelled with ${subscription.serviceName} too.`,
+      derivedData.trial?.active ? 'Cancelled this trial?' : 'Cancelled this subscription?',
+      `You'll keep access until ${until}. No further charges will be counted and its reminder will be turned off. Make sure you've cancelled with ${subscription.serviceName} too.${todayNote}`,
       [
         { text: 'Not yet', style: 'cancel' },
         {
           text: 'I cancelled it',
           onPress: async () => {
             try {
-              if (subscription.notificationId) {
-                await cancelNotification(subscription.notificationId);
-              }
               await upsertMutation.mutateAsync({
                 ...subscription,
-                status: 'Archived',
-                isArchived: true,
+                ...fields,
                 notificationId: null,
                 snoozedUntil: null,
               });
-              router.back();
+              // Keep the existing reminder live if saving the cancellation fails.
+              if (subscription.notificationId) {
+                await cancelNotification(subscription.notificationId);
+              }
             } catch (e) {
-              console.log('[subscription-details] cancel trial failed', e);
+              console.log('[subscription-details] cancel failed', e);
               const msg = e instanceof Error ? e.message : 'Unknown error';
               Alert.alert(`Couldn't update`, msg);
             }
@@ -284,7 +327,27 @@ export default function SubscriptionDetailsScreen() {
         },
       ]
     );
-  }, [subscription, upsertMutation]);
+  }, [derivedData, formatDate, subscription, upsertMutation]);
+
+  const handleUndoCancel = useCallback(async () => {
+    if (!subscription) return;
+    try {
+      await saveWithReminder({ ...subscription, ...undoCancelFields(subscription) });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Unknown error';
+      Alert.alert(`Couldn't update`, msg);
+    }
+  }, [saveWithReminder, subscription]);
+
+  const handleResubscribe = useCallback(async () => {
+    if (!subscription) return;
+    try {
+      await saveWithReminder({ ...subscription, ...resubscribeFields(subscription) });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Unknown error';
+      Alert.alert(`Couldn't update`, msg);
+    }
+  }, [saveWithReminder, subscription]);
 
   /** Restore the previous price: past payments since the change revert to it. */
   const handleUndoPriceChange = useCallback(() => {
@@ -368,8 +431,29 @@ export default function SubscriptionDetailsScreen() {
   }
 
   const isPaused = subscription.status === 'Paused';
-  const statusColor = isPaused ? colors.warning : colors.positive;
-  const activeTrial = derivedData.trial?.active && !isPaused ? derivedData.trial : null;
+  const { cancel } = derivedData;
+  const help = cancelHelp(subscription.serviceName, {
+    platform: Platform.OS,
+    customWebsite: customServices.find(
+      (s) => s.name.toLowerCase() === subscription.serviceName.toLowerCase()
+    )?.websiteUrl,
+  });
+  const openLink = (url: string) =>
+    Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open the link'));
+  const statusLabel =
+    cancel.kind === 'cancelled'
+      ? 'Cancelled'
+      : cancel.kind === 'ended'
+        ? 'Ended'
+        : subscription.status;
+  const statusColor =
+    cancel.kind === 'ended'
+      ? colors.secondaryText
+      : isPaused || cancel.kind === 'cancelled'
+        ? colors.warning
+        : colors.positive;
+  const activeTrial =
+    derivedData.trial?.active && !isPaused && cancel.kind === 'active' ? derivedData.trial : null;
   const trialAccent =
     activeTrial && activeTrial.daysLeft <= TRIAL_URGENT_DAYS ? colors.warning : colors.primary;
 
@@ -403,8 +487,32 @@ export default function SubscriptionDetailsScreen() {
             ) : (
               <AppIcon icon={PlayCircle02Icon} color={statusColor} size={16} />
             )}
-            <Text style={[styles.statusText, { color: statusColor }]}>{subscription.status}</Text>
+            <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
           </View>
+
+          {cancel.kind !== 'active' && (
+            <View
+              style={[
+                styles.trialBanner,
+                { backgroundColor: `${statusColor}14`, borderColor: statusColor },
+              ]}
+              testID="subscriptionDetailsCancelBanner"
+            >
+              <AppIcon icon={CancelCircleIcon} color={statusColor} size={20} />
+              <View style={styles.trialBannerText}>
+                <Text style={[styles.trialBannerTitle, { color: statusColor }]}>
+                  {cancel.kind === 'cancelled'
+                    ? `Access until ${formatDate(cancel.accessUntil)}`
+                    : `Ended on ${formatDate(cancel.endedOn)}`}
+                </Text>
+                <Text style={[styles.trialBannerBody, { color: colors.text }]}>
+                  {cancel.kind === 'cancelled'
+                    ? 'No further charges will be counted.'
+                    : 'No longer charged.'}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {activeTrial && (
             <View
@@ -466,7 +574,7 @@ export default function SubscriptionDetailsScreen() {
               iconBg="#FEF3C7"
               label={activeTrial ? 'Trial ends in' : 'Due in'}
               value={
-                subscription.billingCycle === 'One-Time'
+                derivedData.daysUntil === null
                   ? '—'
                   : derivedData.daysUntil === 0
                     ? 'Today'
@@ -483,7 +591,7 @@ export default function SubscriptionDetailsScreen() {
               iconBg="#EDE9FE"
               label={activeTrial ? 'First charge' : 'Next payment'}
               value={
-                subscription.billingCycle === 'One-Time' ? '—' : formatDate(derivedData.nextPayment)
+                derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'
               }
             />
           </View>
@@ -515,6 +623,21 @@ export default function SubscriptionDetailsScreen() {
               label="Total spent"
               value={formatMoney(derivedData.totalSpent, subscription.currency)}
             />
+
+            {derivedData.savings > 0 && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={DollarCircleIcon} />}
+                  iconColor="#059669"
+                  iconBg="#D1FAE5"
+                  label="Saved since cancelling"
+                  value={formatMoney(derivedData.savings, subscription.currency)}
+                  valueColor={colors.positive}
+                />
+              </>
+            )}
 
             <Divider colors={colors} />
 
@@ -634,6 +757,57 @@ export default function SubscriptionDetailsScreen() {
           </View>
         </View>
 
+        {/* How to cancel (active recurring subscriptions) */}
+        {cancel.kind === 'active' && subscription.billingCycle !== 'One-Time' && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+              HOW TO CANCEL
+            </Text>
+            <View style={[styles.card, { backgroundColor: colors.card }]}>
+              {help.direct ? (
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={ArrowUpRightIcon} />}
+                  iconColor="#DC2626"
+                  iconBg="#FEE2E2"
+                  label={help.direct.label}
+                  value="Sign in may be needed"
+                  onPress={() => openLink(help.direct!.url)}
+                  showChevron
+                />
+              ) : help.website ? (
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={ArrowUpRightIcon} />}
+                  iconColor="#3B82F6"
+                  iconBg="#DBEAFE"
+                  label={`Open ${help.website.replace(/^https?:\/\//, '')}`}
+                  value="Account → Subscription"
+                  onPress={() => openLink(help.website!)}
+                  showChevron
+                />
+              ) : null}
+              {help.stores.map((store, i) => (
+                <React.Fragment key={store.url}>
+                  {(i > 0 || help.direct || help.website) && <Divider colors={colors} />}
+                  <SettingRow
+                    colors={colors}
+                    icon={<AppIcon icon={ArrowUpRightIcon} />}
+                    iconColor="#6B7280"
+                    iconBg="#F3F4F6"
+                    label={store.label}
+                    onPress={() => openLink(store.url)}
+                    showChevron
+                  />
+                </React.Fragment>
+              ))}
+            </View>
+            <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
+              After cancelling, tap “I cancelled this subscription” below.
+            </Text>
+          </View>
+        )}
+
         {/* Action Buttons */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>ACTIONS</Text>
@@ -648,7 +822,7 @@ export default function SubscriptionDetailsScreen() {
               showChevron
             />
 
-            {activeTrial && (
+            {derivedData.cancellable && (
               <>
                 <Divider colors={colors} />
                 <SettingRow
@@ -656,8 +830,36 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={CancelCircleIcon} />}
                   iconColor="#D97706"
                   iconBg="#FEF3C7"
-                  label="I cancelled this trial"
-                  onPress={handleCancelledTrial}
+                  label={activeTrial ? 'I cancelled this trial' : 'I cancelled this subscription'}
+                  onPress={handleCancel}
+                  showChevron
+                />
+              </>
+            )}
+            {cancel.kind === 'cancelled' && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={CancelCircleIcon} />}
+                  iconColor="#6B7280"
+                  iconBg="#F3F4F6"
+                  label="Undo cancellation"
+                  onPress={handleUndoCancel}
+                  showChevron
+                />
+              </>
+            )}
+            {cancel.kind === 'ended' && subscription.billingCycle !== 'One-Time' && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={PlayCircle02Icon} />}
+                  iconColor="#10B981"
+                  iconBg="#D1FAE5"
+                  label="Resubscribe"
+                  onPress={handleResubscribe}
                   showChevron
                 />
               </>
@@ -754,6 +956,11 @@ const styles = StyleSheet.create({
   trialBannerBody: {
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,
+  },
+  cancelNote: {
+    fontSize: FONT_SIZE.sm,
+    marginTop: SPACING.sm,
+    marginLeft: SPACING.xs,
   },
   statusText: {
     fontSize: FONT_SIZE.sm,

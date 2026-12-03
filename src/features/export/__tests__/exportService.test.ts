@@ -16,12 +16,13 @@ describe('generateCSV', () => {
   it('appends trial columns after the existing ones', () => {
     const [header] = generateCSV([trial], 'DD/MM/YYYY').split('\n');
     const cols = header.split(',');
-    expect(cols.slice(-5)).toEqual([
+    expect(cols.slice(-6)).toEqual([
       'Created At',
       'Updated At',
       'Trial Started',
       'Trial Ends',
       'Price History',
+      'Cancelled At',
     ]);
     expect(cols[0]).toBe('ID'); // existing positions unchanged
     expect(cols[7]).toBe('Start Date');
@@ -30,8 +31,8 @@ describe('generateCSV', () => {
   it('writes trial dates for trials and blanks otherwise', () => {
     const [, trialRow, plainRow] = generateCSV([trial, plain], 'DD/MM/YYYY').split('\n');
     // Trial Started, Trial Ends, then an empty Price History
-    expect(trialRow.endsWith(',10/03/2026,24/03/2026,')).toBe(true);
-    expect(plainRow.endsWith(',,,')).toBe(true);
+    expect(trialRow.endsWith(',10/03/2026,24/03/2026,,')).toBe(true);
+    expect(plainRow.endsWith(',,,,')).toBe(true);
   });
 });
 
@@ -58,8 +59,22 @@ describe('generateCSV price history', () => {
       ],
     });
     const [header, row, plainRow] = generateCSV([changed, plain], 'DD/MM/YYYY').split('\n');
-    expect(header.split(',').at(-1)).toBe('Price History');
-    expect(row.endsWith(',13.99 USD until 10/06/2025; 15.49 USD until 10/01/2026')).toBe(true);
+    expect(header.split(',').at(-2)).toBe('Price History');
+    expect(row.endsWith(',13.99 USD until 10/06/2025; 15.49 USD until 10/01/2026,')).toBe(true);
+    expect(plainRow.endsWith(',')).toBe(true);
+  });
+});
+
+describe('generateCSV cancellation', () => {
+  it('appends a Cancelled At column after Price History', () => {
+    const cancelled = makeSubscription({
+      id: 'x1',
+      endDate: localDate(2026, 4, 9),
+      cancelledAt: localDate(2026, 3, 15),
+    });
+    const [header, row, plainRow] = generateCSV([cancelled, plain], 'DD/MM/YYYY').split('\n');
+    expect(header.split(',').slice(-2)).toEqual(['Price History', 'Cancelled At']);
+    expect(row.endsWith(',15/03/2026')).toBe(true);
     expect(plainRow.endsWith(',')).toBe(true);
   });
 });

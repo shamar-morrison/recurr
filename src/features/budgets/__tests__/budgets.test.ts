@@ -68,9 +68,13 @@ describe('budgetStatus (monthly cost)', () => {
     expect(budgetStatus(items, { overall: 100, categories: {} }, 'USD').totalSpent).toBeCloseTo(15);
   });
 
-  it('counts a subscription on its end day', () => {
-    const endsToday = item({ amount: 9, endDate: localDate(2026, 3, 15) });
-    expect(budgetStatus([endsToday], NO_BUDGETS, 'USD').totalSpent).toBeCloseTo(9);
+  it('counts a subscription only while a further charge is due before its end date', () => {
+    // Next charge Apr 10: an end date after it still has that charge due...
+    const endsLater = item({ amount: 9, endDate: localDate(2026, 4, 30) });
+    expect(budgetStatus([endsLater], NO_BUDGETS, 'USD').totalSpent).toBeCloseTo(9);
+    // ...an end date before it (e.g. cancelled, access until Apr 9) has none.
+    const cancelled = item({ amount: 9, endDate: localDate(2026, 4, 9) });
+    expect(budgetStatus([cancelled], NO_BUDGETS, 'USD').totalSpent).toBe(0);
   });
 
   it('counts trials at their post-trial price and reports them separately', () => {

@@ -48,6 +48,17 @@ function normalizePriceHistory(raw: unknown): PriceHistoryEntry[] {
     .sort((a, b) => a.until - b.until);
 }
 
+function normalizeBillingGaps(raw: unknown): NonNullable<Subscription['billingGaps']> {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (g) =>
+        g && Number.isFinite(g.endedOn) && Number.isFinite(g.resumedOn) && g.endedOn < g.resumedOn
+    )
+    .map(({ endedOn, resumedOn }) => ({ endedOn, resumedOn }))
+    .sort((a, b) => a.endedOn - b.endedOn);
+}
+
 function normalizeSubscription(raw: unknown): Subscription | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Subscription> & { id?: unknown };
@@ -86,6 +97,9 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     trialStartedAt: typeof r.trialStartedAt === 'number' ? r.trialStartedAt : null,
     trialEndsAt: typeof r.trialEndsAt === 'number' ? r.trialEndsAt : null,
     priceHistory: normalizePriceHistory(r.priceHistory),
+    billingGaps: normalizeBillingGaps(r.billingGaps),
+    cancelledAt: typeof r.cancelledAt === 'number' ? r.cancelledAt : null,
+    endDateBeforeCancel: typeof r.endDateBeforeCancel === 'number' ? r.endDateBeforeCancel : null,
     // Local-only flag (AsyncStorage cache). Never trust a remote value for this.
     pendingSync: r.pendingSync === true ? true : undefined,
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : nowMillis(),
@@ -149,6 +163,10 @@ function mapDocToSubscription(
     trialStartedAt: typeof data.trialStartedAt === 'number' ? data.trialStartedAt : null,
     trialEndsAt: typeof data.trialEndsAt === 'number' ? data.trialEndsAt : null,
     priceHistory: normalizePriceHistory(data.priceHistory),
+    billingGaps: normalizeBillingGaps(data.billingGaps),
+    cancelledAt: typeof data.cancelledAt === 'number' ? data.cancelledAt : null,
+    endDateBeforeCancel:
+      typeof data.endDateBeforeCancel === 'number' ? data.endDateBeforeCancel : null,
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : nowMillis(),
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : nowMillis(),
   };
@@ -377,6 +395,9 @@ export async function upsertSubscription(
     trialStartedAt: input.trialStartedAt ?? null,
     trialEndsAt: input.trialEndsAt ?? null,
     priceHistory: normalizePriceHistory(input.priceHistory),
+    billingGaps: normalizeBillingGaps(input.billingGaps),
+    cancelledAt: input.cancelledAt ?? null,
+    endDateBeforeCancel: input.endDateBeforeCancel ?? null,
     // Optimistic: cleared below on Firestore success, set on Firestore failure.
     // Never sent to Firestore (see payloads below).
     pendingSync: undefined,
@@ -418,6 +439,9 @@ export async function upsertSubscription(
         trialStartedAt: sub.trialStartedAt ?? null,
         trialEndsAt: sub.trialEndsAt ?? null,
         priceHistory: sub.priceHistory ?? [],
+        billingGaps: sub.billingGaps ?? [],
+        cancelledAt: sub.cancelledAt ?? null,
+        endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
         createdAt: now,
         updatedAt: now,
       });
@@ -461,6 +485,9 @@ export async function upsertSubscription(
         trialStartedAt: sub.trialStartedAt ?? null,
         trialEndsAt: sub.trialEndsAt ?? null,
         priceHistory: sub.priceHistory ?? [],
+        billingGaps: sub.billingGaps ?? [],
+        cancelledAt: sub.cancelledAt ?? null,
+        endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
         updatedAt: now,
       },
       { merge: true }

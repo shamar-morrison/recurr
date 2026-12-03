@@ -77,6 +77,16 @@ export type Subscription = {
   trialEndsAt?: number | null;
   /** Previous prices, oldest first (see PriceHistoryEntry). Empty = never changed. */
   priceHistory?: PriceHistoryEntry[];
+  /**
+   * Epoch ms the user marked it cancelled ("I cancelled"). Cancelling sets
+   * endDate to the last day of the paid period; this tells a cancellation
+   * apart from a fixed-term end date the user set themselves.
+   */
+  cancelledAt?: number | null;
+  /** The end date in place before cancelling (restored on undo); null = none. */
+  endDateBeforeCancel?: number | null;
+  /** Unpaid calendar days strictly between the last day of access and resubscription. */
+  billingGaps?: { endedOn: number; resumedOn: number }[];
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
   createdAt: number;
@@ -137,6 +147,14 @@ export type SubscriptionListItem = {
   status: Subscription['status'];
   /** True while a free trial has not yet converted (see getTrialInfo). */
   isOnTrial: boolean;
+  /**
+   * Whether another charge is due: false when paused, when the next charge
+   * falls after the end date (cancelled or ended), or for a one-time
+   * payment already made. Forward-looking views use this.
+   */
+  hasUpcomingCharge: boolean;
+  endDate?: number;
+  cancelledAt?: number | null;
 };
 
 export const DEFAULT_CATEGORIES: DefaultCategory[] = [
