@@ -1,4 +1,9 @@
-import { Budgets, BudgetWarning, budgetWarnings } from '@/src/features/budgets/budgets';
+import {
+  Budgets,
+  BudgetWarning,
+  budgetWarnings,
+  CategoryKeyOf,
+} from '@/src/features/budgets/budgets';
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -15,9 +20,11 @@ export function projectBudgetWarnings(args: {
   budgets: Budgets;
   currency: string;
   isPremium: boolean;
+  /** Category name -> budget key (custom categories by id). */
+  keyOf?: CategoryKeyOf;
   now?: Date;
 }): BudgetWarning[] {
-  const { subscriptions, edited, currency, isPremium, now = new Date() } = args;
+  const { subscriptions, edited, currency, isPremium, keyOf, now = new Date() } = args;
   const budgets = isPremium ? args.budgets : { ...args.budgets, categories: {} };
   if (budgets.overall === null && Object.keys(budgets.categories).length === 0) return [];
 
@@ -25,7 +32,7 @@ export function projectBudgetWarnings(args: {
   const before = visible.map((s) => toListItem(s, now));
   const others = edited.id ? visible.filter((s) => s.id !== edited.id) : visible;
   const after = [...others, edited].map((s) => toListItem(s, now));
-  return budgetWarnings(before, after, budgets, currency);
+  return budgetWarnings(before, after, budgets, currency, keyOf);
 }
 
 /** One line per budget that would be exceeded. */

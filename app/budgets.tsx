@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -21,7 +21,14 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { budgetsFromForm, formFromBudgets } from '@/src/features/budgets/budgetForm';
-import { budgetStatus, hasOwn, NO_BUDGETS } from '@/src/features/budgets/budgets';
+import {
+  Budgets,
+  budgetStatus,
+  categoryKeyResolver,
+  dict,
+  hasOwn,
+  NO_BUDGETS,
+} from '@/src/features/budgets/budgets';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import {
   useSubscriptionListItems,
@@ -39,6 +46,20 @@ export default function BudgetsScreen() {
   const currency = settings.currency;
   const saved = settings.budgets ?? NO_BUDGETS;
   const { allCategories, customCategories } = useCategories();
+  // Category budgets are keyed by budget key (custom categories by id).
+  const keyOf = useMemo(() => categoryKeyResolver(customCategories), [customCategories]);
+  const validKeys = useMemo(() => new Set(allCategories.map(keyOf)), [allCategories, keyOf]);
+  /** Keep only budgets for categories that still exist (drops deleted ones). */
+  const prune = useCallback(
+    (b: Budgets): Budgets => {
+      const categories = dict<number>();
+      for (const [key, amount] of Object.entries(b.categories)) {
+        if (validKeys.has(key)) categories[key] = amount;
+      }
+      return { ...b, categories };
+    },
+    [validKeys]
+  );
   const subscriptionsQuery = useSubscriptionsQuery();
   const items = useSubscriptionListItems(subscriptionsQuery.data);
   // Unknown until the list loads: don't show "$0.00" for spending we don't know.
@@ -60,24 +81,48 @@ export default function BudgetsScreen() {
   savedRef.current = saved;
   // Paused from the moment Save is pressed: the optimistic update and a
   // rollback after a failure both change the saved values, and re-syncing
-  // then would wipe the draft the user wants to retry.
+  // then would wipe the draft the user wants to retry. A draft is in the
+  // currency it was typed in: if the currency changes (budgets converted),
+  // the draft no longer means the same amounts, so it is replaced.
   const keepDraft = useRef(false);
+  const draftCurrency = useRef(currency);
   useEffect(() => {
-    if (!keepDraft.current) setForm(formFromBudgets(savedRef.current));
-  }, [savedKey]);
+    if (keepDraft.current && draftCurrency.current === currency) return;
+    keepDraft.current = false;
+    draftCurrency.current = currency;
+    setForm(formFromBudgets(savedRef.current));
+  }, [savedKey, currency]);
+
+  // Leave the screen after a save only if it's still the one in front: the
+  // user may have gone back (or elsewhere) while the save was pending.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, [])
+  );
+  const leaveIfFocused = useCallback(() => {
+    if (focused.current) router.back();
+  }, []);
 
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
   const spentByCategory = useMemo(
-    () => budgetStatus(items, NO_BUDGETS, currency).spentByCategory,
-    [items, currency]
+    () => budgetStatus(items, NO_BUDGETS, currency, keyOf).spentByCategory,
+    [items, currency, keyOf]
   );
   const totalSpent = useMemo(
     () => Object.values(spentByCategory).reduce((sum, n) => sum + n, 0),
     [spentByCategory]
   );
 
-  const parsed = budgetsFromForm(form.overall, form.categories, { includeCategories: isPremium });
-  const savedComparable = isPremium ? saved : { ...saved, categories: {} };
+  const parsed = useMemo(() => {
+    const result = budgetsFromForm(form.overall, form.categories, { includeCategories: isPremium });
+    return 'budgets' in result ? { budgets: prune(result.budgets) } : result;
+  }, [form, isPremium, prune]);
+  const savedComparable = isPremium ? prune(saved) : { ...saved, categories: {} };
   const changed =
     'budgets' in parsed && JSON.stringify(parsed.budgets) !== JSON.stringify(savedComparable);
   const categoryTotal =
@@ -90,10 +135,11 @@ export default function BudgetsScreen() {
       return;
     }
     keepDraft.current = true;
+    draftCurrency.current = currency;
     setIsSaving(true);
     // Non-premium users keep any category budgets they had (just hidden).
     const save = setBudgets(
-      isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories }
+      isPremium ? parsed.budgets : { ...parsed.budgets, categories: prune(saved).categories }
     );
     // The outcome is attached to the save itself, so it is reported even if
     // it arrives after this screen has closed.
@@ -113,7 +159,7 @@ export default function BudgetsScreen() {
     cancelTimer(); // don't leave the timer running after the save settles
 
     if (first === 'timeout') {
-      router.back();
+      leaveIfFocused();
       void outcome.then((result) => {
         if (!result.ok) {
           Alert.alert(
@@ -127,14 +173,14 @@ export default function BudgetsScreen() {
 
     setIsSaving(false);
     if (first.ok) {
-      router.back();
+      leaveIfFocused();
       return;
     }
     // Failed while still here: keep the draft (keepDraft stays on) so the
     // user can retry; the restored budgets make Save enabled again.
     const msg = first.error instanceof Error ? first.error.message : 'Unknown error';
     Alert.alert("Couldn't save budgets", `Your budgets weren't saved (${msg}). Please try again.`);
-  }, [isPremium, parsed, saved.categories, setBudgets]);
+  }, [currency, isPremium, leaveIfFocused, parsed, prune, saved, setBudgets]);
 
   const customColor = (name: string) => customCategories.find((c) => c.name === name)?.color;
 
@@ -199,14 +245,19 @@ export default function BudgetsScreen() {
                     <View style={styles.rowText}>
                       <CategoryBadge category={name} customColor={customColor(name)} size="sm" />
                       <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
-                        {costText(spentByCategory[name] ?? 0)}
+                        {costText(spentByCategory[keyOf(name)] ?? 0)}
                       </Text>
                     </View>
                     <AmountInput
                       symbol={symbol}
-                      value={hasOwn(form.categories, name) ? form.categories[name] : ''}
+                      value={
+                        hasOwn(form.categories, keyOf(name)) ? form.categories[keyOf(name)] : ''
+                      }
                       onChange={(text) =>
-                        setForm((f) => ({ ...f, categories: { ...f.categories, [name]: text } }))
+                        setForm((f) => ({
+                          ...f,
+                          categories: { ...f.categories, [keyOf(name)]: text },
+                        }))
                       }
                       testID={`budgetCategoryInput_${name}`}
                     />

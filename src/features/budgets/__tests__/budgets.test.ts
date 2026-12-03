@@ -1,13 +1,12 @@
 import {
-  applyPendingBudgetOps,
   budgetStatus,
+  categoryKeyResolver,
   budgetWarnings,
   convertBudgets,
   hasAnyBudget,
   NO_BUDGETS,
   normalizeBudgets,
   removeBudgetCategory,
-  renameBudgetCategory,
   restoreBudgetsAfterFailedSave,
 } from '@/src/features/budgets/budgets';
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
@@ -138,16 +137,6 @@ describe('budgetWarnings (editor save)', () => {
 });
 
 describe('keeping budgets in sync', () => {
-  it('moves a category budget on rename and drops it on delete', () => {
-    const b = { overall: 60, categories: { Gaming: 15, Music: 10 } };
-    expect(renameBudgetCategory(b, 'Gaming', 'Games')).toEqual({
-      overall: 60,
-      categories: { Games: 15, Music: 10 },
-    });
-    expect(renameBudgetCategory(b, 'Nope', 'X')).toBe(b);
-    expect(removeBudgetCategory(b, 'Gaming')).toEqual({ overall: 60, categories: { Music: 10 } });
-  });
-
   it('converts budgets once when the default currency changes (rounded to cents)', () => {
     const converted = convertBudgets({ overall: 60, categories: { Music: 10 } }, 'USD', 'EUR');
     expect(converted.overall).toBeCloseTo(
@@ -173,11 +162,10 @@ describe('category names that are also object keys', () => {
     ).toHaveLength(1);
   });
 
-  it('keeps a "__proto__" budget through normalize, rename and remove', () => {
+  it('keeps a "__proto__" budget through normalize and remove', () => {
     const raw = JSON.parse('{"overall":null,"categories":{"__proto__":7}}');
     const b = normalizeBudgets(raw);
     expect(Object.keys(b.categories)).toEqual(['__proto__']);
-    expect(Object.keys(renameBudgetCategory(b, '__proto__', 'Misc').categories)).toEqual(['Misc']);
     expect(Object.keys(removeBudgetCategory(b, '__proto__').categories)).toEqual([]);
     // A category budget that isn't set is not found via the prototype.
     expect(removeBudgetCategory({ overall: 1, categories: {} }, 'constructor').categories).toEqual(
@@ -200,19 +188,45 @@ describe('restoreBudgetsAfterFailedSave', () => {
   });
 });
 
-describe('applyPendingBudgetOps', () => {
-  it('replays a failed rename and removal', () => {
-    const b = { overall: 60, categories: { Gaming: 15, Old: 5 } };
-    expect(
-      applyPendingBudgetOps(b, [
-        { kind: 'rename', from: 'Gaming', to: 'Games' },
-        { kind: 'remove', name: 'Old' },
-      ])
-    ).toEqual({ overall: 60, categories: { Games: 15 } });
+describe('budget keys (custom categories by id)', () => {
+  const custom = [{ id: 'abc', name: 'Gaming' }];
+  const keyOf = categoryKeyResolver(custom);
+  const gaming = item({ id: 'g', amount: 30, category: 'Gaming' });
+
+  it('keys custom categories by id and default categories by name', () => {
+    expect(keyOf('Gaming')).toBe('custom:abc');
+    expect(keyOf('Streaming')).toBe('Streaming');
   });
 
-  it('is a no-op once already applied', () => {
-    const b = { overall: 60, categories: { Games: 15 } };
-    expect(applyPendingBudgetOps(b, [{ kind: 'rename', from: 'Gaming', to: 'Games' }])).toBe(b);
+  it('a renamed custom category keeps its budget with no budget change', () => {
+    const budgets = { overall: null, categories: { 'custom:abc': 20 } };
+    const renamedKeyOf = categoryKeyResolver([{ id: 'abc', name: 'Games' }]);
+    const renamedItem = item({ id: 'g', amount: 30, category: 'Games' });
+    expect(budgetStatus([gaming], budgets, 'USD', keyOf).categories['custom:abc'].state).toBe(
+      'over'
+    );
+    expect(
+      budgetStatus([renamedItem], budgets, 'USD', renamedKeyOf).categories['custom:abc']
+    ).toMatchObject({
+      spent: 30,
+      state: 'over',
+    });
+  });
+
+  it('warnings name the category, not its key', () => {
+    const budgets = { overall: null, categories: { 'custom:abc': 20 } };
+    expect(budgetWarnings([], [gaming], budgets, 'USD', keyOf)).toEqual([
+      { scope: 'category', category: 'Gaming', overBy: 10, limit: 20 },
+    ]);
+  });
+
+  it('a budget left over from a deleted category never counts', () => {
+    const status = budgetStatus(
+      [gaming],
+      { overall: null, categories: { 'custom:gone': 5 } },
+      'USD',
+      keyOf
+    );
+    expect(status.categories['custom:gone']).toMatchObject({ spent: 0, state: 'ok' });
   });
 });

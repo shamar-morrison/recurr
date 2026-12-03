@@ -1,7 +1,6 @@
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import React from 'react';
-import { Alert } from 'react-native';
 
 import type { Budgets } from '@/src/features/budgets/budgets';
 import { useCategories } from '@/src/features/subscriptions/hooks/useCategories';
@@ -11,7 +10,6 @@ let mockBudgets: Budgets = { overall: 60, categories: { Gaming: 15, Music: 10 } 
 jest.mock('@/src/features/auth/AuthProvider', () => ({
   useAuth: () => ({
     user: { uid: 'u' },
-    isReady: true,
     settings: { currency: 'USD', budgets: mockBudgets },
     setBudgets: mockSetBudgets,
   }),
@@ -66,7 +64,8 @@ beforeEach(() => {
   mockBudgets = { overall: 60, categories: { Gaming: 15, Music: 10 } };
 });
 
-it('moves the budget when a custom category is renamed', async () => {
+it('renaming a custom category needs no budget change (budgets are keyed by id)', async () => {
+  mockBudgets = { overall: 60, categories: { 'custom:g': 15 } };
   const { result } = await renderHook(() => useCategories(), { wrapper });
   await act(async () => {
     await result.current.updateCategory({
@@ -75,21 +74,32 @@ it('moves the budget when a custom category is renamed', async () => {
       input: { name: 'Games', color: '#000' },
     });
   });
-  expect(mockSetBudgets).toHaveBeenCalledWith({
-    overall: 60,
-    categories: { Games: 15, Music: 10 },
-  });
+  expect(mockSetBudgets).not.toHaveBeenCalled();
 });
 
-it('drops the budget when a custom category is deleted', async () => {
-  const { result } = await renderHook(() => useCategories(), { wrapper });
+it('deleting a custom category removes its budget from the latest budgets (changed mid-delete)', async () => {
+  mockBudgets = { overall: 60, categories: { 'custom:g': 15, Music: 10 } };
+  const repo = jest.requireMock('@/src/features/subscriptions/categoriesRepo');
+  let release: () => void = () => {};
+  repo.deleteCustomCategoryWithReassignment.mockImplementationOnce(
+    () => new Promise((resolve) => (release = () => resolve(2)))
+  );
+  const { result, rerender } = await renderHook(() => useCategories(), { wrapper });
+  let pending!: Promise<unknown>;
   await act(async () => {
-    await result.current.deleteCategory({ categoryId: 'g', categoryName: 'Gaming' });
+    pending = result.current.deleteCategory({ categoryId: 'g', categoryName: 'Gaming' });
   });
-  expect(mockSetBudgets).toHaveBeenCalledWith({ overall: 60, categories: { Music: 10 } });
+  // While the category write is in flight, the overall budget is edited.
+  mockBudgets = { overall: 75, categories: { 'custom:g': 15, Music: 10 } };
+  await rerender({});
+  await act(async () => {
+    release();
+    await pending;
+  });
+  expect(mockSetBudgets).toHaveBeenCalledWith({ overall: 75, categories: { Music: 10 } });
 });
 
-it('leaves budgets alone when the category had none', async () => {
+it('leaves budgets alone when the deleted category had none', async () => {
   mockBudgets = { overall: 60, categories: { Music: 10 } };
   const { result } = await renderHook(() => useCategories(), { wrapper });
   await act(async () => {
@@ -98,20 +108,16 @@ it('leaves budgets alone when the category had none', async () => {
   expect(mockSetBudgets).not.toHaveBeenCalled();
 });
 
-it('still renames the category if saving its budget fails', async () => {
+it('still deletes the category if removing its budget fails (the leftover key is harmless)', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockBudgets = { overall: 60, categories: { 'custom:g': 15 } };
   mockSetBudgets.mockImplementationOnce(async () => {
     throw new Error('offline');
   });
   const { result } = await renderHook(() => useCategories(), { wrapper });
-  let renamed: unknown;
+  let count: unknown;
   await act(async () => {
-    renamed = await result.current.updateCategory({
-      categoryId: 'g',
-      oldName: 'Gaming',
-      input: { name: 'Games', color: '#000' },
-    });
+    count = await result.current.deleteCategory({ categoryId: 'g', categoryName: 'Gaming' });
   });
-  expect(renamed).toMatchObject({ name: 'Games' });
+  expect(count).toBe(2);
 });

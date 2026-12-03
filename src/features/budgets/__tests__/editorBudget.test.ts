@@ -114,3 +114,20 @@ describe('loadSubscriptionsForBudgetCheck', () => {
     ).toBeNull();
   });
 });
+
+describe('custom category budgets (keyed by id)', () => {
+  it('checks a custom category budget through the key resolver', async () => {
+    const { categoryKeyResolver } = jest.requireActual('@/src/features/budgets/budgets');
+    const gamingSubs = [makeSubscription({ id: 'x', amount: 15, category: 'Gaming' })];
+    const warnings = projectBudgetWarnings({
+      subscriptions: gamingSubs,
+      edited: makeSubscription({ id: '', amount: 10, category: 'Gaming' }),
+      budgets: { overall: null, categories: { 'custom:abc': 20 } },
+      currency: 'USD',
+      isPremium: true,
+      keyOf: categoryKeyResolver([{ id: 'abc', name: 'Gaming' }]),
+      now: NOW,
+    });
+    expect(warnings).toEqual([{ scope: 'category', category: 'Gaming', overBy: 5, limit: 20 }]);
+  });
+});

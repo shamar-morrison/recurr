@@ -15,7 +15,13 @@ import {
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { describeBudget } from '@/src/features/budgets/BudgetMeter';
-import { BudgetLine, budgetStatus, NO_BUDGETS } from '@/src/features/budgets/budgets';
+import {
+  BudgetLine,
+  budgetStatus,
+  categoryKeyResolver,
+  CUSTOM_CATEGORY_KEY_PREFIX,
+  NO_BUDGETS,
+} from '@/src/features/budgets/budgets';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import {
   calculateSpendingByCategory,
@@ -219,12 +225,20 @@ export default function InsightsScreen() {
     // Category budgets (premium) measure monthly cost; budgeted categories
     // are shown even without recent spending so their budget stays visible.
     if (isPremium && Object.keys(budgets.categories).length) {
+      // Budget keys: custom categories by id (see categoryKeyResolver).
       const status = budgetStatus(
         items,
         { overall: null, categories: budgets.categories },
-        currency
+        currency,
+        categoryKeyResolver(customCategories)
       );
-      for (const [name, line] of Object.entries(status.categories)) {
+      for (const [key, line] of Object.entries(status.categories)) {
+        const name =
+          status.nameByKey[key] ??
+          (key.startsWith(CUSTOM_CATEGORY_KEY_PREFIX)
+            ? customCategories.find((c) => CUSTOM_CATEGORY_KEY_PREFIX + c.id === key)?.name
+            : key);
+        if (!name) continue; // budget left over from a deleted category
         const row = categoryRows.find((r) => r.category === name);
         if (row) row.budget = line;
         else categoryRows.push({ category: name, monthlyTotal: 0, budget: line });

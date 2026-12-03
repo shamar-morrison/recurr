@@ -20,8 +20,15 @@ jest.mock('@/src/features/auth/AuthProvider', () => ({
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
-  useFocusEffect: jest.fn(),
+  // Focused while mounted.
+  useFocusEffect: (effect: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(() => {
+      const cleanup = effect();
+      mockBlurHandlers.push(() => cleanup?.());
+      return cleanup;
+    }, []),
 }));
+const mockBlurHandlers: (() => void)[] = [];
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -37,10 +44,17 @@ jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => ({
 let settle: { resolve: () => void; reject: (e: Error) => void } | null = null;
 const setBudgetsCalls = jest.fn();
 
+let mockChangeCurrency: (currency: string, budgets: Budgets) => void = () => {};
+
 function Harness() {
   const [budgets, setBudgetsState] = useState<Budgets>({ overall: 60, categories: {} });
+  const [currency, setCurrency] = useState('USD');
+  mockChangeCurrency = (next, converted) => {
+    setCurrency(next);
+    setBudgetsState(converted);
+  };
   const value = {
-    settings: { currency: 'USD', budgets },
+    settings: { currency, budgets },
     isPremium: false,
     setBudgets: async (next: Budgets) => {
       setBudgetsCalls(next);
@@ -131,4 +145,21 @@ it('a successful save closes the screen without an alert', async () => {
   });
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   expect(alertSpy).not.toHaveBeenCalled();
+});
+
+it('replaces a kept draft when the currency changes (the draft amounts no longer apply)', async () => {
+  await render(<Harness />);
+  await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '75');
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('budgetSave'));
+  });
+  await act(async () => {
+    settle?.reject(new Error('permission-denied'));
+  });
+  expect(screen.getByTestId('budgetOverallInput').props.value).toBe('75'); // draft kept (USD)
+
+  await act(async () => {
+    mockChangeCurrency('EUR', { overall: 55.2, categories: {} }); // converted elsewhere
+  });
+  expect(screen.getByTestId('budgetOverallInput').props.value).toBe('55.2');
 });

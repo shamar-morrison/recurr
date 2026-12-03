@@ -11,7 +11,11 @@ import { convertCurrency } from '@/src/lib/currencyConversion';
 export type Budgets = {
   /** Overall monthly budget; null = none. */
   overall: number | null;
-  /** Per-category monthly budgets, keyed by category name (premium). */
+  /**
+   * Per-category monthly budgets (premium), keyed by budget key: a default
+   * category's name, or `custom:<id>` for a custom category, so renaming a
+   * custom category never needs a budget write (see categoryKeyResolver).
+   */
   categories: Record<string, number>;
 };
 
@@ -37,10 +41,12 @@ export interface BudgetLine {
 
 export interface BudgetStatus {
   overall: BudgetLine | null;
-  /** Only categories that have a budget. */
+  /** Only categories that have a budget, by budget key. */
   categories: Record<string, BudgetLine>;
-  /** Monthly cost per category (all categories with active cost). */
+  /** Monthly cost per budget key (all categories with active cost). */
   spentByCategory: Record<string, number>;
+  /** Display name for each budget key seen among the subscriptions. */
+  nameByKey: Record<string, string>;
   totalSpent: number;
 }
 
@@ -68,6 +74,24 @@ export function dict<T>(): Record<string, T> {
 
 export function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/** Maps a subscription's category name to its budget key. */
+export type CategoryKeyOf = (categoryName: string) => string;
+
+export const CUSTOM_CATEGORY_KEY_PREFIX = 'custom:';
+const byName: CategoryKeyOf = (name) => name;
+
+/**
+ * Budget keys: custom categories by their stable id (`custom:<id>`), so a
+ * rename keeps the budget without any write; default categories (fixed
+ * names) by name.
+ */
+export function categoryKeyResolver(
+  customCategories: { id: string; name: string }[]
+): CategoryKeyOf {
+  const keys = new Map(customCategories.map((c) => [c.name, CUSTOM_CATEGORY_KEY_PREFIX + c.id]));
+  return (name) => keys.get(name) ?? name;
 }
 
 function isValidAmount(value: unknown): value is number {
@@ -108,9 +132,15 @@ function line(limit: number, spent: number, trialSpent: number): BudgetLine {
   };
 }
 
-export function budgetStatus(items: CostItem[], budgets: Budgets, currency: string): BudgetStatus {
+export function budgetStatus(
+  items: CostItem[],
+  budgets: Budgets,
+  currency: string,
+  keyOf: CategoryKeyOf = byName
+): BudgetStatus {
   const spentByCategory = dict<number>();
   const trialByCategory = dict<number>();
+  const nameByKey = dict<string>();
   let totalSpent = 0;
   let totalTrial = 0;
 
@@ -118,10 +148,12 @@ export function budgetStatus(items: CostItem[], budgets: Budgets, currency: stri
     const cost = monthlyCost(item, currency);
     if (cost <= 0) continue;
     totalSpent += cost;
-    spentByCategory[item.category] = (spentByCategory[item.category] ?? 0) + cost;
+    const key = keyOf(item.category);
+    nameByKey[key] = item.category;
+    spentByCategory[key] = (spentByCategory[key] ?? 0) + cost;
     if (item.isOnTrial) {
       totalTrial += cost;
-      trialByCategory[item.category] = (trialByCategory[item.category] ?? 0) + cost;
+      trialByCategory[key] = (trialByCategory[key] ?? 0) + cost;
     }
   }
 
@@ -134,6 +166,7 @@ export function budgetStatus(items: CostItem[], budgets: Budgets, currency: stri
     overall: budgets.overall !== null ? line(budgets.overall, totalSpent, totalTrial) : null,
     categories,
     spentByCategory,
+    nameByKey,
     totalSpent,
   };
 }
@@ -148,10 +181,11 @@ export function budgetWarnings(
   before: CostItem[],
   after: CostItem[],
   budgets: Budgets,
-  currency: string
+  currency: string,
+  keyOf: CategoryKeyOf = byName
 ): BudgetWarning[] {
-  const was = budgetStatus(before, budgets, currency);
-  const now = budgetStatus(after, budgets, currency);
+  const was = budgetStatus(before, budgets, currency, keyOf);
+  const now = budgetStatus(after, budgets, currency, keyOf);
   const warnings: BudgetWarning[] = [];
   const EPS = 0.005;
 
@@ -168,18 +202,12 @@ export function budgetWarnings(
 
   if (now.overall) check(was.overall, now.overall, { scope: 'overall' });
   for (const [name, next] of Object.entries(now.categories)) {
-    check(was.categories[name], next, { scope: 'category', category: name });
+    check(was.categories[name], next, {
+      scope: 'category',
+      category: now.nameByKey[name] ?? was.nameByKey[name] ?? name,
+    });
   }
   return warnings;
-}
-
-/** A renamed category keeps its budget under the new name. */
-export function renameBudgetCategory(budgets: Budgets, oldName: string, newName: string): Budgets {
-  if (!hasOwn(budgets.categories, oldName) || oldName === newName) return budgets;
-  const categories = Object.assign(dict<number>(), budgets.categories);
-  categories[newName] = categories[oldName];
-  delete categories[oldName];
-  return { ...budgets, categories };
 }
 
 /** A deleted category's budget goes with it. */
@@ -218,20 +246,4 @@ export function restoreBudgetsAfterFailedSave(
   previous: Budgets
 ): Budgets {
   return current === attempted ? previous : current;
-}
-
-/** A category-budget change that couldn't be saved yet (retried later). */
-export type PendingBudgetOp =
-  | { kind: 'rename'; from: string; to: string }
-  | { kind: 'remove'; name: string };
-
-/** Replay pending changes; returns the same object if nothing applies. */
-export function applyPendingBudgetOps(budgets: Budgets, ops: PendingBudgetOp[]): Budgets {
-  return ops.reduce(
-    (b, op) =>
-      op.kind === 'rename'
-        ? renameBudgetCategory(b, op.from, op.to)
-        : removeBudgetCategory(b, op.name),
-    budgets
-  );
 }

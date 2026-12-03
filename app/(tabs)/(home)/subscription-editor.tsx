@@ -47,7 +47,7 @@ import {
 import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
 import { getSubscription, listSubscriptions } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
-import { NO_BUDGETS } from '@/src/features/budgets/budgets';
+import { categoryKeyResolver, NO_BUDGETS } from '@/src/features/budgets/budgets';
 import {
   budgetWarningMessage,
   loadSubscriptionsForBudgetCheck,
@@ -111,6 +111,7 @@ export default function SubscriptionEditorScreen() {
 
   const {
     allCategories,
+    customCategories,
     addCategory,
     isAdding: isAddingCategory,
     isLoading: isLoadingCategories,
@@ -343,6 +344,7 @@ export default function SubscriptionEditorScreen() {
         budgets,
         currency: settings.currency,
         isPremium,
+        keyOf: categoryKeyResolver(customCategories),
       });
       if (!warnings.length) return true;
       return confirmAsync(
@@ -351,7 +353,14 @@ export default function SubscriptionEditorScreen() {
         'Save anyway'
       );
     },
-    [allSubscriptions, form.userId, isPremium, settings.budgets, settings.currency]
+    [
+      allSubscriptions,
+      customCategories,
+      form.userId,
+      isPremium,
+      settings.budgets,
+      settings.currency,
+    ]
   );
 
   const saveSubscription = useCallback(async () => {

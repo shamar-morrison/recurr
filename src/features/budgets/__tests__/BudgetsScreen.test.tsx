@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { Alert } from 'react-native';
 
@@ -15,8 +15,16 @@ const mockRouter = { push: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
-  useFocusEffect: jest.fn(),
+  // Focused while mounted; mockBlur() simulates leaving the screen.
+  useFocusEffect: (effect: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(() => {
+      const cleanup = effect();
+      mockBlurHandlers.push(() => cleanup?.());
+      return cleanup;
+    }, []),
 }));
+const mockBlurHandlers: (() => void)[] = [];
+const mockBlur = () => mockBlurHandlers.splice(0).forEach((blur) => blur());
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -28,8 +36,12 @@ jest.mock('@/src/features/auth/AuthProvider', () => ({
     isPremium: mockPremium,
   }),
 }));
+let mockCategories = {
+  allCategories: ['Streaming', 'Music'],
+  customCategories: [] as { id: string; name: string; color: string; createdAt: number }[],
+};
 jest.mock('@/src/features/subscriptions/hooks', () => ({
-  useCategories: () => ({ allCategories: ['Streaming', 'Music'], customCategories: [] }),
+  useCategories: () => mockCategories,
 }));
 const NOW = new Date(localDate(2026, 3, 15, 10));
 const mockItems = [
@@ -52,6 +64,7 @@ beforeEach(() => {
   mockPremium = false;
   mockBudgets = { overall: null, categories: {} };
   mockQuery = { data: [], isLoading: false };
+  mockCategories = { allCategories: ['Streaming', 'Music'], customCategories: [] };
   mockSetBudgets.mockImplementation(async () => {});
 });
 
@@ -154,5 +167,44 @@ describe('BudgetsScreen review fixes', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledWith("Couldn't save budgets", expect.any(String));
     alert.mockRestore();
+  });
+});
+
+describe('BudgetsScreen budget keys', () => {
+  it('saves a custom category budget under its id', async () => {
+    mockPremium = true;
+    mockCategories = {
+      allCategories: ['Streaming', 'Music', 'Gaming'],
+      customCategories: [{ id: 'abc', name: 'Gaming', color: '#000', createdAt: 1 }],
+    };
+    await render(<BudgetsScreen />);
+    await fireEvent.changeText(screen.getByTestId('budgetCategoryInput_Gaming'), '12');
+    await fireEvent.press(screen.getByTestId('budgetSave'));
+    expect(mockSetBudgets).toHaveBeenCalledWith({
+      overall: null,
+      categories: { 'custom:abc': 12 },
+    });
+  });
+
+  it('drops budgets left over from deleted categories when saving', async () => {
+    mockPremium = true;
+    mockBudgets = { overall: 60, categories: { 'custom:gone': 5, Music: 10 } };
+    await render(<BudgetsScreen />);
+    await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '65');
+    await fireEvent.press(screen.getByTestId('budgetSave'));
+    expect(mockSetBudgets).toHaveBeenCalledWith({ overall: 65, categories: { Music: 10 } });
+  });
+
+  it('does not navigate if the user already left the screen when the save finishes', async () => {
+    let release: () => void = () => {};
+    mockSetBudgets.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    await render(<BudgetsScreen />);
+    await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '60');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('budgetSave'));
+    });
+    mockBlur(); // user swiped back / opened another screen
+    await act(async () => release());
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });
