@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -22,10 +22,8 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { budgetsFromForm, formFromBudgets } from '@/src/features/budgets/budgetForm';
 import {
-  Budgets,
   budgetStatus,
   categoryKeyResolver,
-  dict,
   hasOwn,
   NO_BUDGETS,
 } from '@/src/features/budgets/budgets';
@@ -48,18 +46,6 @@ export default function BudgetsScreen() {
   const { allCategories, customCategories } = useCategories();
   // Category budgets are keyed by budget key (custom categories by id).
   const keyOf = useMemo(() => categoryKeyResolver(customCategories), [customCategories]);
-  const validKeys = useMemo(() => new Set(allCategories.map(keyOf)), [allCategories, keyOf]);
-  /** Keep only budgets for categories that still exist (drops deleted ones). */
-  const prune = useCallback(
-    (b: Budgets): Budgets => {
-      const categories = dict<number>();
-      for (const [key, amount] of Object.entries(b.categories)) {
-        if (validKeys.has(key)) categories[key] = amount;
-      }
-      return { ...b, categories };
-    },
-    [validKeys]
-  );
   const subscriptionsQuery = useSubscriptionsQuery();
   const items = useSubscriptionListItems(subscriptionsQuery.data);
   // Unknown until the list loads: don't show "$0.00" for spending we don't know.
@@ -71,42 +57,17 @@ export default function BudgetsScreen() {
         : 'Loading current cost…'
       : `Currently ${formatMoney(amount, currency)}/mo`;
 
+  // The form starts from ALL saved budgets, including keys with no input
+  // shown (a custom category not loaded yet, or one that was deleted), so
+  // saving never drops them. Keys nothing maps to are inert: they never count.
   const [form, setForm] = useState(() => formFromBudgets(saved));
-  const [isSaving, setIsSaving] = useState(false);
   // Re-sync only when the saved VALUES change (e.g. a currency change
   // converts them), not whenever a settings snapshot recreates the object,
   // which would wipe an unsaved draft.
   const savedKey = JSON.stringify(saved);
   const savedRef = useRef(saved);
   savedRef.current = saved;
-  // Paused from the moment Save is pressed: the optimistic update and a
-  // rollback after a failure both change the saved values, and re-syncing
-  // then would wipe the draft the user wants to retry. A draft is in the
-  // currency it was typed in: if the currency changes (budgets converted),
-  // the draft no longer means the same amounts, so it is replaced.
-  const keepDraft = useRef(false);
-  const draftCurrency = useRef(currency);
-  useEffect(() => {
-    if (keepDraft.current && draftCurrency.current === currency) return;
-    keepDraft.current = false;
-    draftCurrency.current = currency;
-    setForm(formFromBudgets(savedRef.current));
-  }, [savedKey, currency]);
-
-  // Leave the screen after a save only if it's still the one in front: the
-  // user may have gone back (or elsewhere) while the save was pending.
-  const focused = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      focused.current = true;
-      return () => {
-        focused.current = false;
-      };
-    }, [])
-  );
-  const leaveIfFocused = useCallback(() => {
-    if (focused.current) router.back();
-  }, []);
+  useEffect(() => setForm(formFromBudgets(savedRef.current)), [savedKey]);
 
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? '$';
   const spentByCategory = useMemo(
@@ -118,69 +79,39 @@ export default function BudgetsScreen() {
     [spentByCategory]
   );
 
-  const parsed = useMemo(() => {
-    const result = budgetsFromForm(form.overall, form.categories, { includeCategories: isPremium });
-    return 'budgets' in result ? { budgets: prune(result.budgets) } : result;
-  }, [form, isPremium, prune]);
-  const savedComparable = isPremium ? prune(saved) : { ...saved, categories: {} };
+  const parsed = useMemo(
+    () => budgetsFromForm(form.overall, form.categories, { includeCategories: isPremium }),
+    [form, isPremium]
+  );
+  const savedComparable = isPremium ? saved : { ...saved, categories: {} };
   const changed =
     'budgets' in parsed && JSON.stringify(parsed.budgets) !== JSON.stringify(savedComparable);
   const categoryTotal =
     'budgets' in parsed ? Object.values(parsed.budgets.categories).reduce((s, n) => s + n, 0) : 0;
   const overallLimit = 'budgets' in parsed ? parsed.budgets.overall : null;
 
-  const handleSave = useCallback(async () => {
+  /**
+   * Save and close. setBudgets applies the change right away and Firestore
+   * syncs it (queued while offline), so there's nothing to wait for here. In
+   * the rare case the write is rejected, setBudgets restores the previous
+   * budgets and the user is told (a native alert, shown even after this
+   * screen has closed).
+   */
+  const handleSave = useCallback(() => {
     if ('error' in parsed) {
       Alert.alert('Check your budgets', parsed.error);
       return;
     }
-    keepDraft.current = true;
-    draftCurrency.current = currency;
-    setIsSaving(true);
     // Non-premium users keep any category budgets they had (just hidden).
-    const save = setBudgets(
-      isPremium ? parsed.budgets : { ...parsed.budgets, categories: prune(saved).categories }
-    );
-    // The outcome is attached to the save itself, so it is reported even if
-    // it arrives after this screen has closed.
-    const outcome = save.then(
-      () => ({ ok: true as const }),
-      (error: unknown) => ({ ok: false as const, error })
-    );
-    // Offline, Firestore keeps the write queued and the promise pending:
-    // after a moment, treat it as saved (applied locally, syncs later)
-    // instead of spinning.
-    let cancelTimer = () => {};
-    const timedOut = new Promise<'timeout'>((resolve) => {
-      const timer = setTimeout(() => resolve('timeout'), 4000);
-      cancelTimer = () => clearTimeout(timer);
+    const next = isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories };
+    setBudgets(next).catch(() => {
+      Alert.alert(
+        "Couldn't save budgets",
+        "Your budget changes couldn't be saved, so your previous budgets were restored. Please try again."
+      );
     });
-    const first = await Promise.race([outcome, timedOut]);
-    cancelTimer(); // don't leave the timer running after the save settles
-
-    if (first === 'timeout') {
-      leaveIfFocused();
-      void outcome.then((result) => {
-        if (!result.ok) {
-          Alert.alert(
-            "Couldn't save budgets",
-            "Your budget changes couldn't be saved, so your previous budgets were restored. Open Budgets to try again."
-          );
-        }
-      });
-      return;
-    }
-
-    setIsSaving(false);
-    if (first.ok) {
-      leaveIfFocused();
-      return;
-    }
-    // Failed while still here: keep the draft (keepDraft stays on) so the
-    // user can retry; the restored budgets make Save enabled again.
-    const msg = first.error instanceof Error ? first.error.message : 'Unknown error';
-    Alert.alert("Couldn't save budgets", `Your budgets weren't saved (${msg}). Please try again.`);
-  }, [currency, isPremium, leaveIfFocused, parsed, prune, saved, setBudgets]);
+    router.back();
+  }, [isPremium, parsed, saved.categories, setBudgets]);
 
   const customColor = (name: string) => customCategories.find((c) => c.name === name)?.color;
 
@@ -295,8 +226,7 @@ export default function BudgetsScreen() {
           <Button
             title="Save budgets"
             onPress={handleSave}
-            loading={isSaving}
-            disabled={!changed || isSaving}
+            disabled={!changed}
             testID="budgetSave"
           />
         </ScrollView>

@@ -115,6 +115,7 @@ export default function SubscriptionEditorScreen() {
     addCategory,
     isAdding: isAddingCategory,
     isLoading: isLoadingCategories,
+    isError: isCategoriesError,
   } = useCategories();
 
   const handleAddCategory = useCallback(
@@ -329,7 +330,11 @@ export default function SubscriptionEditorScreen() {
    */
   const confirmWithinBudget = useCallback(
     async (edited: Subscription): Promise<boolean> => {
-      const budgets = settings.budgets ?? NO_BUDGETS;
+      // Custom-category budgets are keyed by category id, which needs the
+      // category list: until it has loaded, only the overall budget is checked.
+      const categoriesKnown = !isLoadingCategories && !isCategoriesError;
+      const allBudgets = settings.budgets ?? NO_BUDGETS;
+      const budgets = categoriesKnown ? allBudgets : { ...allBudgets, categories: {} };
       if (budgets.overall === null && !(isPremium && Object.keys(budgets.categories).length)) {
         return true; // no budgets that apply: nothing to check
       }
@@ -357,6 +362,8 @@ export default function SubscriptionEditorScreen() {
       allSubscriptions,
       customCategories,
       form.userId,
+      isCategoriesError,
+      isLoadingCategories,
       isPremium,
       settings.budgets,
       settings.currency,
@@ -377,6 +384,7 @@ export default function SubscriptionEditorScreen() {
     if (!(await confirmWithinBudget(projectFormSubscription(status)))) return;
 
     setProcessingAction('save');
+    let saved = false;
     try {
       const trialFields = {
         trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
@@ -526,12 +534,15 @@ export default function SubscriptionEditorScreen() {
           // Ignore navigation errors
         }
       }, 100);
+      // Saved: keep Save disabled until the screen closes, so a quick second
+      // tap can't save again (for a new subscription, a duplicate).
+      saved = true;
     } catch (e) {
       console.log('[subscription-editor] save failed', e);
       const msg = e instanceof Error ? e.message : 'Unknown error';
       Alert.alert(`Couldn't Save`, msg);
     } finally {
-      setProcessingAction(null);
+      if (!saved) setProcessingAction(null);
     }
   }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
 

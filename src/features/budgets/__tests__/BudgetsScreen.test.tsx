@@ -15,16 +15,8 @@ const mockRouter = { push: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
-  // Focused while mounted; mockBlur() simulates leaving the screen.
-  useFocusEffect: (effect: () => void | (() => void)) =>
-    jest.requireActual('react').useEffect(() => {
-      const cleanup = effect();
-      mockBlurHandlers.push(() => cleanup?.());
-      return cleanup;
-    }, []),
+  useFocusEffect: jest.fn(),
 }));
-const mockBlurHandlers: (() => void)[] = [];
-const mockBlur = () => mockBlurHandlers.splice(0).forEach((blur) => blur());
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -156,16 +148,19 @@ describe('BudgetsScreen review fixes', () => {
     expect(screen.getByTestId('budgetOverallInput').props.value).toBe('55.2');
   });
 
-  it('stays on the screen and reports a failed save', async () => {
+  it('closes right away and reports a failure that comes back later', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    mockSetBudgets.mockImplementationOnce(async () => {
-      throw new Error('permission-denied');
-    });
+    let reject: (e: Error) => void = () => {};
+    mockSetBudgets.mockImplementationOnce(() => new Promise<void>((_r, rj) => (reject = rj)));
     await render(<BudgetsScreen />);
     await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '60');
     await fireEvent.press(screen.getByTestId('budgetSave'));
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith("Couldn't save budgets", expect.any(String));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1); // no waiting on the server
+    await act(async () => reject(new Error('permission-denied')));
+    expect(alert).toHaveBeenCalledWith(
+      "Couldn't save budgets",
+      expect.stringContaining('previous budgets were restored')
+    );
     alert.mockRestore();
   });
 });
@@ -186,25 +181,16 @@ describe('BudgetsScreen budget keys', () => {
     });
   });
 
-  it('drops budgets left over from deleted categories when saving', async () => {
+  it('keeps saved budgets that have no input shown (category not loaded yet, or deleted)', async () => {
     mockPremium = true;
-    mockBudgets = { overall: 60, categories: { 'custom:gone': 5, Music: 10 } };
+    // Custom categories still loading: only defaults are listed.
+    mockBudgets = { overall: 60, categories: { 'custom:abc': 12, 'custom:gone': 5, Music: 10 } };
     await render(<BudgetsScreen />);
     await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '65');
     await fireEvent.press(screen.getByTestId('budgetSave'));
-    expect(mockSetBudgets).toHaveBeenCalledWith({ overall: 65, categories: { Music: 10 } });
-  });
-
-  it('does not navigate if the user already left the screen when the save finishes', async () => {
-    let release: () => void = () => {};
-    mockSetBudgets.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
-    await render(<BudgetsScreen />);
-    await fireEvent.changeText(screen.getByTestId('budgetOverallInput'), '60');
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('budgetSave'));
+    expect(mockSetBudgets).toHaveBeenCalledWith({
+      overall: 65,
+      categories: { 'custom:abc': 12, 'custom:gone': 5, Music: 10 },
     });
-    mockBlur(); // user swiped back / opened another screen
-    await act(async () => release());
-    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

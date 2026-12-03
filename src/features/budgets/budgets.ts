@@ -210,14 +210,6 @@ export function budgetWarnings(
   return warnings;
 }
 
-/** A deleted category's budget goes with it. */
-export function removeBudgetCategory(budgets: Budgets, name: string): Budgets {
-  if (!hasOwn(budgets.categories, name)) return budgets;
-  const categories = Object.assign(dict<number>(), budgets.categories);
-  delete categories[name];
-  return { ...budgets, categories };
-}
-
 const toCents = (n: number) => Math.round(n * 100) / 100;
 
 /**

@@ -1,12 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 
 import { useAuth } from '@/src/features/auth/AuthProvider';
-import {
-  CUSTOM_CATEGORY_KEY_PREFIX,
-  NO_BUDGETS,
-  removeBudgetCategory,
-} from '@/src/features/budgets/budgets';
 import {
   addCustomCategory,
   CustomCategory,
@@ -23,12 +18,8 @@ import { DEFAULT_CATEGORIES, SubscriptionCategory } from '@/src/features/subscri
  * Returns all categories (default + custom) combined.
  */
 export function useCategories() {
-  const { user, settings, setBudgets } = useAuth();
+  const { user } = useAuth();
   const userId = user?.uid ?? '';
-  // Category budgets are keyed by the custom category's id, so renames need
-  // no budget change. Latest budgets via a ref (not the render-time copy).
-  const budgetsRef = useRef(settings.budgets ?? NO_BUDGETS);
-  budgetsRef.current = settings.budgets ?? NO_BUDGETS;
   const queryClient = useQueryClient();
 
   const customCategoriesQuery = useQuery({
@@ -76,16 +67,6 @@ export function useCategories() {
       const count = await deleteCustomCategoryWithReassignment(userId, categoryId, categoryName);
       // Also invalidate subscriptions since they may have been updated
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
-      // Best-effort tidy-up of the deleted category's budget. If it fails the
-      // leftover key is harmless: no subscription maps to it, so it never
-      // counts, and the Budgets screen drops it on its next save.
-      const current = budgetsRef.current;
-      const remaining = removeBudgetCategory(current, CUSTOM_CATEGORY_KEY_PREFIX + categoryId);
-      if (remaining !== current) {
-        await setBudgets(remaining).catch((e) =>
-          console.warn('[categories] could not remove the deleted category budget', e)
-        );
-      }
       return count;
     },
     onSuccess: () => {
@@ -110,6 +91,7 @@ export function useCategories() {
     allCategories,
     customCategories,
     isLoading: customCategoriesQuery.isLoading,
+    isError: customCategoriesQuery.isError,
     addCategory: addMutation.mutateAsync,
     updateCategory: updateMutation.mutateAsync,
     deleteCategory: deleteMutation.mutateAsync,

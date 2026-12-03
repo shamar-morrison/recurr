@@ -6,7 +6,6 @@ import {
   hasAnyBudget,
   NO_BUDGETS,
   normalizeBudgets,
-  removeBudgetCategory,
   restoreBudgetsAfterFailedSave,
 } from '@/src/features/budgets/budgets';
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
@@ -162,15 +161,10 @@ describe('category names that are also object keys', () => {
     ).toHaveLength(1);
   });
 
-  it('keeps a "__proto__" budget through normalize and remove', () => {
+  it('keeps a "__proto__" budget through normalize', () => {
     const raw = JSON.parse('{"overall":null,"categories":{"__proto__":7}}');
     const b = normalizeBudgets(raw);
     expect(Object.keys(b.categories)).toEqual(['__proto__']);
-    expect(Object.keys(removeBudgetCategory(b, '__proto__').categories)).toEqual([]);
-    // A category budget that isn't set is not found via the prototype.
-    expect(removeBudgetCategory({ overall: 1, categories: {} }, 'constructor').categories).toEqual(
-      {}
-    );
   });
 });
 
