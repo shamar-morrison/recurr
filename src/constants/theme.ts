@@ -14,14 +14,11 @@ export const SPACING = {
 } as const;
 
 export const BORDER_RADIUS = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 14,
-  xl: 16,
-  xxl: 20,
-  xxxl: 24,
-  full: 999,
+  compact: 4, // Badges and small details
+  control: 8, // Buttons, fields, chips and inset tiles
+  surface: 12, // Cards, banners and grouped sections
+  overlay: 16, // Dialogs and floating menus
+  round: 999, // Circles and rounded track ends
 } as const;
 
 export const FONT_SIZE = {

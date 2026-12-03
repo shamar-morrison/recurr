@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
   },
   buttonText: {
     color: '#fff',

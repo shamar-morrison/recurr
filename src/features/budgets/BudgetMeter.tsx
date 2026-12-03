@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import type { BudgetLine } from '@/src/features/budgets/budgets';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -79,12 +79,12 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 8,
-    borderRadius: 4,
+    borderRadius: BORDER_RADIUS.round,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: BORDER_RADIUS.round,
   },
   detail: {
     fontSize: FONT_SIZE.sm,

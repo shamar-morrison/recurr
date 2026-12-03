@@ -848,7 +848,6 @@ export default function SubscriptionEditorScreen() {
                         serviceName={form.serviceName}
                         domain={form.serviceDomain}
                         size={32}
-                        borderRadius={8}
                       />
                     ) : null}
                     <Text
@@ -1097,7 +1096,7 @@ const styles = StyleSheet.create({
   headerLeft: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1113,7 +1112,7 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     fontSize: FONT_SIZE.lg - 1,
@@ -1152,7 +1151,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.sm,
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderWidth: 1,

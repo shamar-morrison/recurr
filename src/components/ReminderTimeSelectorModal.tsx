@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   infoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     gap: SPACING.md,

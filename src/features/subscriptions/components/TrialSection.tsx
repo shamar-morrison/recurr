@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.md,
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
     borderWidth: 1,
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chip: {
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     borderWidth: 1.5,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   },
   dateInput: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderWidth: 1,

@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.semiBold,
   },
   notFound: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xxl,
     borderWidth: 1,
     gap: SPACING.md,
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   primary: {
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.xxl,
     alignItems: 'center',

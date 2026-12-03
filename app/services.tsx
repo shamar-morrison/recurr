@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.xs,
   },
   card: {
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
   },
   loadingCard: {
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   colorDot: {
     width: 14,
     height: 14,
-    borderRadius: 7,
+    borderRadius: BORDER_RADIUS.round,
   },
   serviceName: {
     fontSize: FONT_SIZE.lg,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   actionButton: {
     width: 36,
     height: 36,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },

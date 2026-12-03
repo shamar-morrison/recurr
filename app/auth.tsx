@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 80,
     height: 80,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     marginBottom: SPACING.sm,
   },
   title: {
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     borderWidth: 1,
     flexDirection: 'row',
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   passwordInputWrapper: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingLeft: SPACING.lg,
     paddingRight: SPACING.sm,
     borderWidth: 1,

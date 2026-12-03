@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   content: {
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 140,
     height: 140,
-    borderRadius: 32,
+    borderRadius: BORDER_RADIUS.surface,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   appIcon: {
     width: 140,
     height: 140,
-    borderRadius: 32,
+    borderRadius: BORDER_RADIUS.surface,
   },
   appName: {
     fontSize: 36,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 3,
     backgroundColor: 'rgba(255, 255, 255, 0.5)',
-    borderRadius: 2,
+    borderRadius: BORDER_RADIUS.round,
     marginBottom: SPACING.lg,
   },
   description: {

@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     backgroundColor: PREMIUM_COLORS.bg,
   },
   text: {

@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   successCircle: {
     width: 120,
     height: 120,
-    borderRadius: 60,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -170,14 +170,14 @@ const styles = StyleSheet.create({
   paidBadge: {
     width: 64,
     height: 64,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniPaidBadge: {
     width: 18,
     height: 18,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     right: -8,
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   },
   featuresCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.lg,
     width: '100%',
     gap: SPACING.sm,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   },
   homeButton: {
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: SPACING.lg,
     alignItems: 'center',
     ...SHADOWS.lg,

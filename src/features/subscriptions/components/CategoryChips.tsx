@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   chip: {
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.xl,
     borderWidth: 1.5,

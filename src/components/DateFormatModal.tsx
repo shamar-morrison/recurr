@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   radio: {
     width: 22,
     height: 22,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   radioInner: {
     width: 12,
     height: 12,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
   },
   cancelButton: {
     alignItems: 'center',

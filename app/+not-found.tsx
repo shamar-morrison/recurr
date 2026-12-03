@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xl,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     borderWidth: StyleSheet.hairlineWidth,
   },
   linkText: {

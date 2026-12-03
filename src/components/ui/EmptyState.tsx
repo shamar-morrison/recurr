@@ -26,21 +26,21 @@ interface EmptyStateProps {
 const SIZE_CONFIG = {
   sm: {
     iconContainerSize: 56,
-    iconContainerRadius: BORDER_RADIUS.xl,
+    iconContainerRadius: BORDER_RADIUS.control,
     titleSize: FONT_SIZE.lg,
     descriptionSize: FONT_SIZE.sm,
     gap: SPACING.md,
   },
   md: {
     iconContainerSize: 64,
-    iconContainerRadius: BORDER_RADIUS.xl,
+    iconContainerRadius: BORDER_RADIUS.control,
     titleSize: FONT_SIZE.xl,
     descriptionSize: FONT_SIZE.md,
     gap: SPACING.md,
   },
   lg: {
     iconContainerSize: 100,
-    iconContainerRadius: BORDER_RADIUS.full,
+    iconContainerRadius: BORDER_RADIUS.round,
     titleSize: FONT_SIZE.xxxl,
     descriptionSize: FONT_SIZE.lg,
     gap: SPACING.lg,

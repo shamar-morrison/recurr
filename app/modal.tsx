@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.overlay,
     padding: SPACING.lg,
     borderWidth: StyleSheet.hairlineWidth,
   },

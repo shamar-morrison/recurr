@@ -91,7 +91,7 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
           noOfSections={4}
           maxValue={maxValue}
           isAnimated={false}
-          barBorderRadius={4}
+            barBorderRadius={BORDER_RADIUS.compact}
           xAxisLabelTextStyle={{
             color: colors.secondaryText,
             fontSize: 10,
@@ -107,7 +107,7 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xl,
     gap: SPACING.md,
   },

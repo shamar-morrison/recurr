@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   container: {
     alignSelf: 'flex-start',
     flexShrink: 0,
-    borderRadius: BORDER_RADIUS.xs,
+    borderRadius: BORDER_RADIUS.compact,
     borderWidth: 1,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 1,

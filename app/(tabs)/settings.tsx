@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: AppColors.card,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
   },
   row: {
@@ -781,7 +781,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 36,
     height: 36,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,
@@ -825,13 +825,13 @@ const styles = StyleSheet.create({
   avatar: {
     width: 48,
     height: 48,
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.round,
     marginRight: SPACING.md,
   },
   avatarPlaceholder: {
     width: 48,
     height: 48,
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: AppColors.border,
     alignItems: 'center',
     justifyContent: 'center',
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   logoutCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.lg,
     backgroundColor: 'rgba(255,68,56,0.05)',
@@ -864,7 +864,7 @@ const styles = StyleSheet.create({
   logoutIconContainer: {
     width: 36,
     height: 36,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,

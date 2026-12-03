@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   crownContainer: {
     width: 88,
     height: 88,
-    borderRadius: 44,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 100,
     height: 100,
-    borderRadius: 50,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: 'rgba(255, 215, 0, 0.3)',
   },
   heroTitle: {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   // Pricing Card
   pricingCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xl,
     alignItems: 'center',
     ...SHADOWS.lg,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   // Features Card
   featuresCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xl,
     ...SHADOWS.lg,
   },
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   // Comparison Card
   comparisonCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.lg,
   },
   comparisonRow: {
@@ -388,13 +388,13 @@ const styles = StyleSheet.create({
   comparisonBadgeFree: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   comparisonBadgePremium: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     backgroundColor: '#FFD700',
   },
   comparisonBadgeText: {
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.sm,
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: SPACING.lg,
     ...SHADOWS.lg,
   },
@@ -468,7 +468,7 @@ const styles = StyleSheet.create({
   crownContainerLarge: {
     width: 120,
     height: 120,
-    borderRadius: 60,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   doneButton: {
     marginTop: SPACING.xl,
     backgroundColor: '#FFFFFF',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.xxxl * 2,
     ...SHADOWS.lg,
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.xl,
     backgroundColor: AppColors.tint,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     marginTop: SPACING.md,
   },
   errorButtonText: {

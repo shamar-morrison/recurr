@@ -106,7 +106,7 @@ export function PriceHistorySection({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
   },
   period: {

@@ -84,7 +84,7 @@ export function CategoryBreakdownChart({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xl,
     gap: SPACING.lg,
   },
@@ -110,12 +110,12 @@ const styles = StyleSheet.create({
   },
   barTrack: {
     height: 10,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
   },
   emptyText: {
     fontSize: FONT_SIZE.md,

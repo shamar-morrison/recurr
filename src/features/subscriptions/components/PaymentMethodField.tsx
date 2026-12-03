@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderWidth: 1,

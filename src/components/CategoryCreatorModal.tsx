@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   container: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.overlay,
     padding: SPACING.xl,
     gap: SPACING.lg,
     shadowColor: '#000',
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.semiBold,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   colorOption: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     height: 50,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },

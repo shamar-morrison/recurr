@@ -474,7 +474,6 @@ export default function SubscriptionDetailsScreen() {
             serviceName={subscription.serviceName}
             domain={getServiceDomain(subscription.serviceName)}
             size={80}
-            borderRadius={20}
           />
           <Text style={[styles.serviceName, { color: colors.text }]}>
             {subscription.serviceName}
@@ -906,7 +905,7 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -932,7 +931,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
   },
   trialBanner: {
     flexDirection: 'row',
@@ -942,7 +941,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     borderWidth: 1,
   },
   trialBannerText: {
@@ -979,7 +978,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   card: {
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
   },
   row: {
@@ -991,7 +990,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 36,
     height: 36,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.md,

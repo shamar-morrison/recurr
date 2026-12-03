@@ -138,7 +138,7 @@ export function SpendingTrendChart({ data, currency }: SpendingTrendChartProps) 
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xl,
     gap: SPACING.lg,
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   tooltip: {
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.compact,
     borderWidth: 1,
   },
   tooltipText: {

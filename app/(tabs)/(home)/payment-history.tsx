@@ -140,7 +140,6 @@ export default function PaymentHistoryScreen() {
             serviceName={subscription.serviceName}
             domain={getServiceDomain(subscription.serviceName)}
             size={48}
-            borderRadius={12}
           />
           <View style={styles.heroText}>
             <Text style={[styles.serviceName, { color: colors.text }]}>
@@ -233,7 +232,7 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -264,7 +263,7 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     borderWidth: 1,
     padding: SPACING.lg,
   },
@@ -300,7 +299,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
     borderWidth: 1,
   },
   paymentLeft: {
@@ -311,7 +310,7 @@ const styles = StyleSheet.create({
   paidBadge: {
     width: 24,
     height: 24,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },

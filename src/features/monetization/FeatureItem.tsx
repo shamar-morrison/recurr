@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 28,
     height: 28,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: AppColors.tint,
     alignItems: 'center',
     justifyContent: 'center',

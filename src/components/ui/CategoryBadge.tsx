@@ -78,7 +78,7 @@ const SIZE_VARIANTS = {
 const styles = StyleSheet.create({
   container: {
     alignSelf: 'flex-start',
-    borderRadius: BORDER_RADIUS.xs,
+    borderRadius: BORDER_RADIUS.compact,
   },
   text: {
     fontFamily: FONT_FAMILY.bold,

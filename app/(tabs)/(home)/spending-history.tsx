@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.medium,
   },
   hero: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xxl,
     alignItems: 'center',
     gap: SPACING.xs,
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: SPACING.md,
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
   },
   warningText: {
     flex: 1,
@@ -286,14 +286,14 @@ const styles = StyleSheet.create({
   },
   rangeSelector: {
     flexDirection: 'row',
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.control,
     padding: SPACING.xs,
   },
   rangeOption: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: SPACING.md,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.compact,
   },
   rangeOptionText: {
     fontSize: FONT_SIZE.md,
@@ -304,14 +304,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
   },
   toggleLabel: {
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },
   emptyState: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xxl,
     alignItems: 'center',
     gap: SPACING.sm,

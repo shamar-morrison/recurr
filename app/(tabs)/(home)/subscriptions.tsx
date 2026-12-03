@@ -273,7 +273,6 @@ export default function SubscriptionsHomeScreen() {
             serviceName={item.serviceName}
             domain={getServiceDomain(item.serviceName)}
             size={52}
-            borderRadius={16}
           />
 
           {/* Two rows that each split their own width, so the badges and
@@ -327,7 +326,6 @@ export default function SubscriptionsHomeScreen() {
             serviceName={item.serviceName}
             domain={getServiceDomain(item.serviceName)}
             size={40}
-            borderRadius={12}
           />
 
           <Text style={[styles.gridCardTitle, { color: colors.text }]} numberOfLines={1}>
@@ -787,7 +785,7 @@ const styles = StyleSheet.create({
   headerButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(79,140,255,0.10)',
@@ -805,7 +803,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
   },
   hero: {
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xxl,
     backgroundColor: AppColors.primary,
     shadowColor: AppColors.primary,
@@ -832,7 +830,7 @@ const styles = StyleSheet.create({
   },
   currencyBadge: {
     backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     paddingHorizontal: SPACING.lg,
     paddingVertical: 6,
   },
@@ -877,14 +875,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
     backgroundColor: 'rgba(0,0,0,0.15)',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
   },
   countCircle: {
     width: 28,
     height: 28,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.round,
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
@@ -904,7 +902,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
   },
@@ -922,7 +920,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
     backgroundColor: 'rgba(255,255,255,0.1)',
     padding: 10,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.surface,
   },
   limitText: {
     color: '#fff',
@@ -933,7 +931,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     backgroundColor: '#fff',
@@ -955,7 +953,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.card,
     borderWidth: 1,
     borderColor: AppColors.border,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.md,
     height: 50,
     gap: SPACING.sm,
@@ -968,7 +966,7 @@ const styles = StyleSheet.create({
   sortButton: {
     width: 50,
     height: 50,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: AppColors.card,
     borderWidth: 1,
     borderColor: AppColors.border,
@@ -985,7 +983,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.card,
     borderWidth: 1,
     borderColor: AppColors.border,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.overlay,
     padding: SPACING.sm,
     gap: 4,
     shadowColor: 'rgba(0,0,0,0.1)',
@@ -1003,7 +1001,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
   },
   sortMenuText: {
     fontSize: FONT_SIZE.md,
@@ -1033,7 +1031,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: SPACING.lg,
     paddingVertical: 10,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: AppColors.card,
     borderWidth: 1,
     borderColor: AppColors.border,
@@ -1061,7 +1059,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.semiBold,
   },
   errorBox: {
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.lg,
     backgroundColor: 'rgba(255,107,107,0.10)',
     borderWidth: StyleSheet.hairlineWidth,
@@ -1080,7 +1078,7 @@ const styles = StyleSheet.create({
   },
   primary: {
     marginTop: 6,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: SPACING.lg,
     alignItems: 'center',
   },
@@ -1095,7 +1093,7 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     backgroundColor: AppColors.card,
     shadowColor,
     shadowOpacity: 0.08,
@@ -1108,7 +1106,7 @@ const styles = StyleSheet.create({
   logo: {
     width: 52,
     height: 52,
-    borderRadius: BORDER_RADIUS.xl,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: '#F2F4F7',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1191,7 +1189,7 @@ const styles = StyleSheet.create({
     right: SPACING.xl,
     width: 60,
     height: 60,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: AppColors.primary,
@@ -1209,7 +1207,7 @@ const styles = StyleSheet.create({
     maxWidth: '50%',
     alignItems: 'center',
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.surface,
     backgroundColor: AppColors.card,
     shadowColor: 'rgba(15,23,42,0.12)',
     shadowOpacity: 0.08,

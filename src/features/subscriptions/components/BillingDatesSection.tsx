@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     fontSize: FONT_SIZE.lg - 1,
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   dateInput: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderWidth: 1,

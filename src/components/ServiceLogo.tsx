@@ -12,7 +12,7 @@ type ServiceLogoProps = {
   domain?: string;
   /** Size of the logo container (default: 52) */
   size?: number;
-  /** Border radius (default: BORDER_RADIUS.xl) */
+  /** Corner radius of both the image and its fallback tile. */
   borderRadius?: number;
   /** Background color for fallback (uses theme if not specified) */
   fallbackBackgroundColor?: string;
@@ -30,7 +30,7 @@ export function ServiceLogo({
   serviceName,
   domain,
   size = 52,
-  borderRadius = BORDER_RADIUS.xl,
+  borderRadius = BORDER_RADIUS.control,
   fallbackBackgroundColor,
   style,
 }: ServiceLogoProps) {

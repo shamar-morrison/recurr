@@ -178,7 +178,7 @@ export function ServiceSelectorModal({ visible, selectedService = '', onSelect, 
 
       const leftElement = (
         <View>
-          <ServiceLogo serviceName={item.name} domain={item.domain} size={32} borderRadius={8} />
+            <ServiceLogo serviceName={item.name} domain={item.domain} size={32} />
         </View>
       );
 
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   closeButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: AppColors.tertiaryBackground,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.badgeBackground,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: BORDER_RADIUS.xs,
+    borderRadius: BORDER_RADIUS.compact,
   },
   emptyState: {
     alignItems: 'center',
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.tint,
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
-    borderRadius: BORDER_RADIUS.xxxl,
+    borderRadius: BORDER_RADIUS.control,
   },
   addButtonText: {
     fontSize: FONT_SIZE.lg,
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.inputBackground,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: BORDER_RADIUS.control,
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.semiBold,
     color: AppColors.text,
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   categoryChip: {
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: AppColors.inputBackground,
   },
   categoryChipSelected: {
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   colorSwatch: {
     width: 44,
     height: 44,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   cancelButton: {
     flex: 1,
     paddingVertical: SPACING.lg,
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: AppColors.inputBackground,
     alignItems: 'center',
   },
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   saveButton: {
     flex: 1,
     paddingVertical: SPACING.lg,
-    borderRadius: BORDER_RADIUS.md,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: AppColors.tint,
     alignItems: 'center',
   },

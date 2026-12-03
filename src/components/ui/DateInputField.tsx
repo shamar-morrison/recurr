@@ -138,7 +138,7 @@ export function OptionalDateInputField({
 const styles = StyleSheet.create({
   dateInput: {
     minHeight: 56,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderWidth: 1,

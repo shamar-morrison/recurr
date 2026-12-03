@@ -492,7 +492,6 @@ export default function RemindersScreen() {
             serviceName={item.serviceName}
             domain={getServiceDomain(item.serviceName)}
             size={52}
-            borderRadius={16}
           />
 
           <View style={styles.rowMain}>
@@ -900,7 +899,7 @@ const styles = StyleSheet.create({
   clearAllButton: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.sm,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: 'rgba(255,107,107,0.1)',
   },
   clearAllText: {
@@ -913,7 +912,7 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingVertical: SPACING.lg,
     paddingHorizontal: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     marginBottom: SPACING.md,
   },
   rowMain: {
@@ -929,7 +928,7 @@ const styles = StyleSheet.create({
   categoryDot: {
     width: 7,
     height: 7,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
     flexShrink: 0,
   },
   rowTitle: {
@@ -972,7 +971,7 @@ const styles = StyleSheet.create({
   },
   removeButton: {
     padding: 6,
-    borderRadius: BORDER_RADIUS.sm,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: 'rgba(255,107,107,0.1)',
   },
 
@@ -981,7 +980,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.lg,
     padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.xxl,
+    borderRadius: BORDER_RADIUS.surface,
     backgroundColor: 'rgba(255,107,107,0.1)',
     gap: SPACING.md,
   },
@@ -1012,7 +1011,7 @@ const styles = StyleSheet.create({
   filterButton: {
     width: 40,
     height: 40,
-    borderRadius: BORDER_RADIUS.lg,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(15,23,42,0.06)',
@@ -1022,12 +1021,12 @@ const styles = StyleSheet.create({
   filterCategoryDot: {
     width: 12,
     height: 12,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.round,
   },
   snoozeButton: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.sm,
+    borderRadius: BORDER_RADIUS.control,
     backgroundColor: 'rgba(79,140,255,0.1)',
   },
   unsnoozeButton: {
@@ -1044,7 +1043,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: SPACING.sm,
     paddingVertical: 2,
-    borderRadius: BORDER_RADIUS.full,
+    borderRadius: BORDER_RADIUS.compact,
     borderWidth: 1,
   },
   snoozedPillText: {

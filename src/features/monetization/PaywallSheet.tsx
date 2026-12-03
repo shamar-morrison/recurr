@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppColors } from '@/constants/colors';
-import { FONT_FAMILY } from '@/src/constants/theme';
+import { BORDER_RADIUS, FONT_FAMILY } from '@/src/constants/theme';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 
 type Props = {
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: BORDER_RADIUS.compact,
     backgroundColor: AppColors.badge,
   },
   badgeText: {
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryButton: {
-    borderRadius: 16,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   secondaryButton: {
-    borderRadius: 16,
+    borderRadius: BORDER_RADIUS.control,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
