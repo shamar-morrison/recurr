@@ -22,6 +22,7 @@ import {
   CUSTOM_CATEGORY_KEY_PREFIX,
   NO_BUDGETS,
 } from '@/src/features/budgets/budgets';
+import { savingsSinceCancellation } from '@/src/features/subscriptions/cancellation';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import {
   calculateSpendingByCategory,
@@ -33,6 +34,7 @@ import {
   ArrowUp01Icon,
   Calendar03Icon,
   CalendarCheckIn01Icon,
+  CancelCircleIcon,
   ChartBarLineIcon,
   ChartLineIcon,
   CrownIcon,
@@ -260,9 +262,17 @@ export default function InsightsScreen() {
       .filter((i) => i.hasUpcomingCharge && i.nextBillingInDays >= 0 && i.nextBillingInDays <= 7)
       .sort((a, b) => a.nextBillingInDays - b.nextBillingInDays);
 
+    // What cancelled subscriptions would have cost since they ended.
+    const savedByCancelling = subs.reduce(
+      (sum, sub) =>
+        sum + convertCurrency(savingsSinceCancellation(sub), sub.currency, currency),
+      0
+    );
+
     return {
       monthlyTotal,
       yearlyTotal,
+      savedByCancelling,
       categoryRows,
       mostExpensive,
       upcoming,
@@ -401,6 +411,26 @@ export default function InsightsScreen() {
                     <Text style={[styles.highlightValue, { color: colors.text }]}>
                       {insights.next7Days.length} charge
                       {insights.next7Days.length === 1 ? '' : 's'}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Saved by cancelling */}
+              {insights.savedByCancelling > 0 ? (
+                <View
+                  style={[styles.highlightCard, { backgroundColor: colors.cardAlt }]}
+                  testID="insightsSavedByCancelling"
+                >
+                  <View style={[styles.highlightIconContainer, { backgroundColor: '#D1FAE5' }]}>
+                    <AppIcon icon={CancelCircleIcon} size={18} color="#059669" />
+                  </View>
+                  <View style={styles.highlightContent}>
+                    <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
+                      Saved by cancelling
+                    </Text>
+                    <Text style={[styles.highlightValue, { color: colors.positive }]}>
+                      {formatMoney(insights.savedByCancelling, currency)}
                     </Text>
                   </View>
                 </View>

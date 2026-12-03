@@ -65,6 +65,7 @@ const CSV_HEADERS = [
   'Trial Started',
   'Trial Ends',
   'Price History',
+  'Cancelled At',
 ];
 
 /**
@@ -103,6 +104,7 @@ export function generateCSV(subscriptions: Subscription[], dateFormat: DateForma
           .map((p) => `${p.amount} ${p.currency} until ${formatTimestamp(p.until, dateFormat)}`)
           .join('; ')
       ),
+      escapeCSV(formatTimestamp(sub.cancelledAt ?? undefined, dateFormat)),
     ];
     rows.push(row.join(','));
   }

@@ -3,6 +3,8 @@ import { router, Stack } from 'expo-router';
 import {
   Add01Icon,
   AddCircleIcon,
+  ArrowDown01Icon,
+  ArrowUp01Icon,
   CancelCircleIcon,
   CrownIcon,
   GridViewIcon,
@@ -48,6 +50,7 @@ import {
   useSubscriptionListItems,
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
+import { listItemEndState } from '@/src/features/subscriptions/cancellation';
 import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
@@ -218,14 +221,42 @@ export default function SubscriptionsHomeScreen() {
     [colors]
   );
 
-  const renderListItem = useCallback(
-    ({ item }: { item: (typeof filteredItems)[number] }) => {
+  /** Card status line: cancelled/ended first, otherwise paused/trial/billing. */
+  const getCardStatus = useCallback(
+    (item: (typeof filteredItems)[number]) => {
+      const end = listItemEndState(item);
+      if (end.kind === 'ended') {
+        return { text: 'Ended', color: colors.secondaryText, dim: true, showTrial: false };
+      }
+      if (end.kind === 'cancelled') {
+        return {
+          text: `Until ${formatShortDate(end.accessUntil.toISOString())}`,
+          color: colors.warning,
+          dim: false,
+          showTrial: false,
+        };
+      }
       const daysUntilBilling = Math.max(0, item.nextBillingInDays);
       const isPaused = item.status === 'Paused';
       const isOnTrial = item.isOnTrial && !isPaused;
-      const billingText = getBillingText(isPaused, daysUntilBilling);
-      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
-      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
+      return {
+        text: getBillingText(isPaused, daysUntilBilling),
+        color: getBillingColor(isPaused, daysUntilBilling, isOnTrial),
+        dim: isPaused,
+        showTrial: isOnTrial,
+      };
+    },
+    [colors, getBillingColor, getBillingText]
+  );
+
+  const renderListItem = useCallback(
+    ({ item }: { item: (typeof filteredItems)[number] }) => {
+      const status = getCardStatus(item);
+      const isPaused = status.dim;
+      const isOnTrial = status.showTrial;
+      const billingText = status.text;
+      const billingColor = status.color;
+      const trialUrgent = isOnTrial && Math.max(0, item.nextBillingInDays) <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -269,17 +300,17 @@ export default function SubscriptionsHomeScreen() {
         </Pressable>
       );
     },
-    [colors, getBillingColor, getBillingText]
+    [colors, getCardStatus]
   );
 
   const renderGridItem = useCallback(
     ({ item }: { item: (typeof filteredItems)[number] }) => {
-      const daysUntilBilling = Math.max(0, item.nextBillingInDays);
-      const isPaused = item.status === 'Paused';
-      const isOnTrial = item.isOnTrial && !isPaused;
-      const billingText = getBillingText(isPaused, daysUntilBilling);
-      const billingColor = getBillingColor(isPaused, daysUntilBilling, isOnTrial);
-      const trialUrgent = isOnTrial && daysUntilBilling <= TRIAL_URGENT_DAYS;
+      const status = getCardStatus(item);
+      const isPaused = status.dim;
+      const isOnTrial = status.showTrial;
+      const billingText = status.text;
+      const billingColor = status.color;
+      const trialUrgent = isOnTrial && Math.max(0, item.nextBillingInDays) <= TRIAL_URGENT_DAYS;
 
       return (
         <Pressable
@@ -318,8 +349,46 @@ export default function SubscriptionsHomeScreen() {
         </Pressable>
       );
     },
-    [colors, getBillingColor, getBillingText]
+    [colors, getCardStatus]
   );
+
+  // Ended subscriptions (past their end date) go in a collapsed section at
+  // the bottom; cancelled ones with access left stay in the main list.
+  const { currentItems, endedItems } = useMemo(() => {
+    const current: typeof filteredItems = [];
+    const ended: typeof filteredItems = [];
+    for (const item of filteredItems) {
+      (listItemEndState(item).kind === 'ended' ? ended : current).push(item);
+    }
+    return { currentItems: current, endedItems: ended };
+  }, [filteredItems]);
+  const [showEnded, setShowEnded] = useState(false);
+
+  const listFooter = useMemo(() => {
+    if (!endedItems.length) return null;
+    return (
+      <View style={styles.endedSection} testID="endedSection">
+        <Pressable
+          onPress={() => setShowEnded((v) => !v)}
+          style={styles.endedHeader}
+          testID="endedSectionToggle"
+        >
+          <Text style={[styles.endedTitle, { color: colors.secondaryText }]}>
+            Ended ({endedItems.length})
+          </Text>
+          <AppIcon
+            icon={showEnded ? ArrowUp01Icon : ArrowDown01Icon}
+            color={colors.secondaryText}
+            size={18}
+          />
+        </Pressable>
+        {showEnded &&
+          endedItems.map((item) => (
+            <React.Fragment key={item.id}>{renderListItem({ item })}</React.Fragment>
+          ))}
+      </View>
+    );
+  }, [colors, endedItems, renderListItem, showEnded]);
 
   const keyExtractor = useCallback((i: (typeof filteredItems)[number]) => i.id, []);
 
@@ -669,10 +738,11 @@ export default function SubscriptionsHomeScreen() {
       >
         <FlatList
           key={viewMode}
-          data={filteredItems}
+          data={currentItems}
           keyExtractor={keyExtractor}
           renderItem={viewMode === 'grid' ? renderGridItem : renderListItem}
           ListHeaderComponent={listHeader}
+          ListFooterComponent={listFooter}
           contentContainerStyle={styles.listContent}
           numColumns={viewMode === 'grid' ? 2 : 1}
           columnWrapperStyle={viewMode === 'grid' ? styles.gridColumnWrapper : undefined}
@@ -1047,6 +1117,22 @@ const styles = StyleSheet.create({
     color: AppColors.text,
     fontFamily: FONT_FAMILY.bold,
     fontSize: FONT_SIZE.xl,
+  },
+  endedSection: {
+    marginTop: SPACING.lg,
+    gap: SPACING.sm,
+  },
+  endedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+  },
+  endedTitle: {
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.semiBold,
+    letterSpacing: 0.3,
   },
   rowBody: {
     flex: 1,
