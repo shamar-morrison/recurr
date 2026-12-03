@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowDown01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -13,7 +13,6 @@ import {
   View,
 } from 'react-native';
 
-import { CategoryCreatorModal } from '@/src/components/CategoryCreatorModal';
 import { CurrencySelectorModal } from '@/src/components/CurrencySelectorModal';
 import { FrequencySelectorModal } from '@/src/components/FrequencySelectorModal';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
@@ -32,7 +31,7 @@ import {
 } from '@/src/features/notifications/notificationService';
 import {
   BillingDatesSection,
-  CategoryChips,
+  CategoryField,
   EditorActionButtons,
   EditorLoadingState,
   EditorNotFoundState,
@@ -54,6 +53,8 @@ import {
   projectBudgetWarnings,
 } from '@/src/features/budgets/editorBudget';
 import { useSingleFlight } from '@/src/hooks/useSingleFlight';
+import { useEditorTransition } from '@/src/hooks/useEditorTransition';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { confirmAsync } from '@/src/utils/confirm';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
@@ -76,6 +77,9 @@ type RouteParams = {
 };
 
 export default function SubscriptionEditorScreen() {
+  const sectionsReady = useEditorTransition();
+  const lowerFields = useNearViewport();
+  const loggedLayout = useRef(false);
   const params = useLocalSearchParams<RouteParams>();
   const editingId = typeof params.id === 'string' ? params.id : undefined;
 
@@ -97,7 +101,6 @@ export default function SubscriptionEditorScreen() {
   const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [showReminderTimeModal, setShowReminderTimeModal] = useState(false);
-  const [showCategoryCreatorModal, setShowCategoryCreatorModal] = useState(false);
 
   // Processing action state
   const [processingAction, setProcessingAction] = useState<'save' | 'pause' | 'delete' | null>(
@@ -113,19 +116,9 @@ export default function SubscriptionEditorScreen() {
     allCategories,
     customCategories,
     addCategory,
-    isAdding: isAddingCategory,
     isLoading: isLoadingCategories,
     isError: isCategoriesError,
   } = useCategories();
-
-  const handleAddCategory = useCallback(
-    async (input: { name: string; color: string }) => {
-      const newCategory = await addCategory(input);
-      form.setCategory(newCategory.name);
-      return newCategory;
-    },
-    [addCategory, form]
-  );
 
   // Handlers
   const handleServiceSelect = useCallback(
@@ -819,8 +812,23 @@ export default function SubscriptionEditorScreen() {
         style={[styles.container, { backgroundColor: colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         testID="subscriptionEditorScreen"
+        onLayout={
+          __DEV__
+            ? () => {
+                if (loggedLayout.current) return;
+                loggedLayout.current = true;
+                console.log('[editor timing] editor layout', Math.round(performance.now()));
+              }
+            : undefined
+        }
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          onLayout={lowerFields.onViewportLayout}
+          onScroll={lowerFields.onScroll}
+          scrollEventThrottle={32}
+        >
           {form.showLoading && <EditorLoadingState />}
 
           {form.showNotFound && <EditorNotFoundState />}
@@ -866,13 +874,13 @@ export default function SubscriptionEditorScreen() {
 
               {/* Category */}
               <FormSection label="Category">
-                <CategoryChips
-                  selectedCategory={form.category}
-                  onSelectCategory={form.setCategory}
+                <CategoryField
+                  value={form.category}
+                  onSelect={form.setCategory}
                   categories={allCategories}
-                  onAddCategory={() => setShowCategoryCreatorModal(true)}
+                  customCategories={customCategories}
+                  onCreate={addCategory}
                   disabled={isProcessing}
-                  isAddingCategory={isAddingCategory}
                   isLoading={isLoadingCategories}
                 />
               </FormSection>
@@ -940,103 +948,121 @@ export default function SubscriptionEditorScreen() {
                 </View>
               </View>
 
-              {/* Free trial (recurring only) */}
-              {form.billingCycle !== 'One-Time' && (
-                <TrialSection
-                  isTrial={form.isTrial}
-                  onToggle={form.setIsTrial}
-                  trialStartDate={form.trialStartDate}
-                  onTrialStartChange={form.setTrialStartDate}
-                  trialEndDate={form.trialEndDate}
-                  onTrialEndChange={form.setTrialEndDate}
-                  onSelectPreset={form.selectTrialPreset}
-                  isPresetSelected={form.isTrialPresetSelected}
-                  formatDate={formatDate}
-                  amountLabel={form.amount > 0 ? formatMoney(form.amount, form.currency) : null}
-                  trialHasEnded={form.trialHasEnded}
-                  reminderDefaulted={form.trialReminderDefaulted}
-                  trialError={form.trialError}
-                  disabled={isProcessing}
-                />
+              {sectionsReady ? (
+                <>
+                  {/* Free trial (recurring only) */}
+                  {form.billingCycle !== 'One-Time' && (
+                    <TrialSection
+                      isTrial={form.isTrial}
+                      onToggle={form.setIsTrial}
+                      trialStartDate={form.trialStartDate}
+                      onTrialStartChange={form.setTrialStartDate}
+                      trialEndDate={form.trialEndDate}
+                      onTrialEndChange={form.setTrialEndDate}
+                      onSelectPreset={form.selectTrialPreset}
+                      isPresetSelected={form.isTrialPresetSelected}
+                      formatDate={formatDate}
+                      amountLabel={form.amount > 0 ? formatMoney(form.amount, form.currency) : null}
+                      trialHasEnded={form.trialHasEnded}
+                      reminderDefaulted={form.trialReminderDefaulted}
+                      trialError={form.trialError}
+                      disabled={isProcessing}
+                    />
+                  )}
+
+                  {/* Billing Dates */}
+                  <BillingDatesSection
+                    billingCycle={form.billingCycle}
+                    billingDayText={form.billingDayText}
+                    onBillingDayChange={form.setBillingDayText}
+                    startDate={form.startDate}
+                    onStartDateChange={form.setStartDate}
+                    endDate={form.endDate}
+                    onEndDateChange={form.setEndDate}
+                    formatDate={formatDate}
+                    normalizeToMidnight={form.normalizeToMidnight}
+                    disabled={isProcessing}
+                    dateError={form.dateError}
+                    isTrial={form.isTrial}
+                  />
+
+                  {lowerFields.ready ? (
+                    <>
+                      {/* Reminders */}
+                      <FormSection label="Reminders">
+                        <ReminderSection
+                          reminderDays={form.reminderDays}
+                          reminderHour={form.reminderHour}
+                          onReminderDaysChange={handleReminderDaysChange}
+                          onReminderHourChange={handleReminderHourChange}
+                          showDaysModal={showReminderModal}
+                          setShowDaysModal={setShowReminderModal}
+                          showTimeModal={showReminderTimeModal}
+                          setShowTimeModal={setShowReminderTimeModal}
+                          disabled={isProcessing}
+                        />
+                      </FormSection>
+
+                      {/* Payment Method */}
+                      <View style={styles.section}>
+                        <PaymentMethodField
+                          value={form.paymentMethod}
+                          onChange={handlePaymentMethodChange}
+                          onClear={() => form.setPaymentMethod(undefined)}
+                          showModal={showPaymentMethodModal}
+                          setShowModal={setShowPaymentMethodModal}
+                          disabled={isProcessing}
+                        />
+                      </View>
+
+                      {/* Notes */}
+                      <FormSection label="Notes">
+                        <TextInput
+                          value={form.notes}
+                          onChangeText={form.setNotes}
+                          multiline
+                          placeholder="Additional details..."
+                          placeholderTextColor={colors.secondaryText}
+                          style={[
+                            styles.input,
+                            styles.textArea,
+                            {
+                              backgroundColor: colors.card,
+                              borderColor: colors.border,
+                              color: colors.text,
+                            },
+                            isProcessing && styles.disabledInput,
+                          ]}
+                          editable={!isProcessing}
+                          testID="subscriptionEditorNotes"
+                        />
+                      </FormSection>
+
+                      {/* Action Buttons */}
+                      <EditorActionButtons
+                        isEditing={Boolean(form.existing)}
+                        isPaused={form.existing?.status === 'Paused'}
+                        processingAction={processingAction}
+                        isSaveDisabled={Boolean(form.existing) && !form.hasChanges}
+                        pauseDisabledReason={pauseDisabledReason}
+                        onSave={handleSave}
+                        onPauseResume={handlePauseResume}
+                        onDelete={handleDelete}
+                      />
+                    </>
+                  ) : (
+                    <View
+                      style={styles.lowerFieldsPlaceholder}
+                      onLayout={lowerFields.onPlaceholderLayout}
+                    />
+                  )}
+                </>
+              ) : (
+                <View accessible={false} pointerEvents="none" style={styles.section}>
+                  <View style={[styles.sectionPlaceholder, { backgroundColor: colors.cardAlt }]} />
+                  <View style={[styles.sectionPlaceholder, { backgroundColor: colors.cardAlt }]} />
+                </View>
               )}
-
-              {/* Billing Dates */}
-              <BillingDatesSection
-                billingCycle={form.billingCycle}
-                billingDayText={form.billingDayText}
-                onBillingDayChange={form.setBillingDayText}
-                startDate={form.startDate}
-                onStartDateChange={form.setStartDate}
-                endDate={form.endDate}
-                onEndDateChange={form.setEndDate}
-                formatDate={formatDate}
-                normalizeToMidnight={form.normalizeToMidnight}
-                disabled={isProcessing}
-                dateError={form.dateError}
-                isTrial={form.isTrial}
-              />
-
-              {/* Reminders */}
-              <FormSection label="Reminders">
-                <ReminderSection
-                  reminderDays={form.reminderDays}
-                  reminderHour={form.reminderHour}
-                  onReminderDaysChange={handleReminderDaysChange}
-                  onReminderHourChange={handleReminderHourChange}
-                  showDaysModal={showReminderModal}
-                  setShowDaysModal={setShowReminderModal}
-                  showTimeModal={showReminderTimeModal}
-                  setShowTimeModal={setShowReminderTimeModal}
-                  disabled={isProcessing}
-                />
-              </FormSection>
-
-              {/* Payment Method */}
-              <View style={styles.section}>
-                <PaymentMethodField
-                  value={form.paymentMethod}
-                  onChange={handlePaymentMethodChange}
-                  onClear={() => form.setPaymentMethod(undefined)}
-                  showModal={showPaymentMethodModal}
-                  setShowModal={setShowPaymentMethodModal}
-                  disabled={isProcessing}
-                />
-              </View>
-
-              {/* Notes */}
-              <FormSection label="Notes">
-                <TextInput
-                  value={form.notes}
-                  onChangeText={form.setNotes}
-                  multiline
-                  placeholder="Additional details..."
-                  placeholderTextColor={colors.secondaryText}
-                  style={[
-                    styles.input,
-                    styles.textArea,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                    isProcessing && styles.disabledInput,
-                  ]}
-                  editable={!isProcessing}
-                  testID="subscriptionEditorNotes"
-                />
-              </FormSection>
-
-              {/* Action Buttons */}
-              <EditorActionButtons
-                isEditing={Boolean(form.existing)}
-                isPaused={form.existing?.status === 'Paused'}
-                processingAction={processingAction}
-                isSaveDisabled={Boolean(form.existing) && !form.hasChanges}
-                pauseDisabledReason={pauseDisabledReason}
-                onSave={handleSave}
-                onPauseResume={handlePauseResume}
-                onDelete={handleDelete}
-              />
             </>
           )}
         </ScrollView>
@@ -1074,17 +1100,19 @@ export default function SubscriptionEditorScreen() {
         />
       )}
 
-      <CategoryCreatorModal
-        visible={showCategoryCreatorModal}
-        onClose={() => setShowCategoryCreatorModal(false)}
-        onSave={handleAddCategory}
-        existingCategories={allCategories}
-      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  lowerFieldsPlaceholder: {
+    // Keep enough scroll range to approach the fields before mounting them.
+    height: 360,
+  },
+  sectionPlaceholder: {
+    height: 48,
+    borderRadius: BORDER_RADIUS.control,
+  },
   container: {
     flex: 1,
   },

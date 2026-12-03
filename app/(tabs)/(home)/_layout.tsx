@@ -59,6 +59,20 @@ export default function HomeStackLayout() {
       />
       <Stack.Screen
         name="subscription-editor"
+        listeners={
+          __DEV__
+            ? {
+                transitionStart: ({ data }) => {
+                  if (!data.closing)
+                    console.log('[editor timing] slide start', Math.round(performance.now()));
+                },
+                transitionEnd: ({ data }) => {
+                  if (!data.closing)
+                    console.log('[editor timing] slide end', Math.round(performance.now()));
+                },
+              }
+            : undefined
+        }
         options={{
           header: (props) => <EditorHeader {...props} />,
         }}

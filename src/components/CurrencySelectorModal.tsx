@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { FlatList, StyleSheet } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
@@ -12,7 +13,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function CurrencySelectorModal({
+export const CurrencySelectorModal = mountOnFirstOpen(CurrencySelector);
+
+function CurrencySelector({
   visible,
   selectedCurrency = '',
   onSelect,

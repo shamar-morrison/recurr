@@ -1,5 +1,6 @@
 import { Tick02Icon, PencilEdit01Icon, Add01Icon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useState } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import {
   ActivityIndicator,
   Alert,
@@ -35,7 +36,9 @@ interface ServiceEditorModalProps {
  * Modal for creating or editing a custom service with color picker and category selector.
  * Validates input and prevents duplicates.
  */
-export function ServiceEditorModal({
+export const ServiceEditorModal = mountOnFirstOpen(ServiceEditor);
+
+function ServiceEditor({
   visible,
   onClose,
   onSave,

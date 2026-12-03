@@ -26,6 +26,7 @@ import { Service, SERVICES } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
 import { useCategories } from '@/src/features/subscriptions/hooks';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
 
@@ -44,7 +45,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function ServiceSelectorModal({ visible, selectedService = '', onSelect, onClose }: Props) {
+export const ServiceSelectorModal = mountOnFirstOpen(ServiceSelector);
+
+function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: Props) {
   const {
     customServices,
     isLoading: isLoadingCustomServices,

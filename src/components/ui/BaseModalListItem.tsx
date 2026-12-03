@@ -41,6 +41,8 @@ export function BaseModalListItem({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected, disabled }}
       onPress={onPress}
       style={[
         styles.item,

@@ -1,6 +1,7 @@
 import * as Localization from 'expo-localization';
 import { Clock01Icon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo } from 'react';
+import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
@@ -36,7 +37,9 @@ function formatHourForLocale(hour: number): string {
   });
 }
 
-export function ReminderTimeSelectorModal({
+export const ReminderTimeSelectorModal = mountOnFirstOpen(ReminderTimeSelector);
+
+function ReminderTimeSelector({
   visible,
   selectedHour = 12,
   onSelect,

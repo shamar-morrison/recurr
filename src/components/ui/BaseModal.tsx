@@ -15,6 +15,7 @@ type BaseModalProps = {
   title: string;
   /** Close handler */
   onClose: () => void;
+  onDismiss?: () => void;
   /** Custom content */
   children: ReactNode;
   /** Enable built-in search bar */
@@ -33,6 +34,7 @@ export function BaseModal({
   visible,
   title,
   onClose,
+  onDismiss,
   children,
   showSearch = false,
   searchPlaceholder = 'Search...',
@@ -48,6 +50,7 @@ export function BaseModal({
       animationType="slide"
       presentationStyle="fullScreen"
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}

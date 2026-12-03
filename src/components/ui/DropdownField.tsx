@@ -9,6 +9,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 
 interface DropdownFieldProps {
   value: string;
+  accessibilityLabel?: string;
   placeholder?: string;
   icon?: React.ReactNode;
   disabled?: boolean;
@@ -22,6 +23,7 @@ interface DropdownFieldProps {
  */
 export function DropdownField({
   value,
+  accessibilityLabel,
   placeholder,
   icon,
   disabled = false,
@@ -34,6 +36,8 @@ export function DropdownField({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={[
         styles.dropdownButton,
         { backgroundColor: colors.card, borderColor: colors.border },
@@ -46,6 +50,7 @@ export function DropdownField({
       <View style={styles.content}>
         {icon}
         <Text
+          numberOfLines={1}
           style={[styles.dropdownText, { color: hasValue ? colors.text : colors.secondaryText }]}
         >
           {displayText}
@@ -73,11 +78,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   content: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   dropdownText: {
+    flexShrink: 1,
     fontFamily: FONT_FAMILY.semiBold,
     fontSize: FONT_SIZE.md,
   },
