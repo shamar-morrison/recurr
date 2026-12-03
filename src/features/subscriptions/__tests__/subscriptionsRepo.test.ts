@@ -6,7 +6,7 @@ import {
   listSubscriptions,
   upsertSubscription,
 } from '@/src/features/subscriptions/subscriptionsRepo';
-import { makeSubscription } from '@/src/test-utils/makeSubscription';
+import { localDate as localDate2, makeSubscription } from '@/src/test-utils/makeSubscription';
 
 // Firebase is mocked as unconfigured (jest.setup.ts), so these exercise the
 // local AsyncStorage path, including field normalization on read.
@@ -22,7 +22,12 @@ afterEach(() => {
 
 describe('subscriptionsRepo (local store)', () => {
   it('creates a subscription with a local id and round-trips its fields', async () => {
-    const { id: _id, createdAt: _c, updatedAt: _u, ...input } = makeSubscription({
+    const {
+      id: _id,
+      createdAt: _c,
+      updatedAt: _u,
+      ...input
+    } = makeSubscription({
       reminderDays: 3,
       reminderHour: 9,
       notes: 'family plan',
@@ -59,5 +64,33 @@ describe('subscriptionsRepo (local store)', () => {
     expect((await listSubscriptions('user-1')).map((s) => s.id)).toEqual([a.id]);
     await deleteSubscription('user-1', a.id);
     expect(await listSubscriptions('user-1')).toEqual([]);
+  });
+});
+
+describe('cancellation fields', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('round-trips cancelledAt and the end date it replaced', async () => {
+    const { id: _id, ...input } = makeSubscription({
+      endDate: localDate2(2026, 4, 9),
+      cancelledAt: 1234,
+      endDateBeforeCancel: localDate2(2026, 12, 31),
+    });
+    const saved = await upsertSubscription('user-1', input);
+    const loaded = await getSubscription('user-1', saved.id);
+    expect(loaded).toMatchObject({
+      cancelledAt: 1234,
+      endDateBeforeCancel: localDate2(2026, 12, 31),
+    });
+  });
+
+  it('reads rows without them as null', async () => {
+    const { id: _id, ...input } = makeSubscription();
+    const saved = await upsertSubscription('user-1', input);
+    const loaded = await getSubscription('user-1', saved.id);
+    expect(loaded?.cancelledAt).toBeNull();
+    expect(loaded?.endDateBeforeCancel).toBeNull();
   });
 });

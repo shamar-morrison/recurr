@@ -37,6 +37,10 @@ export function buildSubscriptionPayload(
     trialEndsAt?: number | null;
     /** undefined preserves the existing history. */
     priceHistory?: PriceHistoryEntry[];
+    /** undefined preserves the existing value; null clears it. */
+    cancelledAt?: number | null;
+    /** undefined preserves the existing value; null clears it. */
+    endDateBeforeCancel?: number | null;
   }
 ) {
   // Trials don't apply to one-time payments. Otherwise resolve "undefined =
@@ -77,6 +81,12 @@ export function buildSubscriptionPayload(
     trialStartedAt,
     trialEndsAt,
     priceHistory: base.priceHistory ?? existing?.priceHistory ?? [],
+    cancelledAt:
+      base.cancelledAt === undefined ? (existing?.cancelledAt ?? null) : base.cancelledAt,
+    endDateBeforeCancel:
+      base.endDateBeforeCancel === undefined
+        ? (existing?.endDateBeforeCancel ?? null)
+        : base.endDateBeforeCancel,
     isArchived: false,
     status: base.status ?? (existing?.isArchived ? 'Archived' : 'Active'),
   };
@@ -273,8 +283,16 @@ export function diffDays(from: Date, to: Date): number {
 export function toListItem(sub: Subscription, now: Date = new Date()): SubscriptionListItem {
   const anchor = billingAnchor(sub);
   const next = nextBillingDate(now, sub.billingCycle, anchor);
-
   const status = sub.status ?? (sub.isArchived ? 'Archived' : 'Active');
+  // Is another charge due? Not while paused or archived, not when the next
+  // charge falls after the end date (cancelled or ended), and not for a
+  // one-time payment already made.
+  const beyondEnd =
+    typeof sub.endDate === 'number' && next.getTime() > midnight(new Date(sub.endDate)).getTime();
+  const hasUpcomingCharge =
+    status === 'Active' &&
+    !beyondEnd &&
+    (sub.billingCycle !== 'One-Time' || next.getTime() >= midnight(now).getTime());
 
   return {
     id: sub.id,
@@ -285,19 +303,15 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     billingCycle: sub.billingCycle,
     billingDay: sub.billingDay,
     notes: sub.notes,
-    // No ongoing monthly cost once paused, archived or past its end date
-    // (it still counts on the end day itself).
-    monthlyEquivalent:
-      status === 'Paused' ||
-      status === 'Archived' ||
-      (typeof sub.endDate === 'number' &&
-        midnight(new Date(sub.endDate)).getTime() < midnight(now).getTime())
-        ? 0
-        : monthlyEquivalent(sub.amount, sub.billingCycle),
+    // No monthly cost unless another charge is actually due.
+    monthlyEquivalent: hasUpcomingCharge ? monthlyEquivalent(sub.amount, sub.billingCycle) : 0,
     nextBillingDateISO: next.toISOString(),
     nextBillingInDays: diffDays(now, next),
     status,
     isOnTrial: getTrialInfo(sub, now)?.active ?? false,
+    hasUpcomingCharge,
+    endDate: sub.endDate,
+    cancelledAt: sub.cancelledAt ?? null,
   };
 }
 

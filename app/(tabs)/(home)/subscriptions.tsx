@@ -143,8 +143,8 @@ export default function SubscriptionsHomeScreen() {
     const currentYear = now.getFullYear();
 
     const dueThisMonth = items.filter((item) => {
-      // Exclude paused subscriptions from totals
-      if (item.status === 'Paused') return false;
+      // Only charges that will actually happen (not paused, cancelled or ended)
+      if (!item.hasUpcomingCharge) return false;
 
       const billingDate = new Date(item.nextBillingDateISO);
       return billingDate.getMonth() === currentMonth && billingDate.getFullYear() === currentYear;

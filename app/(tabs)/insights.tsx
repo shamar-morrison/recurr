@@ -253,11 +253,11 @@ export default function InsightsScreen() {
 
     const upcoming = items
       .slice()
-      .filter((i) => i.nextBillingInDays >= 0)
+      .filter((i) => i.hasUpcomingCharge && i.nextBillingInDays >= 0)
       .sort((a, b) => a.nextBillingInDays - b.nextBillingInDays)[0];
 
     const next7Days = items
-      .filter((i) => i.nextBillingInDays >= 0 && i.nextBillingInDays <= 7)
+      .filter((i) => i.hasUpcomingCharge && i.nextBillingInDays >= 0 && i.nextBillingInDays <= 7)
       .sort((a, b) => a.nextBillingInDays - b.nextBillingInDays);
 
     return {

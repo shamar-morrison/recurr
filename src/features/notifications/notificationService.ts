@@ -319,6 +319,12 @@ function planReminder(
     billingDate = nextBillingDate(now, subscription.billingCycle, anchor);
   }
 
+  // Never remind about a charge after the end date (cancelled or ended).
+  const endsAt = typeof subscription.endDate === 'number' ? new Date(subscription.endDate) : null;
+  endsAt?.setHours(0, 0, 0, 0);
+  const afterEnd = (date: Date) => endsAt !== null && date.getTime() > endsAt.getTime();
+  if (afterEnd(billingDate)) return null;
+
   const trial = getTrialInfo(subscription, now);
   const isTrialEnd = trial !== null && trial.active && diffDays(trial.endsAt, billingDate) === 0;
 
@@ -356,7 +362,7 @@ function planReminder(
     nextReminderDate.setDate(nextReminderDate.getDate() - reminderDays);
     nextReminderDate.setHours(reminderHour, 0, 0, 0);
 
-    if (nextReminderDate > now) {
+    if (nextReminderDate > now && !afterEnd(nextCycleBillingDate)) {
       return {
         reminderDate: nextReminderDate,
         billingDate: nextCycleBillingDate,

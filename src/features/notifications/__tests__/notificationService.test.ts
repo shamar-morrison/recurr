@@ -87,3 +87,30 @@ describe('rescheduleAllReminders', () => {
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 });
+
+describe('end dates', () => {
+  it('does not remind about a charge that falls after the end date', async () => {
+    // Next charge Apr 10, but the subscription ends Apr 9 (cancelled).
+    const id = await scheduleSubscriptionReminder(
+      makeSubscription({ endDate: localDate(2026, 4, 9) }),
+      3,
+      9
+    );
+    expect(id).toBeNull();
+    expect(scheduleMock).not.toHaveBeenCalled();
+  });
+
+  it('still reminds about the last charge before the end date', async () => {
+    await scheduleSubscriptionReminder(makeSubscription({ endDate: localDate(2026, 4, 10) }), 3, 9);
+    expect(triggerDate()).toEqual(new Date(localDate(2026, 4, 7, 9)));
+  });
+
+  it('does not roll over to a charge after the end date', async () => {
+    // Next charge Mar 16 (reminder time passed) -> would roll to Apr 16, past the end.
+    const sub = makeSubscription({
+      startDate: localDate(2026, 1, 16),
+      endDate: localDate(2026, 4, 1),
+    });
+    expect(await scheduleSubscriptionReminder(sub, 3, 12)).toBeNull();
+  });
+});
