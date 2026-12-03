@@ -222,3 +222,14 @@ describe('resolvePreservedSnooze', () => {
     ).toBeNull();
   });
 });
+
+describe('toListItem monthly equivalent after an end date', () => {
+  it('is zero once the subscription has ended, but not on its end day', () => {
+    expect(
+      toListItem(makeSubscription({ endDate: localDate(2026, 3, 14) }), NOW).monthlyEquivalent
+    ).toBe(0);
+    expect(
+      toListItem(makeSubscription({ endDate: localDate(2026, 3, 15) }), NOW).monthlyEquivalent
+    ).toBeCloseTo(15.49);
+  });
+});

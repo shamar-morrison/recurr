@@ -3,6 +3,11 @@ import { useMemo } from 'react';
 
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import {
+  NO_BUDGETS,
+  removeBudgetCategory,
+  renameBudgetCategory,
+} from '@/src/features/budgets/budgets';
+import {
   addCustomCategory,
   CustomCategory,
   CustomCategoryInput,
@@ -18,8 +23,10 @@ import { DEFAULT_CATEGORIES, SubscriptionCategory } from '@/src/features/subscri
  * Returns all categories (default + custom) combined.
  */
 export function useCategories() {
-  const { user } = useAuth();
+  const { user, settings, setBudgets } = useAuth();
   const userId = user?.uid ?? '';
+  // Budgets are keyed by category name, so they follow renames and deletes.
+  const budgets = settings.budgets ?? NO_BUDGETS;
   const queryClient = useQueryClient();
 
   const customCategoriesQuery = useQuery({
@@ -49,6 +56,8 @@ export function useCategories() {
       const result = await updateCustomCategory(userId, categoryId, oldName, input);
       // Also invalidate subscriptions since category names may have changed
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
+      const renamed = renameBudgetCategory(budgets, oldName, result.name);
+      if (renamed !== budgets) await setBudgets(renamed);
       return result;
     },
     onSuccess: () => {
@@ -67,6 +76,8 @@ export function useCategories() {
       const count = await deleteCustomCategoryWithReassignment(userId, categoryId, categoryName);
       // Also invalidate subscriptions since they may have been updated
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
+      const remaining = removeBudgetCategory(budgets, categoryName);
+      if (remaining !== budgets) await setBudgets(remaining);
       return count;
     },
     onSuccess: () => {

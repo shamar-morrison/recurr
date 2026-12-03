@@ -285,8 +285,13 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     billingCycle: sub.billingCycle,
     billingDay: sub.billingDay,
     notes: sub.notes,
+    // No ongoing monthly cost once paused, archived or past its end date
+    // (it still counts on the end day itself).
     monthlyEquivalent:
-      status === 'Paused' || status === 'Archived'
+      status === 'Paused' ||
+      status === 'Archived' ||
+      (typeof sub.endDate === 'number' &&
+        midnight(new Date(sub.endDate)).getTime() < midnight(now).getTime())
         ? 0
         : monthlyEquivalent(sub.amount, sub.billingCycle),
     nextBillingDateISO: next.toISOString(),
