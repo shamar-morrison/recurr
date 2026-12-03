@@ -46,6 +46,9 @@ import {
 } from '@/src/features/subscriptions/components/PriceChangeModal';
 import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
 import { getSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
+import { NO_BUDGETS } from '@/src/features/budgets/budgets';
+import { budgetWarningMessage, projectBudgetWarnings } from '@/src/features/budgets/editorBudget';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
   buildSubscriptionPayload,
@@ -58,6 +61,7 @@ import {
   ReminderDays,
   PriceHistoryEntry,
   ReminderHour,
+  Subscription,
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 
@@ -69,7 +73,8 @@ export default function SubscriptionEditorScreen() {
   const params = useLocalSearchParams<RouteParams>();
   const editingId = typeof params.id === 'string' ? params.id : undefined;
 
-  const { settings } = useAuth();
+  const { settings, isPremium } = useAuth();
+  const allSubscriptions = useSubscriptionsQuery().data;
   const { colors } = useTheme();
 
   // Use the form hook for state management
@@ -272,6 +277,70 @@ export default function SubscriptionEditorScreen() {
     return history;
   }, [askPriceChange, form.priceChangeOptions, form.priceChangeSchedule, form.priceChanged]);
 
+  /** The subscription as the form would save it (for the budget check). */
+  const projectFormSubscription = useCallback(
+    (status: Subscription['status']): Subscription => {
+      const now = Date.now();
+      const base: Subscription = form.existing ?? {
+        id: '',
+        userId: form.userId,
+        serviceName: '',
+        category: form.category,
+        amount: 0,
+        currency: form.currency,
+        billingCycle: form.billingCycle,
+        billingDay: form.billingDay,
+        status: 'Active',
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        ...base,
+        category: form.category,
+        amount: form.amount,
+        currency: form.currency,
+        billingCycle: form.billingCycle,
+        billingDay: form.billingDay,
+        startDate: form.effectiveStartDate.getTime(),
+        endDate:
+          form.billingCycle === 'One-Time' || !form.endDate ? undefined : form.endDate.getTime(),
+        trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
+        trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+        status,
+      };
+    },
+    [form]
+  );
+
+  /**
+   * Warn before a save pushes a monthly budget over (or further over).
+   * Resolves true to go ahead.
+   */
+  const confirmWithinBudget = useCallback(
+    (edited: Subscription): Promise<boolean> => {
+      const warnings = projectBudgetWarnings({
+        subscriptions: allSubscriptions ?? [],
+        edited,
+        budgets: settings.budgets ?? NO_BUDGETS,
+        currency: settings.currency,
+        isPremium,
+      });
+      if (!warnings.length) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        Alert.alert(
+          'Over budget',
+          budgetWarningMessage(warnings, settings.currency),
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Save anyway', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) }
+        );
+      });
+    },
+    [allSubscriptions, isPremium, settings.budgets, settings.currency]
+  );
+
   const handleSave = useCallback(async () => {
     const error = form.validate();
     if (error) {
@@ -281,6 +350,9 @@ export default function SubscriptionEditorScreen() {
 
     const priceHistory = await resolvePriceHistory();
     if (priceHistory === false) return;
+
+    const status = form.existing?.status ?? 'Active';
+    if (!(await confirmWithinBudget(projectFormSubscription(status)))) return;
 
     setProcessingAction('save');
     try {
@@ -439,7 +511,7 @@ export default function SubscriptionEditorScreen() {
     } finally {
       setProcessingAction(null);
     }
-  }, [form, resolvePriceHistory, updateNotification]);
+  }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
 
   const handleDelete = useCallback(() => {
     if (!form.existing) return;
@@ -488,6 +560,13 @@ export default function SubscriptionEditorScreen() {
       // Merging form changes saves them too, so a new price is asked about here as well.
       const priceHistory = shouldMerge ? await resolvePriceHistory() : undefined;
       if (priceHistory === false) return;
+      // Resuming adds the subscription's cost back: check budgets first.
+      if (form.existing!.status === 'Paused') {
+        const resumed = shouldMerge
+          ? projectFormSubscription('Active')
+          : { ...form.existing!, status: 'Active' as const };
+        if (!(await confirmWithinBudget(resumed))) return;
+      }
       setProcessingAction('pause');
       try {
         const newStatus = (form.existing!.status === 'Paused' ? 'Active' : 'Paused') as
@@ -650,7 +729,7 @@ export default function SubscriptionEditorScreen() {
     } else {
       performPauseResume(false);
     }
-  }, [form, resolvePriceHistory, updateNotification]);
+  }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
 
   const headerLeft = useCallback(
     () => (
