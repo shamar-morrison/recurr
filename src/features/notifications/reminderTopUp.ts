@@ -91,12 +91,22 @@ export async function topUpReminders(
           return;
         }
 
-        if (fresh.notificationId && fresh.notificationId !== notificationId) {
-          // Already fired or gone; cancelling is a harmless no-op then.
-          await cancelNotification(fresh.notificationId);
+        // Editor saves don't go through this queue: if the row changed while
+        // the reminder was being scheduled (e.g. paused or edited), don't
+        // overwrite it from our earlier read. Drop our reminder instead and
+        // let the next pass re-evaluate the edited row.
+        const current = await getSubscription(fresh.userId, fresh.id);
+        if (!current || current.updatedAt !== fresh.updatedAt) {
+          await cancelNotification(notificationId);
+          return;
         }
-        await upsertSubscription(fresh.userId, {
-          ...fresh,
+
+        if (current.notificationId && current.notificationId !== notificationId) {
+          // Already fired or gone; cancelling is a harmless no-op then.
+          await cancelNotification(current.notificationId);
+        }
+        await upsertSubscription(current.userId, {
+          ...current,
           notificationId,
           snoozedUntil: null,
         });

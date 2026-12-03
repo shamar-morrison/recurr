@@ -50,7 +50,10 @@ beforeEach(async () => {
   pendingMock.mockImplementation(async () => pending.map((identifier) => ({ identifier })));
   jest.spyOn(console, 'log').mockImplementation(() => {});
 });
+let afterThisTest: (() => void) | null = null;
 afterEach(() => {
+  afterThisTest?.();
+  afterThisTest = null;
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
@@ -172,6 +175,9 @@ describe('review fixes', () => {
 
     const snoozeTask = jest.fn(async () => 'snoozed');
     const snooze = withSnoozeLock(sub.id, snoozeTask);
+    // While top-up is still scheduling, the snooze must be queued, not run.
+    await jest.advanceTimersByTimeAsync(0);
+    expect(snoozeTask).not.toHaveBeenCalled();
     releaseSchedule();
     await pass;
     expect(await snooze).toBe('snoozed');
@@ -207,12 +213,16 @@ describe('review fixes', () => {
 
   it('cancels the new notification if saving its id did not stick', async () => {
     const sub = await synced({ notificationId: 'old-fired' });
-    // Local storage write of the subscriptions list fails silently.
-    const realSet = AsyncStorage.setItem;
-    jest.spyOn(AsyncStorage, 'setItem').mockImplementation(async (key: string, value: string) => {
+    // Local storage write of the subscriptions list fails silently. setItem is
+    // already a jest.fn in the mocked module, so swap its implementation and
+    // put it back afterwards (restoreAllMocks can't undo this).
+    const setItemMock = AsyncStorage.setItem as jest.Mock;
+    const realSetItem = setItemMock.getMockImplementation()!;
+    setItemMock.mockImplementation(async (key: string, value: string) => {
       if (key.startsWith('subscriptions:v1:')) throw new Error('disk full');
-      return realSet(key, value);
+      return realSetItem(key, value);
     });
+    afterThisTest = () => setItemMock.mockImplementation(realSetItem);
     jest.spyOn(console, 'warn').mockImplementation(() => {}); // expected warning
     const cancelMock = Notifications.cancelScheduledNotificationAsync as jest.Mock;
     cancelMock.mockClear();
@@ -221,5 +231,32 @@ describe('review fixes', () => {
     expect(result.changed).toBe(0);
     const newId = await scheduleMock.mock.results[0].value;
     expect(cancelMock).toHaveBeenCalledWith(newId);
+  });
+});
+
+describe('concurrent edits during top-up', () => {
+  it('does not overwrite an edit made while the reminder was being scheduled', async () => {
+    const sub = await synced({ notificationId: 'old-fired' });
+    let releaseSchedule: () => void = () => {};
+    scheduleMock.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseSchedule = () => resolve('notif-late')))
+    );
+    const cancelMock = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    cancelMock.mockClear();
+
+    const pass = topUpReminders([sub], { remindersEnabled: true });
+    await jest.advanceTimersByTimeAsync(0);
+    // Meanwhile the user pauses it in the editor (not queued).
+    const current = await getSubscription('user-1', sub.id);
+    jest.setSystemTime(Date.now() + 1000);
+    await upsertSubscription('user-1', { ...current!, status: 'Paused' });
+    releaseSchedule();
+    const result = await pass;
+
+    const stored = await getSubscription('user-1', sub.id);
+    expect(stored?.status).toBe('Paused'); // the edit survives
+    expect(stored?.notificationId).toBe('old-fired'); // top-up didn't write
+    expect(cancelMock).toHaveBeenCalledWith('notif-late'); // and dropped its reminder
+    expect(result.changed).toBe(0);
   });
 });
