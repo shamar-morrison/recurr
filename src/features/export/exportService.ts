@@ -13,7 +13,7 @@ function formatTimestamp(
   dateFormat: DateFormatId,
   includeTime: boolean = false
 ): string {
-  if (!timestamp) return '';
+  if (timestamp === undefined) return '';
   const date = new Date(timestamp);
   const formattedDate = formatDateBase(date, dateFormat);
 
@@ -35,7 +35,7 @@ function formatTimestamp(
 function escapeCSV(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return '';
   const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -44,7 +44,7 @@ function escapeCSV(value: string | number | boolean | null | undefined): string 
 /**
  * CSV column headers
  */
-const CSV_HEADERS = [
+export const CSV_HEADERS = [
   'ID',
   'Service Name',
   'Category',
@@ -71,11 +71,29 @@ const CSV_HEADERS = [
 /**
  * Generates CSV content from subscriptions
  */
-export function generateCSV(subscriptions: Subscription[], dateFormat: DateFormatId): string {
+export const BACKUP_HEADERS = [
+  'Backup Version',
+  'Status',
+  'Creation Day',
+  'End Date Before Cancel',
+  'Previous Prices',
+  'Billing Gaps',
+  'Local Origin ID',
+];
+
+export function generateCSV(
+  subscriptions: Subscription[],
+  dateFormat: DateFormatId,
+  backup = false
+): string {
+  if (backup) dateFormat = 'YYYY-MM-DD';
+  const instant = (ts: number) =>
+    backup ? new Date(ts).toISOString() : formatTimestamp(ts, dateFormat, true);
+  const day = (ts: number) => formatDateBase(new Date(ts), 'YYYY-MM-DD');
   const rows: string[] = [];
 
   // Header row
-  rows.push(CSV_HEADERS.join(','));
+  rows.push((backup ? [...CSV_HEADERS, ...BACKUP_HEADERS] : CSV_HEADERS).join(','));
 
   // Data rows
   for (const sub of subscriptions) {
@@ -91,11 +109,11 @@ export function generateCSV(subscriptions: Subscription[], dateFormat: DateForma
       escapeCSV(formatTimestamp(sub.endDate, dateFormat)),
       escapeCSV(sub.paymentMethod ?? ''),
       escapeCSV(sub.notes ?? ''),
-      escapeCSV(sub.isArchived ? 'Yes' : 'No'),
+      escapeCSV(sub.isArchived || sub.status === 'Archived' ? 'Yes' : 'No'),
       escapeCSV(sub.reminderDays ?? ''),
       escapeCSV(sub.reminderHour ?? ''),
-      escapeCSV(formatTimestamp(sub.createdAt, dateFormat, true)),
-      escapeCSV(formatTimestamp(sub.updatedAt, dateFormat, true)),
+      escapeCSV(instant(sub.createdAt)),
+      escapeCSV(instant(sub.updatedAt)),
       escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
       escapeCSV(formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)),
       // Previous prices, oldest first: "13.99 USD until <date>; ..."
@@ -104,7 +122,27 @@ export function generateCSV(subscriptions: Subscription[], dateFormat: DateForma
           .map((p) => `${p.amount} ${p.currency} until ${formatTimestamp(p.until, dateFormat)}`)
           .join('; ')
       ),
-      escapeCSV(formatTimestamp(sub.cancelledAt ?? undefined, dateFormat)),
+      escapeCSV(
+        backup && sub.cancelledAt != null
+          ? instant(sub.cancelledAt)
+          : formatTimestamp(sub.cancelledAt ?? undefined, dateFormat)
+      ),
+      ...(backup
+        ? [
+            2,
+            sub.status,
+            sub.creationDay ?? day(sub.createdAt),
+            sub.endDateBeforeCancel == null ? '' : day(sub.endDateBeforeCancel),
+            JSON.stringify((sub.priceHistory ?? []).map((p) => ({ ...p, until: day(p.until) }))),
+            JSON.stringify(
+              (sub.billingGaps ?? []).map((g) => ({
+                endedOn: day(g.endedOn),
+                resumedOn: day(g.resumedOn),
+              }))
+            ),
+            sub.localOriginId ?? '',
+          ].map(escapeCSV)
+        : []),
     ];
     rows.push(row.join(','));
   }
@@ -178,7 +216,7 @@ export async function exportData(
 
   // Generate content based on format
   const content =
-    format === 'csv' ? generateCSV(filteredSubs, dateFormat) : generateMarkdown(filteredSubs);
+    format === 'csv' ? generateCSV(filteredSubs, dateFormat, true) : generateMarkdown(filteredSubs);
 
   // Determine file extension and name
   const extension = format === 'csv' ? 'csv' : 'md';

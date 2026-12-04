@@ -12,6 +12,27 @@ const trial = makeSubscription({
 });
 const plain = makeSubscription({ id: 'p1', serviceName: 'Spotify' });
 
+it('includes previously missing billing state in portable backups without device handles', () => {
+  const csv = generateCSV(
+    [
+      {
+        ...plain,
+        status: 'Paused',
+        notificationId: 'private-handle',
+        endDateBeforeCancel: localDate(2028, 2, 29),
+        billingGaps: [{ endedOn: localDate(2024, 1, 31), resumedOn: localDate(2024, 3, 2) }],
+      },
+    ],
+    'system',
+    true
+  );
+  expect(csv).toContain('Backup Version,Status,Creation Day');
+  expect(csv).toContain(',2,Paused,');
+  expect(csv).toContain('2028-02-29');
+  expect(csv).toContain('2024-01-31');
+  expect(csv).not.toContain('private-handle');
+});
+
 describe('generateCSV', () => {
   it('appends trial columns after the existing ones', () => {
     const [header] = generateCSV([trial], 'DD/MM/YYYY').split('\n');
