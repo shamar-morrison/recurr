@@ -8,6 +8,7 @@ import {
   TrialLength,
 } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
+import { calendarDay, paymentDay } from './paymentDecisions';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -227,9 +228,15 @@ function chargesOnOrBefore(anchor: Date, cycle: BillingCycle, day: Date): number
  * on the 31st where possible (and month-end otherwise).
  */
 export function billingAnchor(
-  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'creationDay' | 'billingCycle' | 'billingDay'>
+  sub: Pick<
+    Subscription,
+    'startDate' | 'billingStartDay' | 'createdAt' | 'creationDay' | 'billingCycle' | 'billingDay'
+  >
 ): Date {
-  if (sub.startDate) return midnight(new Date(sub.startDate));
+  if (sub.startDate)
+    return sub.billingStartDay
+      ? calendarDay(sub.billingStartDay)
+      : midnight(new Date(sub.startDate));
   const anchor = midnight(
     new Date(sub.creationDay ? `${sub.creationDay}T00:00:00` : sub.createdAt)
   );
@@ -302,9 +309,11 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     typeof sub.cancelledAt === 'number' &&
     diffDays(now, new Date(sub.cancelledAt)) === 0 &&
     typeof sub.endDate === 'number';
-  const from = cancelledToday
-    ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-    : now;
+  const settledToday = Boolean(sub.paymentLogs?.[paymentDay(now)]);
+  const from =
+    cancelledToday || settledToday
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      : now;
   const next = nextBillingDate(from, sub.billingCycle, anchor);
   const status = sub.status ?? (sub.isArchived ? 'Archived' : 'Active');
   // Is another charge due? Not while paused or archived, not when the next
@@ -315,7 +324,8 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
   const hasUpcomingCharge =
     status === 'Active' &&
     !beyondEnd &&
-    (sub.billingCycle !== 'One-Time' || next.getTime() >= midnight(now).getTime());
+    (sub.billingCycle !== 'One-Time' ||
+      (!settledToday && next.getTime() >= midnight(now).getTime()));
 
   return {
     id: sub.id,
@@ -450,6 +460,16 @@ function* billableRanges(sub: BillingSchedule, anchor: Date, limit: number) {
   if (start < limit) yield [start, limit] as const;
 }
 
+/** Used by the write path as well as the UI. A rendered row can go stale. */
+export function isScheduledCharge(sub: BillingSchedule, date: Date): boolean {
+  const anchor = billingAnchor(sub),
+    limit = chargesOnOrBefore(anchor, sub.billingCycle, date);
+  if (!limit || +nthBillingDate(anchor, sub.billingCycle, limit - 1) !== +midnight(date))
+    return false;
+  for (const [, stop] of billableRanges(sub, anchor, limit)) if (stop === limit) return true;
+  return false;
+}
+
 /**
  * The price charged on `date`: the earliest previous price whose period
  * covers it, else the current price. With no history this is always the
@@ -511,9 +531,13 @@ export function generatePaymentHistory(
   const entries: PaymentHistoryEntry[] = [];
 
   const firstFuture = chargesOnOrBefore(anchor, cycle, today);
+  let toSkip = Math.max(0, countScheduledPayments(sub, now) - maxPastCount);
   let futureAdded = 0;
   for (const [start, stop] of billableRanges(sub, anchor, Infinity)) {
-    for (let n = start; n < Math.min(stop, firstFuture) && entries.length < maxPastCount; n++) {
+    const pastStop = Math.min(stop, firstFuture);
+    const skip = Math.min(toSkip, Math.max(0, pastStop - start));
+    toSkip -= skip;
+    for (let n = start + skip; n < pastStop; n++) {
       entries.push(entry(nthBillingDate(anchor, cycle, n), true));
     }
     for (let n = Math.max(start, firstFuture); n < stop && futureAdded < futureCount; n++) {
@@ -530,22 +554,56 @@ export function generatePaymentHistory(
  * the price actually charged each time, in the subscription's current
  * currency (older payments in another currency are converted).
  */
+export function* effectivePayments(
+  sub: Subscription,
+  from: Date | null,
+  through: Date,
+  includeEstimates = true
+) {
+  const end = midnight(through),
+    anchor = billingAnchor(sub),
+    logs = sub.paymentLogs;
+  const start = from && midnight(from);
+  const first = start
+    ? chargesOnOrBefore(
+        anchor,
+        sub.billingCycle,
+        new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)
+      )
+    : 0;
+  if (includeEstimates)
+    for (const [lo, hi] of billableRanges(
+      sub,
+      anchor,
+      chargesOnOrBefore(anchor, sub.billingCycle, end)
+    )) {
+      for (let n = Math.max(first, lo); n < hi; n++) {
+        const date = nthBillingDate(anchor, sub.billingCycle, n);
+        if (!logs?.[paymentDay(date)]) yield { date, ...priceAt(sub, date) };
+      }
+    }
+  // A different paid day can move money into this range from outside it.
+  for (const log of Object.values(logs ?? {}))
+    if (log.status === 'paid') {
+      const date = calendarDay(log.paidOn);
+      if ((!start || date >= start) && date <= end)
+        yield { date, amount: log.amount, currency: log.currency };
+    }
+}
 export function calculateTotalSpent(sub: Subscription, now: Date = new Date()): number {
-  if (!sub.priceHistory?.length) return countPaymentsMade(sub, now) * sub.amount;
-  return generatePaymentHistory(sub, {
-    now,
-    futureCount: 0,
-    maxPastCount: countPaymentsMade(sub, now),
-  })
-    .filter((p) => p.isPast)
-    .reduce((sum, p) => sum + convertCurrency(p.amount, p.currency, sub.currency), 0);
+  if (!sub.priceHistory?.length && !Object.keys(sub.paymentLogs ?? {}).length)
+    return countScheduledPayments(sub, now) * sub.amount;
+  let sum = 0;
+  for (const p of effectivePayments(sub, null, now))
+    sum += convertCurrency(p.amount, p.currency, sub.currency);
+  return sum;
 }
 
 /**
  * Count the payments made so far: charges on or before today, stopping at
  * any end date. Consistent with generatePaymentHistory and getLastPaymentDate.
  */
-export function countPaymentsMade(sub: BillingSchedule, now: Date = new Date()): number {
+export function countScheduledPayments(sub: BillingSchedule, now: Date = new Date()): number {
   const anchor = billingAnchor(sub);
   let count = 0;
   for (const [start, stop] of billableRanges(
@@ -556,6 +614,26 @@ export function countPaymentsMade(sub: BillingSchedule, now: Date = new Date()):
     count += stop - start;
   }
   return count;
+}
+
+export function countPaymentsMade(
+  sub: BillingSchedule & Pick<Subscription, 'paymentLogs'>,
+  now: Date = new Date()
+) {
+  const today = paymentDay(now);
+  let count = countScheduledPayments(sub, now);
+  for (const [due, log] of Object.entries(sub.paymentLogs ?? {})) {
+    if (due <= today && isScheduledCharge(sub, calendarDay(due))) count--;
+    if (log.status === 'paid' && log.paidOn <= today) count++;
+  }
+  return count;
+}
+
+/** Refuse to restate recorded occurrences as different estimated dates. */
+export function displacedPayment(sub: Subscription): string | undefined {
+  return Object.keys(sub.paymentLogs ?? {}).find(
+    (due) => !isScheduledCharge(sub, calendarDay(due))
+  );
 }
 
 /**
@@ -607,6 +685,11 @@ export function calculateSubscriptionDuration(
  * Returns null if no payments have been made yet.
  */
 export function getLastPaymentDate(sub: Subscription, now: Date = new Date()): Date | null {
+  if (Object.keys(sub.paymentLogs ?? {}).length) {
+    let last: Date | null = null;
+    for (const p of effectivePayments(sub, null, now)) if (!last || p.date > last) last = p.date;
+    return last;
+  }
   const anchor = billingAnchor(sub);
   let last = -1;
   for (const [, stop] of billableRanges(

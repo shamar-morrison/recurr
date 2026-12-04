@@ -91,9 +91,15 @@ export function generateCSV(
     backup ? new Date(ts).toISOString() : formatTimestamp(ts, dateFormat, true);
   const day = (ts: number) => formatDateBase(new Date(ts), 'YYYY-MM-DD');
   const rows: string[] = [];
+  const withLogs = backup && subscriptions.some((s) => Object.keys(s.paymentLogs ?? {}).length > 0);
 
   // Header row
-  rows.push((backup ? [...CSV_HEADERS, ...BACKUP_HEADERS] : CSV_HEADERS).join(','));
+  rows.push(
+    (backup
+      ? [...CSV_HEADERS, ...BACKUP_HEADERS, ...(withLogs ? ['Payment Logs'] : [])]
+      : CSV_HEADERS
+    ).join(',')
+  );
 
   // Data rows
   for (const sub of subscriptions) {
@@ -105,7 +111,11 @@ export function generateCSV(
       escapeCSV(sub.currency),
       escapeCSV(sub.billingCycle),
       escapeCSV(sub.billingDay),
-      escapeCSV(formatTimestamp(sub.startDate, dateFormat)),
+      escapeCSV(
+        backup && sub.billingStartDay
+          ? sub.billingStartDay
+          : formatTimestamp(sub.startDate, dateFormat)
+      ),
       escapeCSV(formatTimestamp(sub.endDate, dateFormat)),
       escapeCSV(sub.paymentMethod ?? ''),
       escapeCSV(sub.notes ?? ''),
@@ -115,7 +125,14 @@ export function generateCSV(
       escapeCSV(instant(sub.createdAt)),
       escapeCSV(instant(sub.updatedAt)),
       escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
-      escapeCSV(formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)),
+      escapeCSV(
+        backup &&
+          sub.billingStartDay &&
+          sub.trialEndsAt === sub.startDate &&
+          sub.trialEndsAt != null
+          ? sub.billingStartDay
+          : formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)
+      ),
       // Previous prices, oldest first: "13.99 USD until <date>; ..."
       escapeCSV(
         (sub.priceHistory ?? [])
@@ -129,7 +146,7 @@ export function generateCSV(
       ),
       ...(backup
         ? [
-            2,
+            withLogs ? 3 : 2,
             sub.status,
             sub.creationDay ?? day(sub.createdAt),
             sub.endDateBeforeCancel == null ? '' : day(sub.endDateBeforeCancel),
@@ -141,6 +158,7 @@ export function generateCSV(
               }))
             ),
             sub.localOriginId ?? '',
+            ...(withLogs ? [JSON.stringify(sub.paymentLogs ?? {})] : []),
           ].map(escapeCSV)
         : []),
     ];

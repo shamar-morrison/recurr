@@ -10,6 +10,8 @@
 
 ## Spreadsheet template
 
+Backups with manual payment decisions use version 3 and a `Payment Logs` column (including `{}` for subscriptions without logs). Older apps will flag version 3 as unsupported. A version 2 or legacy export has no logged payments. Conflicting logs on an existing subscription are reported, never merged or replaced.
+
 ```csv
 Service Name,Category,Amount,Currency,Billing Cycle,Billing Day,Start Date,Notes
 Music plan,Music,9.99,USD,Monthly,31,2024-01-31,"Family plan, billed monthly"

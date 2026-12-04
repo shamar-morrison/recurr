@@ -10,6 +10,7 @@ import {
   getDocsFromServer,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   where,
 } from 'firebase/firestore';
@@ -19,7 +20,15 @@ import {
   Subscription,
   SubscriptionInput,
 } from '@/src/features/subscriptions/types';
-import { firestore, isFirebaseConfigured } from '@/src/lib/firebase';
+import { firestore, getFirebaseAuth, isFirebaseConfigured } from '@/src/lib/firebase';
+import {
+  applyPaymentEdit,
+  calendarDay,
+  paymentDay,
+  readPaymentLogs,
+  type PaymentEdit,
+} from './paymentDecisions';
+import { isScheduledCharge, displacedPayment } from './subscriptionsUtils';
 
 const STORAGE_KEY_PREFIX = 'subscriptions:v1:';
 
@@ -84,6 +93,7 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     billingDay: r.billingDay,
     notes: typeof r.notes === 'string' ? r.notes : undefined,
     startDate: typeof r.startDate === 'number' ? r.startDate : undefined,
+    billingStartDay: typeof r.billingStartDay === 'string' ? r.billingStartDay : undefined,
     endDate: typeof r.endDate === 'number' ? r.endDate : undefined,
     paymentMethod:
       typeof r.paymentMethod === 'string'
@@ -98,6 +108,7 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     trialStartedAt: typeof r.trialStartedAt === 'number' ? r.trialStartedAt : null,
     trialEndsAt: typeof r.trialEndsAt === 'number' ? r.trialEndsAt : null,
     priceHistory: normalizePriceHistory(r.priceHistory),
+    paymentLogs: r.paymentLogs ? readPaymentLogs(r.paymentLogs) : undefined,
     billingGaps: normalizeBillingGaps(r.billingGaps),
     cancelledAt: typeof r.cancelledAt === 'number' ? r.cancelledAt : null,
     endDateBeforeCancel: typeof r.endDateBeforeCancel === 'number' ? r.endDateBeforeCancel : null,
@@ -152,6 +163,7 @@ function mapDocToSubscription(
     billingDay: typeof data.billingDay === 'number' ? data.billingDay : 1,
     notes: typeof data.notes === 'string' ? data.notes : undefined,
     startDate: typeof data.startDate === 'number' ? data.startDate : undefined,
+    billingStartDay: typeof data.billingStartDay === 'string' ? data.billingStartDay : undefined,
     endDate: typeof data.endDate === 'number' ? data.endDate : undefined,
     paymentMethod:
       typeof data.paymentMethod === 'string'
@@ -166,6 +178,7 @@ function mapDocToSubscription(
     trialStartedAt: typeof data.trialStartedAt === 'number' ? data.trialStartedAt : null,
     trialEndsAt: typeof data.trialEndsAt === 'number' ? data.trialEndsAt : null,
     priceHistory: normalizePriceHistory(data.priceHistory),
+    paymentLogs: data.paymentLogs ? readPaymentLogs(data.paymentLogs) : undefined,
     billingGaps: normalizeBillingGaps(data.billingGaps),
     cancelledAt: typeof data.cancelledAt === 'number' ? data.cancelledAt : null,
     endDateBeforeCancel:
@@ -375,10 +388,86 @@ async function rekeySyncedRowNotifications(
   return { ...saved, notificationId, updatedAt: now };
 }
 
-export async function upsertSubscription(
+// Serialize local creates/promotions with edits to the same account's local rows.
+const localWrites = new Map<string, Promise<unknown>>();
+function inLocalQueue<T>(uid: string, work: () => Promise<T>): Promise<T> {
+  const task = (localWrites.get(uid) ?? Promise.resolve()).catch(() => {}).then(work);
+  localWrites.set(uid, task);
+  return task.finally(() => {
+    if (localWrites.get(uid) === task) localWrites.delete(uid);
+  });
+}
+export function upsertSubscription(
   userId: string,
   input: SubscriptionInput
 ): Promise<Subscription> {
+  if (!isFirebaseConfigured()) return inLocalQueue(userId, () => upsertRow(userId, input));
+  if (input.id?.startsWith('local_'))
+    return inLocalQueue(`${userId}/${input.id}`, () => upsertRow(userId, input));
+  return upsertRow(userId, input);
+}
+
+export function savePaymentDecision(
+  uid: string,
+  id: string,
+  edit: PaymentEdit
+): Promise<Subscription> {
+  return inLocalQueue(isFirebaseConfigured() ? `${uid}/${id}` : uid, async () => {
+    const configured = isFirebaseConfigured();
+    function checkUser() {
+      if (!uid || (configured && getFirebaseAuth().currentUser?.uid !== uid))
+        throw new Error('Sign in to the same account.');
+    }
+    checkUser();
+    const rows = await readLocal(uid);
+    const local = rows.find((s) => s.id === id) ?? rows.find((s) => s.localOriginId === id);
+    const target = local?.id ?? id;
+    const apply = (sub: Subscription) => {
+      if (
+        !sub.paymentLogs?.[edit.due] &&
+        edit.next &&
+        !isScheduledCharge(sub, calendarDay(edit.due))
+      )
+        throw new Error('This charge is no longer on the schedule.');
+      return {
+        ...sub,
+        billingStartDay: sub.startDate
+          ? (sub.billingStartDay ?? paymentDay(new Date(sub.startDate)))
+          : undefined,
+        creationDay: sub.creationDay ?? paymentDay(new Date(sub.createdAt)),
+        paymentLogs: applyPaymentEdit(sub.paymentLogs, edit),
+      };
+    };
+    if (!configured || target.startsWith('local_')) {
+      if (!local) throw new Error('Subscription no longer exists.');
+      const saved = apply(local);
+      checkUser();
+      await AsyncStorage.setItem(storageKey(uid), JSON.stringify(mergeLocal(rows, saved)));
+      return saved;
+    }
+    if (local?.pendingSync)
+      throw new Error('Sync the subscription edits before logging this payment.');
+    const ref = doc(firestore, 'users', uid, 'subscriptions', target);
+    const saved = await runTransaction(firestore, async (tx) => {
+      checkUser();
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Subscription no longer exists.');
+      const sub = mapDocToSubscription(target, uid, snap.data());
+      const result = apply(sub);
+      if (result.paymentLogs !== sub.paymentLogs)
+        tx.update(ref, {
+          creationDay: result.creationDay,
+          ...(result.billingStartDay && { billingStartDay: result.billingStartDay }),
+          [`paymentLogs.${edit.due}`]: result.paymentLogs[edit.due] ?? deleteField(),
+        });
+      return result;
+    });
+    await writeLocal(uid, mergeLocal(await readLocal(uid), saved));
+    return saved;
+  });
+}
+
+async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subscription> {
   const now = nowMillis();
   const local = await readLocal(userId);
   let existing = local.find((s) => s.id === input.id);
@@ -390,6 +479,7 @@ export async function upsertSubscription(
       const snap = await getDoc(doc(firestore, 'users', userId, 'subscriptions', input.id));
       if (snap.exists()) {
         const data = snap.data();
+        existing = mapDocToSubscription(snap.id, userId, data);
         if (typeof data.createdAt === 'number') {
           existingCreatedAt = data.createdAt;
         }
@@ -410,6 +500,10 @@ export async function upsertSubscription(
     billingDay: input.billingDay,
     notes: input.notes,
     startDate: input.startDate,
+    billingStartDay: input.startDate
+      ? ((existing?.startDate === input.startDate ? existing.billingStartDay : undefined) ??
+        paymentDay(new Date(input.startDate)))
+      : undefined,
     endDate: input.endDate,
     paymentMethod: input.paymentMethod,
     isArchived: Boolean(input.isArchived),
@@ -421,6 +515,8 @@ export async function upsertSubscription(
     trialStartedAt: input.trialStartedAt ?? null,
     trialEndsAt: input.trialEndsAt ?? null,
     priceHistory: normalizePriceHistory(input.priceHistory),
+    // Ordinary subscription edits never replace the remote occurrence map.
+    paymentLogs: existing?.paymentLogs ?? input.paymentLogs,
     billingGaps: normalizeBillingGaps(input.billingGaps),
     cancelledAt: input.cancelledAt ?? null,
     endDateBeforeCancel: input.endDateBeforeCancel ?? null,
@@ -428,12 +524,23 @@ export async function upsertSubscription(
     // Never sent to Firestore (see payloads below).
     pendingSync: undefined,
     createdAt: (input as Partial<Subscription>).createdAt ?? existingCreatedAt ?? now,
-    creationDay: input.creationDay,
+    creationDay: input.creationDay ?? existing?.creationDay,
     localOriginId: input.localOriginId ?? existing?.localOriginId,
     updatedAt: now,
   };
 
   const nextLocal = mergeLocal(local, sub);
+  const scheduleChanged =
+    !existing ||
+    existing.startDate !== sub.startDate ||
+    existing.billingCycle !== sub.billingCycle ||
+    existing.billingDay !== sub.billingDay ||
+    existing.endDate !== sub.endDate ||
+    JSON.stringify(existing.billingGaps ?? []) !== JSON.stringify(sub.billingGaps ?? []);
+  if (scheduleChanged) {
+    const displaced = displacedPayment(sub);
+    if (displaced) throw new Error(`Schedule conflicts with the logged charge on ${displaced}.`);
+  }
   await writeLocal(userId, nextLocal);
 
   if (!isFirebaseConfigured()) {
@@ -456,6 +563,7 @@ export async function upsertSubscription(
         billingDay: sub.billingDay,
         notes: sub.notes ?? null,
         startDate: sub.startDate ?? null,
+        ...(sub.billingStartDay && { billingStartDay: sub.billingStartDay }),
         ...(sub.endDate !== undefined && { endDate: sub.endDate }),
         paymentMethod: sub.paymentMethod ?? null,
         isArchived: sub.status === 'Archived',
@@ -472,6 +580,7 @@ export async function upsertSubscription(
         endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
         createdAt: sub.createdAt,
         localOriginId: sub.id,
+        ...(sub.paymentLogs && { paymentLogs: sub.paymentLogs }),
         ...(sub.creationDay && { creationDay: sub.creationDay }),
         updatedAt: now,
       });
@@ -493,39 +602,59 @@ export async function upsertSubscription(
       return finalSaved;
     }
 
-    await setDoc(
-      doc(firestore, 'users', userId, 'subscriptions', sub.id),
-      {
-        serviceName: sub.serviceName,
-        category: sub.category,
-        amount: sub.amount,
-        currency: sub.currency,
-        billingCycle: sub.billingCycle,
-        billingDay: sub.billingDay,
-        notes: sub.notes ?? null,
-        startDate: sub.startDate ?? null,
-        endDate: sub.endDate ?? deleteField(),
-        ...(sub.creationDay && { creationDay: sub.creationDay }),
-        paymentMethod: sub.paymentMethod ?? null,
-        isArchived: sub.status === 'Archived',
-        status: sub.status,
-        reminderDays: sub.reminderDays ?? null,
-        reminderHour: sub.reminderHour ?? null,
-        notificationId: sub.notificationId ?? null,
-        snoozedUntil: sub.snoozedUntil ?? null,
-        trialStartedAt: sub.trialStartedAt ?? null,
-        trialEndsAt: sub.trialEndsAt ?? null,
-        priceHistory: sub.priceHistory ?? [],
-        billingGaps: sub.billingGaps ?? [],
-        cancelledAt: sub.cancelledAt ?? null,
-        endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
-        updatedAt: now,
-      },
-      { merge: true }
-    );
+    const ref = doc(firestore, 'users', userId, 'subscriptions', sub.id);
+    const fields = {
+      serviceName: sub.serviceName,
+      category: sub.category,
+      amount: sub.amount,
+      currency: sub.currency,
+      billingCycle: sub.billingCycle,
+      billingDay: sub.billingDay,
+      notes: sub.notes ?? null,
+      startDate: sub.startDate ?? null,
+      endDate: sub.endDate ?? deleteField(),
+      billingStartDay: sub.billingStartDay ?? deleteField(),
+      ...(sub.creationDay && { creationDay: sub.creationDay }),
+      paymentMethod: sub.paymentMethod ?? null,
+      isArchived: sub.status === 'Archived',
+      status: sub.status,
+      reminderDays: sub.reminderDays ?? null,
+      reminderHour: sub.reminderHour ?? null,
+      notificationId: sub.notificationId ?? null,
+      snoozedUntil: sub.snoozedUntil ?? null,
+      trialStartedAt: sub.trialStartedAt ?? null,
+      trialEndsAt: sub.trialEndsAt ?? null,
+      priceHistory: sub.priceHistory ?? [],
+      billingGaps: sub.billingGaps ?? [],
+      cancelledAt: sub.cancelledAt ?? null,
+      endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
+      updatedAt: now,
+    };
+    if (scheduleChanged || existing?.pendingSync) {
+      // A different device may have logged a charge since this editor opened.
+      // Check inside the same transaction as the schedule change.
+      await runTransaction(firestore, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new ScheduleConflict(null, 'This subscription was deleted.');
+        const fresh = mapDocToSubscription(sub.id, userId, snap.data());
+        const displaced = displacedPayment({ ...sub, paymentLogs: fresh.paymentLogs });
+        if (displaced)
+          throw new ScheduleConflict(
+            fresh,
+            `Schedule conflicts with the logged charge on ${displaced}.`
+          );
+        tx.set(ref, fields, { merge: true });
+        sub.paymentLogs = fresh.paymentLogs;
+      });
+    } else await setDoc(ref, fields, { merge: true });
 
     return sub;
   } catch (e) {
+    if (e instanceof ScheduleConflict) {
+      const current = (await readLocal(userId)).filter((s) => s.id !== sub.id);
+      await writeLocal(userId, e.fresh ? mergeLocal(current, e.fresh) : current);
+      throw e;
+    }
     // Firestore write failed but the local cache already has the new data.
     // Flag it pending (surfaced to callers via the return value) so a later
     // listSubscriptions fetch won't clobber it with stale server data.
@@ -535,6 +664,15 @@ export async function upsertSubscription(
     const nextLocal = mergeLocal(local, pending);
     await writeLocal(userId, nextLocal);
     return pending;
+  }
+}
+
+class ScheduleConflict extends Error {
+  constructor(
+    readonly fresh: Subscription | null,
+    message: string
+  ) {
+    super(message);
   }
 }
 
@@ -590,6 +728,11 @@ export async function retryPendingSyncs(
 }
 
 export async function deleteSubscription(userId: string, subscriptionId: string): Promise<void> {
+  return inLocalQueue(isFirebaseConfigured() ? `${userId}/${subscriptionId}` : userId, () =>
+    deleteRow(userId, subscriptionId)
+  );
+}
+async function deleteRow(userId: string, subscriptionId: string): Promise<void> {
   console.log('[subscriptions] deleteSubscription', { userId, subscriptionId });
 
   const local = await readLocal(userId);

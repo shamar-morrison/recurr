@@ -1,0 +1,65 @@
+import { CURRENCIES } from '@/src/constants/currencies';
+import { formatDate } from '@/src/constants/dateFormats';
+import type { PaymentDecision, PaymentLogs } from './types';
+
+export const paymentDay = (d: Date) => formatDate(d, 'YYYY-MM-DD');
+export function calendarDay(key: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) throw new Error('Use a date in YYYY-MM-DD format.');
+  const d = new Date(`${key}T00:00:00`);
+  if (!Number.isFinite(+d) || paymentDay(d) !== key) throw new Error('Invalid payment date.');
+  return d;
+}
+export function readDecision(value: unknown): PaymentDecision {
+  if (!value || typeof value !== 'object') throw new Error('Invalid payment record.');
+  const v = value as Partial<Record<keyof Extract<PaymentDecision, { status: 'paid' }>, unknown>>;
+  const { recordedAt } = v;
+  if (typeof recordedAt !== 'number' || !Number.isSafeInteger(recordedAt) || recordedAt < 0)
+    throw new Error('Invalid record timestamp.');
+  if (v.status === 'skipped') return { status: 'skipped', recordedAt };
+  if (
+    v.status !== 'paid' ||
+    typeof v.amount !== 'number' ||
+    !Number.isFinite(v.amount) ||
+    v.amount < 0
+  )
+    throw new Error('Enter an amount of zero or more.');
+  if (typeof v.currency !== 'string' || !CURRENCIES.some((c) => c.code === v.currency))
+    throw new Error('Choose a supported currency.');
+  if (typeof v.paidOn !== 'string') throw new Error('Choose the paid date.');
+  calendarDay(v.paidOn);
+  return { status: 'paid', recordedAt, paidOn: v.paidOn, currency: v.currency, amount: v.amount };
+}
+export function readPaymentLogs(value: unknown): PaymentLogs {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Invalid payment history.');
+  const entries = Object.entries(value).map(([key, v]) => {
+    calendarDay(key);
+    return [key, readDecision(v)] as const;
+  });
+  return Object.fromEntries(entries);
+}
+export type PaymentEdit = {
+  due: string;
+  expected: PaymentDecision | null;
+  next: PaymentDecision | null;
+};
+export function applyPaymentEdit(
+  logs: PaymentLogs = {},
+  edit: PaymentEdit,
+  today = new Date()
+): PaymentLogs {
+  calendarDay(edit.due);
+  const next = edit.next && readDecision(edit.next);
+  if (edit.due > paymentDay(today) || (next?.status === 'paid' && next.paidOn > paymentDay(today)))
+    throw new Error('Future payments cannot be logged.');
+  const current = logs[edit.due] ?? null;
+  const equal = (a: PaymentDecision | null, b: PaymentDecision | null) =>
+    JSON.stringify(a && readDecision(a)) === JSON.stringify(b && readDecision(b));
+  if (equal(current, next)) return logs;
+  if (!equal(current, edit.expected))
+    throw new Error('This payment changed. Reopen it before saving.');
+  const result = { ...logs };
+  if (next) result[edit.due] = next;
+  else delete result[edit.due];
+  return result;
+}

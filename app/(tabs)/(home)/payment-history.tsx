@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft01Icon, Clock01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,13 +12,29 @@ import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
-import { useSubscriptionQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import {
+  subscriptionsKey,
+  useSubscriptionQuery,
+} from '@/src/features/subscriptions/subscriptionsHooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { savePaymentDecision } from '@/src/features/subscriptions/subscriptionsRepo';
+import { PaymentLogModal } from '@/src/features/subscriptions/components/PaymentLogModal';
+import {
+  paymentDay,
+  calendarDay,
+  type PaymentEdit,
+} from '@/src/features/subscriptions/paymentDecisions';
+import type { PaymentDecision, Subscription } from '@/src/features/subscriptions/types';
+import {
+  countScheduledPayments,
+  isScheduledCharge,
+  priceAt,
   generatePaymentHistory,
   PaymentHistoryEntry,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { useDayKey } from '@/src/hooks/useDayKey';
 
 const Separator = () => <View style={styles.separator} />;
 
@@ -30,11 +46,34 @@ export default function PaymentHistoryScreen() {
   const params = useLocalSearchParams<RouteParams>();
   const subscriptionId = params.id;
 
-  const { settings } = useAuth();
+  const { settings, user } = useAuth();
+  const qc = useQueryClient();
+  const [editor, setEditor] = useState<{
+    item: PaymentHistoryEntry;
+    expected: PaymentDecision | null;
+    subId: string;
+    uid: string;
+  } | null>(null);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
+  const logs = subscription?.paymentLogs;
+  const save = async (edit: PaymentEdit) => {
+    if (!editor || !user || editor.uid !== user.uid || editor.subId !== subscriptionId)
+      throw new Error('Reopen the payment to continue.');
+    try {
+      const saved = await savePaymentDecision(user.uid, subscriptionId, edit);
+      qc.setQueryData(['subscription', user.uid, subscriptionId], saved);
+      qc.setQueryData(['subscription', user.uid, saved.id], saved);
+      qc.setQueryData<Subscription[]>(subscriptionsKey(user.uid), (old) =>
+        old?.map((s) => (s.id === saved.id || s.id === subscriptionId ? saved : s))
+      );
+    } catch (e) {
+      void qc.invalidateQueries({ queryKey: ['subscription', user.uid, subscriptionId] });
+      throw e;
+    }
+  };
 
   const formatDate = useCallback(
     (date: Date) => formatDateUtil(date, settings.dateFormat),
@@ -42,20 +81,38 @@ export default function PaymentHistoryScreen() {
   );
 
   // Generate payment history
+  const today = useDayKey();
+  const [pageSize, setPageSize] = useState(100);
+  const detached = useMemo(
+    () =>
+      subscription
+        ? Object.keys(logs ?? {})
+            .map(calendarDay)
+            .filter((date) => +date <= today && !isScheduledCharge(subscription, date))
+            .map((date) => ({ date, isPast: true, ...priceAt(subscription, date) }))
+        : [],
+    [logs, subscription, today]
+  );
+  const pastCount = subscription
+    ? countScheduledPayments(subscription, new Date(today)) + detached.length
+    : 0;
   const payments = useMemo(() => {
     if (!subscription) return [];
     return generatePaymentHistory(subscription, {
       futureCount: 12,
-      maxPastCount: 100,
+      maxPastCount: pageSize,
+      now: new Date(today),
     });
-  }, [subscription]);
+  }, [subscription, pageSize, today]);
 
   // Separate past and future payments for section headers
   const { pastPayments, futurePayments } = useMemo(() => {
-    const past = payments.filter((p) => p.isPast).reverse(); // Most recent first
+    const past = [...payments.filter((p) => p.isPast), ...detached]
+      .sort((a, b) => +b.date - +a.date)
+      .slice(0, pageSize);
     const future = payments.filter((p) => !p.isPast);
     return { pastPayments: past, futurePayments: future };
-  }, [payments]);
+  }, [payments, detached, pageSize]);
 
   // The first payment at each new price, found from the billing schedule
   // (the list above is capped, so it can't be scanned for this).
@@ -86,26 +143,43 @@ export default function PaymentHistoryScreen() {
   const renderPaymentItem = useCallback(
     ({ item }: { item: PaymentHistoryEntry }) => {
       const isPast = item.isPast;
+      const log = logs?.[paymentDay(item.date)];
       const isNewPrice = newPriceDates.has(item.date.getTime());
 
       return (
-        <View
+        <Pressable
+          disabled={!isPast}
+          accessibilityRole={isPast ? 'button' : undefined}
+          onPress={() => {
+            if (user)
+              setEditor({ item, expected: log ?? null, subId: subscriptionId, uid: user.uid });
+          }}
           style={[styles.paymentRow, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
           <View style={styles.paymentLeft}>
-            {isPast ? (
-              <View style={[styles.paidBadge, { backgroundColor: colors.positive }]}>
-                <AppIcon icon={Tick02Icon} color="#fff" size={14} />
-              </View>
-            ) : (
-              <AppIcon icon={Clock01Icon} color={colors.warning} size={24} />
-            )}
+            <AppIcon
+              icon={log?.status === 'paid' ? Tick02Icon : Clock01Icon}
+              color={
+                log?.status === 'paid'
+                  ? colors.positive
+                  : isPast
+                    ? colors.secondaryText
+                    : colors.warning
+              }
+              size={24}
+            />
             <View style={styles.paymentInfo}>
               <Text style={[styles.paymentDate, { color: colors.text }]}>
                 {formatDate(item.date)}
               </Text>
               <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
-                {isPast ? 'Paid' : 'Upcoming'}
+                {log?.status === 'paid'
+                  ? `Paid · ${formatDate(calendarDay(log.paidOn))}`
+                  : log?.status === 'skipped'
+                    ? 'Skipped'
+                    : isPast
+                      ? 'Estimated'
+                      : 'Upcoming'}
                 {isNewPrice && (
                   <Text style={{ color: colors.tint }} testID="paymentNewPrice">
                     {' · New price'}
@@ -117,21 +191,24 @@ export default function PaymentHistoryScreen() {
           <Text
             style={[styles.paymentAmount, { color: isPast ? colors.text : colors.secondaryText }]}
           >
-            {formatMoney(item.amount, item.currency)}
+            {log?.status === 'skipped'
+              ? '—'
+              : formatMoney(log?.amount ?? item.amount, log?.currency ?? item.currency)}
           </Text>
-        </View>
+        </Pressable>
       );
     },
-    [colors, formatDate, newPriceDates]
+    [colors, formatDate, newPriceDates, logs, user, subscriptionId]
   );
 
-  const keyExtractor = useCallback(
-    (item: PaymentHistoryEntry, index: number) => `${item.date.getTime()}-${index}`,
-    []
-  );
+  const keyExtractor = useCallback((item: PaymentHistoryEntry) => paymentDay(item.date), []);
 
   const ListHeader = useMemo(() => {
     if (!subscription) return null;
+    const decisions = Object.entries(subscription.paymentLogs ?? {}).filter(
+      ([due]) => due <= paymentDay(new Date(today))
+    );
+    const paid = decisions.filter(([, log]) => log.status === 'paid').length;
 
     return (
       <View style={styles.header}>
@@ -154,8 +231,8 @@ export default function PaymentHistoryScreen() {
           style={[styles.statsRow, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
           <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{pastPayments.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Paid</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{pastCount}</Text>
+            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Past charges</Text>
           </View>
           <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
@@ -165,12 +242,18 @@ export default function PaymentHistoryScreen() {
         </View>
 
         {/* Section Header for list */}
+        {pastCount > 0 && (
+          <Text style={{ color: colors.secondaryText }}>
+            {paid} paid · {decisions.length - paid} skipped · {pastCount - decisions.length}{' '}
+            estimated. Tap a past charge to log it.
+          </Text>
+        )}
         {payments.length > 0 && (
           <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>All Payments</Text>
         )}
       </View>
     );
-  }, [subscription, colors, pastPayments.length, futurePayments.length, payments.length]);
+  }, [subscription, colors, pastCount, futurePayments.length, payments.length, today]);
 
   // Loading state
   if (isLoading) {
@@ -206,12 +289,26 @@ export default function PaymentHistoryScreen() {
         renderItem={renderPaymentItem}
         keyExtractor={keyExtractor}
         ListHeaderComponent={ListHeader}
+        ListFooterComponent={
+          pastPayments.length < pastCount ? (
+            <Button title="Load older charges" onPress={() => setPageSize((n) => n + 100)} />
+          ) : null
+        }
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         style={[styles.container, { backgroundColor: colors.background }]}
         ItemSeparatorComponent={Separator}
         showsVerticalScrollIndicator={false}
         testID="paymentHistoryList"
       />
+      {editor && editor.subId === subscriptionId && editor.uid === user?.uid && (
+        <PaymentLogModal
+          item={editor.item}
+          expected={editor.expected}
+          formatDate={formatDate}
+          onSave={save}
+          onClose={() => setEditor(null)}
+        />
+      )}
     </>
   );
 }

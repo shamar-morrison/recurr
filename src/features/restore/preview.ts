@@ -22,7 +22,7 @@ function comparable(s: Subscription, legacy: boolean) {
     currency: s.currency,
     cycle: s.billingCycle,
     billingDay: s.billingDay,
-    start: day(s.startDate),
+    start: s.billingStartDay ?? day(s.startDate),
     end: day(s.endDate),
     paymentMethod: s.paymentMethod || null,
     notes: s.notes || '',
@@ -31,11 +31,21 @@ function comparable(s: Subscription, legacy: boolean) {
     reminderHour: s.reminderHour ?? null,
     creationDay: s.creationDay ?? day(s.createdAt),
     trialStart: day(s.trialStartedAt),
-    trialEnd: day(s.trialEndsAt),
+    trialEnd:
+      s.trialEndsAt != null && s.trialEndsAt === s.startDate
+        ? (s.billingStartDay ?? day(s.trialEndsAt))
+        : day(s.trialEndsAt),
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
     originalTerm: day(s.endDateBeforeCancel),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
+    payments: Object.keys(s.paymentLogs ?? {}).length
+      ? Object.entries(s.paymentLogs!)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([due, l]) =>
+            l.status === 'paid' ? [due, l.status, l.paidOn, l.amount, l.currency] : [due, l.status]
+          )
+      : undefined,
   };
 }
 // Compact deterministic document key. Equality is separately checked against

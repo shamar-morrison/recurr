@@ -1,0 +1,47 @@
+import { makeSubscription, localDate } from '@/src/test-utils/makeSubscription';
+import { generateCSV } from '@/src/features/export/exportService';
+import { calculateTotalSpent } from '@/src/features/subscriptions/subscriptionsUtils';
+import { parseBackup } from '../parseBackup';
+import { previewBackup } from '../preview';
+import { restoreSelection } from '../restore';
+import type { Subscription } from '@/src/features/subscriptions/types';
+jest.mock('expo-file-system', () => ({}));
+jest.mock('expo-sharing', () => ({}));
+it('restores a logged amount and skipped month once and rejects conflicting history', async () => {
+  const sub = makeSubscription({
+    amount: 12,
+    startDate: localDate(2024, 3, 31),
+    paymentLogs: {
+      '2024-03-31': {
+        status: 'paid',
+        amount: 9,
+        currency: 'USD',
+        paidOn: '2024-04-02',
+        recordedAt: 5,
+      },
+      '2024-04-30': { status: 'skipped', recordedAt: 6 },
+    },
+  });
+  const text = generateCSV([sub], 'system', true),
+    parsed = parseBackup(text);
+  expect(parsed.errors).toEqual([]);
+  expect(text).toContain('Payment Logs');
+  let saved: Subscription[] = [];
+  const store = {
+    account: () => 'u',
+    limit: () => 10,
+    read: async () => ({ subscriptions: saved, categories: [], revision: 0 }),
+    insert: jest.fn(async (_u: string, rows: ReturnType<typeof previewBackup>) => {
+      saved = rows.map((r) => r.sub);
+    }),
+    reminder: jest.fn(),
+  };
+  const restore = () =>
+    restoreSelection(store, 'u', parsed, previewBackup(parsed, saved, []), new Map());
+  expect((await restore()).added).toBe(1);
+  expect((await restore()).added).toBe(0);
+  expect(saved[0].paymentLogs).toEqual(sub.paymentLogs);
+  expect(calculateTotalSpent(saved[0], new Date(2024, 4, 1))).toBe(9);
+  expect(previewBackup(parsed, [{ ...sub, paymentLogs: {} }], [])[0].verdict).toBe('conflict');
+  expect(parseBackup(text.replace('2024-04-02', 'invalid')).errors).toHaveLength(1);
+});

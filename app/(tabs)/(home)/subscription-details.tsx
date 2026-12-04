@@ -589,9 +589,7 @@ export default function SubscriptionDetailsScreen() {
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
               label={activeTrial ? 'First charge' : 'Next payment'}
-              value={
-                derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'
-              }
+              value={derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'}
             />
           </View>
         </View>
@@ -619,7 +617,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={DollarCircleIcon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Total spent"
+              label="Spent (incl. estimates)"
               value={formatMoney(derivedData.totalSpent, subscription.currency)}
             />
 
@@ -645,7 +643,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={ListViewIcon} />}
               iconColor="#EC4899"
               iconBg="#FCE7F3"
-              label="Number of payments"
+              label="Payments (incl. estimates)"
               value={String(derivedData.paymentCount)}
             />
 

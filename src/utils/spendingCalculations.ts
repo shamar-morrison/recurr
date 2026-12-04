@@ -1,4 +1,4 @@
-import { generatePaymentHistory } from '@/src/features/subscriptions/subscriptionsUtils';
+import { effectivePayments } from '@/src/features/subscriptions/subscriptionsUtils';
 import { Subscription, SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 
@@ -97,7 +97,8 @@ function filterActiveSubscriptions(
   const { includePaused = false } = options;
   return subscriptions.filter((sub) => {
     if (sub.status === 'Archived') return false;
-    if (sub.status === 'Paused' && !includePaused) return false;
+    if (sub.status === 'Paused' && !includePaused)
+      return Object.values(sub.paymentLogs ?? {}).some((log) => log.status === 'paid');
     return true;
   });
 }
@@ -177,14 +178,14 @@ export function calculateSpendingByMonth(
 
   // Aggregate payments by month, converting to target currency if needed
   for (const sub of filteredSubs) {
-    const payments = generatePaymentHistory(sub, {
-      now: endDate,
-      futureCount: 0,
-      maxPastCount: 500, // Large enough for 5 years
-    });
+    const payments = effectivePayments(
+      sub,
+      startDate,
+      new Date(Math.min(+endDate, Date.now())),
+      includePaused || sub.status !== 'Paused'
+    );
 
     for (const payment of payments) {
-      if (!payment.isPast) continue;
       if (payment.date < startDate || payment.date > endDate) continue;
 
       const key = `${payment.date.getFullYear()}-${payment.date.getMonth()}`;
@@ -235,15 +236,15 @@ export function calculateSpendingByCategory(
   const categoryTotals = new Map<SubscriptionCategory, number>();
 
   for (const sub of filteredSubs) {
-    const payments = generatePaymentHistory(sub, {
-      now: endDate,
-      futureCount: 0,
-      maxPastCount: 500,
-    });
+    const payments = effectivePayments(
+      sub,
+      startDate,
+      new Date(Math.min(+endDate, Date.now())),
+      includePaused || sub.status !== 'Paused'
+    );
 
     let subTotal = 0;
     for (const payment of payments) {
-      if (!payment.isPast) continue;
       if (payment.date < startDate || payment.date > endDate) continue;
       // Convert payment amount to target currency if currencies differ
       const convertedAmount =
@@ -309,6 +310,8 @@ export function detectMixedCurrencies(subscriptions: Subscription[]): {
   for (const sub of subscriptions) {
     if (sub.status !== 'Archived' && sub.currency) {
       currencies.add(sub.currency.toUpperCase());
+      for (const log of Object.values(sub.paymentLogs ?? {}))
+        if (log.status === 'paid') currencies.add(log.currency);
     }
   }
 

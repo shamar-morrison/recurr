@@ -59,6 +59,7 @@ import { confirmAsync } from '@/src/utils/confirm';
 import { useCategories, useSubscriptionForm } from '@/src/features/subscriptions/hooks';
 import {
   buildSubscriptionPayload,
+  displacedPayment,
   PreservedSnooze,
   resolvePreservedSnooze,
 } from '@/src/features/subscriptions/subscriptionsUtils';
@@ -308,6 +309,8 @@ export default function SubscriptionEditorScreen() {
         billingCycle: form.billingCycle,
         billingDay: form.billingDay,
         startDate: form.effectiveStartDate.getTime(),
+        billingStartDay:
+          base.startDate === form.effectiveStartDate.getTime() ? base.billingStartDay : undefined,
         endDate:
           form.billingCycle === 'One-Time' || !form.endDate ? undefined : form.endDate.getTime(),
         trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
@@ -375,6 +378,14 @@ export default function SubscriptionEditorScreen() {
     if (priceHistory === false) return;
 
     const status = form.existing?.status ?? 'Active';
+    const displaced = displacedPayment(projectFormSubscription(status));
+    if (displaced) {
+      Alert.alert(
+        'Schedule conflicts with payment history',
+        `This edit moves the logged charge on ${displaced}. Keep the current schedule or undo that log first.`
+      );
+      return;
+    }
     if (!(await confirmWithinBudget(projectFormSubscription(status)))) return;
 
     setProcessingAction('save');
@@ -590,6 +601,13 @@ export default function SubscriptionEditorScreen() {
     if (!form.existing) return;
 
     const performPauseResume = async (shouldMerge: boolean) => {
+      if (shouldMerge && displacedPayment(projectFormSubscription(form.existing!.status))) {
+        Alert.alert(
+          'Schedule conflicts with payment history',
+          'Keep the existing schedule or undo the affected payment log before saving these changes.'
+        );
+        return;
+      }
       // Merging form changes saves them too, so a new price is asked about here as well.
       const priceHistory = shouldMerge ? await resolvePriceHistory() : undefined;
       if (priceHistory === false) return;
@@ -1099,7 +1117,6 @@ export default function SubscriptionEditorScreen() {
           onCancel={() => answerPriceQuestion(null)}
         />
       )}
-
     </>
   );
 }
