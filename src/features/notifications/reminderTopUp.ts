@@ -52,7 +52,7 @@ export async function topUpReminders(
     // Rows still syncing belong to the sync path (retryPendingSyncs): saving
     // a local_ row here too could create a second remote document.
     if (s.id.startsWith('local_') || s.pendingSync === true) return false;
-    if (s.status !== 'Active' || s.isArchived) return false;
+    if (s.status !== 'Active' || s.isArchived || s.cancelledAt) return false;
     if (!s.reminderDays || s.reminderDays <= 0) return false;
     if (typeof s.endDate === 'number' && s.endDate < now) return false;
     if (typeof s.snoozedUntil === 'number') return s.snoozedUntil <= now; // expired snooze

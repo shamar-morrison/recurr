@@ -90,6 +90,10 @@ export type Subscription = {
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
   createdAt: number;
+  /** Original local creation date for legacy billing anchors restored in another zone. */
+  creationDay?: string;
+  /** Previous local ID retained when an offline-created subscription is promoted. */
+  localOriginId?: string;
   updatedAt: number;
 };
 

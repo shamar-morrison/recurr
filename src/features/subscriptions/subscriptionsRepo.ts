@@ -7,6 +7,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   orderBy,
   query,
   setDoc,
@@ -103,6 +104,8 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     // Local-only flag (AsyncStorage cache). Never trust a remote value for this.
     pendingSync: r.pendingSync === true ? true : undefined,
     createdAt: typeof r.createdAt === 'number' ? r.createdAt : nowMillis(),
+    creationDay: r.creationDay,
+    localOriginId: r.localOriginId,
     updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : nowMillis(),
   };
 }
@@ -168,8 +171,28 @@ function mapDocToSubscription(
     endDateBeforeCancel:
       typeof data.endDateBeforeCancel === 'number' ? data.endDateBeforeCancel : null,
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : nowMillis(),
+    creationDay: typeof data.creationDay === 'string' ? data.creationDay : undefined,
+    localOriginId: typeof data.localOriginId === 'string' ? data.localOriginId : undefined,
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : nowMillis(),
   };
+}
+
+/** Never replace the Home cache with archive-inclusive results. Remote failures
+ * must surface: an incomplete cache isn't a verified backup/destination. */
+export async function listForBackup(userId: string): Promise<Subscription[]> {
+  if (!userId) throw new Error('Sign in first.');
+  const raw = await AsyncStorage.getItem(storageKey(userId));
+  const local: Subscription[] = (raw ? JSON.parse(raw) : []).map((item: unknown) => {
+    const sub = normalizeSubscription(item);
+    if (!sub || sub.userId !== userId) throw new Error('Unable to verify local subscriptions.');
+    return sub;
+  });
+  if (!isFirebaseConfigured()) return local;
+  const snap = await getDocsFromServer(collection(firestore, 'users', userId, 'subscriptions'));
+  const rows = new Map(snap.docs.map((d) => [d.id, mapDocToSubscription(d.id, userId, d.data())]));
+  for (const sub of local)
+    if (sub.pendingSync || sub.id.startsWith('local_')) rows.set(sub.id, sub);
+  return Array.from(rows.values());
 }
 
 export async function listSubscriptions(userId: string): Promise<Subscription[]> {
@@ -402,6 +425,8 @@ export async function upsertSubscription(
     // Never sent to Firestore (see payloads below).
     pendingSync: undefined,
     createdAt: (input as Partial<Subscription>).createdAt ?? existingCreatedAt ?? now,
+    creationDay: input.creationDay,
+    localOriginId: input.localOriginId ?? existing?.localOriginId,
     updatedAt: now,
   };
 
@@ -442,11 +467,13 @@ export async function upsertSubscription(
         billingGaps: sub.billingGaps ?? [],
         cancelledAt: sub.cancelledAt ?? null,
         endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
-        createdAt: now,
+        createdAt: sub.createdAt,
+        localOriginId: sub.id,
+        ...(sub.creationDay && { creationDay: sub.creationDay }),
         updatedAt: now,
       });
 
-      const saved: Subscription = { ...sub, id: docRef.id, updatedAt: now };
+      const saved: Subscription = { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now };
       // local_ -> real-id transition: re-key notifications to the real id
       // and drop the ghost row (see rekeySyncedRowNotifications).
       let finalSaved = saved;
@@ -475,6 +502,7 @@ export async function upsertSubscription(
         notes: sub.notes ?? null,
         startDate: sub.startDate ?? null,
         endDate: sub.endDate ?? deleteField(),
+        ...(sub.creationDay && { creationDay: sub.creationDay }),
         paymentMethod: sub.paymentMethod ?? null,
         isArchived: sub.status === 'Archived',
         status: sub.status,

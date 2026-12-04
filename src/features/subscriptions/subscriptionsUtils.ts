@@ -90,6 +90,7 @@ export function buildSubscriptionPayload(
     trialEndsAt,
     priceHistory: base.priceHistory ?? existing?.priceHistory ?? [],
     billingGaps: existing?.billingGaps ?? [],
+    creationDay: existing?.creationDay,
     cancelledAt,
     endDateBeforeCancel:
       cancelledAt === null
@@ -226,10 +227,12 @@ function chargesOnOrBefore(anchor: Date, cycle: BillingCycle, day: Date): number
  * on the 31st where possible (and month-end otherwise).
  */
 export function billingAnchor(
-  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle' | 'billingDay'>
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'creationDay' | 'billingCycle' | 'billingDay'>
 ): Date {
   if (sub.startDate) return midnight(new Date(sub.startDate));
-  const anchor = midnight(new Date(sub.createdAt));
+  const anchor = midnight(
+    new Date(sub.creationDay ? `${sub.creationDay}T00:00:00` : sub.createdAt)
+  );
   if ((sub.billingCycle === 'Monthly' || sub.billingCycle === 'Yearly') && sub.billingDay) {
     const day = clampBillingDay(sub.billingDay);
     let year = anchor.getFullYear();
@@ -255,11 +258,13 @@ export function billingAnchor(
  * count from it.
  */
 function unpaidLeadingCharges(
-  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'billingCycle'>,
+  sub: Pick<Subscription, 'startDate' | 'createdAt' | 'creationDay' | 'billingCycle'>,
   anchor: Date
 ): number {
   if (sub.startDate || sub.billingCycle === 'One-Time') return 0;
-  const created = midnight(new Date(sub.createdAt));
+  const created = midnight(
+    new Date(sub.creationDay ? `${sub.creationDay}T00:00:00` : sub.createdAt)
+  );
   const dayBefore = new Date(created.getFullYear(), created.getMonth(), created.getDate() - 1);
   return chargesOnOrBefore(anchor, sub.billingCycle, dayBefore);
 }

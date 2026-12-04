@@ -28,7 +28,7 @@ import { clearLocalAccountData } from '@/src/features/auth/clearLocalAccountData
 import { exportData, ExportFormat } from '@/src/features/export/exportService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { consumePurchaseForTesting } from '@/src/features/monetization/iapService';
-import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
+import { listForBackup } from '@/src/features/subscriptions/subscriptionsRepo';
 import {
   ArrowRight01Icon,
   Calendar03Icon,
@@ -118,7 +118,9 @@ function SettingRow({
               {value}
             </Text>
           )}
-          {showChevron && <AppIcon icon={ArrowRight01Icon} size={20} color={colors.secondaryText} />}
+          {showChevron && (
+            <AppIcon icon={ArrowRight01Icon} size={20} color={colors.secondaryText} />
+          )}
         </View>
       )}
     </Pressable>
@@ -146,7 +148,6 @@ export default function SettingsScreen() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data: subscriptions, isLoading: isLoadingSubscriptions } = useSubscriptionsQuery();
   const notificationsEnabled = useNotificationStatus();
   const showNotificationWarning = notificationsEnabled === false;
   const profileName = user?.displayName?.trim() || user?.email || 'User';
@@ -383,12 +384,6 @@ export default function SettingsScreen() {
       return;
     }
 
-    // Check if data is still loading
-    if (isLoadingSubscriptions) {
-      Alert.alert('Loading', 'Please wait while your subscriptions are being loaded.');
-      return;
-    }
-
     // Show format selection alert
     Alert.alert('Export Data', 'Choose export format:', [
       {
@@ -418,25 +413,27 @@ export default function SettingsScreen() {
   };
 
   const performExport = async (format: ExportFormat, includeArchived: boolean) => {
-    if (!subscriptions || subscriptions.length === 0) {
-      Alert.alert('No Data', 'You have no subscriptions to export.');
-      return;
-    }
-
-    // Check filtered count based on archive preference
-    const filteredCount = includeArchived
-      ? subscriptions.length
-      : subscriptions.filter((sub) => !sub.isArchived).length;
-
-    if (filteredCount === 0) {
-      Alert.alert(
-        'No Data',
-        'No active subscriptions to export. Try including archived subscriptions.'
-      );
-      return;
-    }
-
+    if (!user) return;
     try {
+      const subscriptions = await listForBackup(user.uid);
+      if (!subscriptions || subscriptions.length === 0) {
+        Alert.alert('No Data', 'You have no subscriptions to export.');
+        return;
+      }
+
+      // Check filtered count based on archive preference
+      const filteredCount = includeArchived
+        ? subscriptions.length
+        : subscriptions.filter((sub) => !sub.isArchived).length;
+
+      if (filteredCount === 0) {
+        Alert.alert(
+          'No Data',
+          'No active subscriptions to export. Try including archived subscriptions.'
+        );
+        return;
+      }
+
       await exportData(subscriptions, format, includeArchived, settings.dateFormat);
     } catch (error) {
       console.error('Export failed:', error);
@@ -473,9 +470,7 @@ export default function SettingsScreen() {
                   </View>
                 )}
                 <View>
-                  <Text style={[styles.profileName, { color: colors.text }]}>
-                    {profileName}
-                  </Text>
+                  <Text style={[styles.profileName, { color: colors.text }]}>{profileName}</Text>
                   <Text style={[styles.profilePlan, { color: colors.secondaryText }]}>
                     {isPremium ? 'Premium Account' : 'Personal Account'}
                   </Text>
@@ -614,6 +609,15 @@ export default function SettingsScreen() {
               iconBg="#D1FAE5"
               label="Export data"
               onPress={handleExportData}
+            />
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <SettingRow
+              colors={colors}
+              icon={<AppIcon icon={RotateCcwIcon} />}
+              iconColor="#059669"
+              iconBg="#D1FAE5"
+              label="Import subscriptions from CSV"
+              onPress={() => router.push('/import-subscriptions')}
             />
           </View>
         </View>
