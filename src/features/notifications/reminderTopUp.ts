@@ -101,15 +101,16 @@ export async function topUpReminders(
           return;
         }
 
-        if (current.notificationId && current.notificationId !== notificationId) {
-          // Already fired or gone; cancelling is a harmless no-op then.
-          await cancelNotification(current.notificationId);
+        try {
+          await upsertSubscription(current.userId, {
+            ...current,
+            notificationId,
+            snoozedUntil: null,
+          });
+        } catch (error) {
+          await cancelNotification(notificationId);
+          throw error;
         }
-        await upsertSubscription(current.userId, {
-          ...current,
-          notificationId,
-          snoozedUntil: null,
-        });
         // Local saves can fail silently. If the row doesn't hold the new id,
         // the next pass would schedule another: cancel this one instead.
         const stored = await getSubscription(fresh.userId, fresh.id);
@@ -117,6 +118,9 @@ export async function topUpReminders(
           console.warn('[reminders] topUp: new reminder id was not saved; cancelling', fresh.id);
           await cancelNotification(notificationId);
           return;
+        }
+        if (current.notificationId && current.notificationId !== notificationId) {
+          await cancelNotification(current.notificationId);
         }
         changed++;
       });

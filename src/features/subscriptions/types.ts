@@ -98,6 +98,8 @@ export type Subscription = {
   billingGaps?: { endedOn: number; resumedOn: number }[];
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
+  /** Local-only retry intent: metadata-only saves must not replay an old schedule. */
+  pendingScheduleChange?: boolean;
   createdAt: number;
   /** Original local creation date for legacy billing anchors restored in another zone. */
   creationDay?: string;
@@ -143,6 +145,7 @@ export const DEFAULT_TRIAL_REMINDER_DAYS = 2;
 
 export type SubscriptionInput = Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'> & {
   id?: string;
+  preserveSchedule?: boolean;
 };
 
 export type SubscriptionListItem = {

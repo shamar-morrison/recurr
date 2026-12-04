@@ -36,6 +36,17 @@ afterEach(() => {
 });
 
 describe('useSubscriptionForm — free trial (new subscription)', () => {
+  it('keeps a pinned start untouched in a notes-only save but recognizes an explicit change', async () => {
+    const startDate = localDate(2024, 3, 30, 17);
+    const { result } = await setup(makeSubscription({ startDate, billingStartDay: '2024-03-31' }));
+    expect(result.current.startDate).toEqual(d(2024, 3, 31));
+    await act(() => result.current.setNotes('updated'));
+    expect(result.current.startToSave).toBe(startDate);
+    expect(result.current.billingPin).toBe('2024-03-31');
+    await act(() => result.current.setStartDate(d(2024, 4, 15)));
+    expect(result.current.startToSave).toBe(+d(2024, 4, 15));
+    expect(result.current.billingPin).toBeUndefined();
+  });
   it('starts with the trial off', async () => {
     const { result } = await setup();
     expect(result.current.isTrial).toBe(false);

@@ -28,6 +28,8 @@ import {
 import { priceChangeOptions as getPriceChangeOptions } from '@/src/features/subscriptions/priceHistory';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { getDefaultPriceInCurrency } from '@/src/lib/currencyConversion';
+import { calendarDay, paymentDay } from '../paymentDecisions';
+import { displayTrialStart, editedInstant } from '../billingCalendar';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -136,7 +138,9 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     setCurrency(existing.currency ?? defaultCurrency);
     setStartDate(
       existing.startDate
-        ? normalizeToMidnight(new Date(existing.startDate))
+        ? existing.billingStartDay
+          ? calendarDay(existing.billingStartDay)
+          : normalizeToMidnight(new Date(existing.startDate))
         : normalizeToMidnight(new Date())
     );
     setEndDate(existing.endDate ? normalizeToMidnight(new Date(existing.endDate)) : null);
@@ -149,10 +153,15 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     setHasManuallyEditedAmount(false);
 
     if (typeof existing.trialEndsAt === 'number') {
-      const end = normalizeToMidnight(new Date(existing.trialEndsAt));
-      const start = normalizeToMidnight(
-        new Date(existing.trialStartedAt ?? existing.createdAt ?? existing.trialEndsAt)
-      );
+      const end =
+        existing.billingStartDay && existing.trialEndsAt === existing.startDate
+          ? calendarDay(existing.billingStartDay)
+          : normalizeToMidnight(new Date(existing.trialEndsAt));
+      const start =
+        displayTrialStart(existing) ??
+        normalizeToMidnight(
+          new Date(existing.trialStartedAt ?? existing.createdAt ?? existing.trialEndsAt)
+        );
       setIsTrialState(true);
       setTrialStartDateState(start);
       setTrialEndDateState(end);
@@ -167,6 +176,21 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   const trialActive = isTrial && billingCycle !== 'One-Time';
   /** The billing anchor actually saved: the first charge for trials. */
   const effectiveStartDate = trialActive ? trialEndDate : startDate;
+  const startToSave = editedInstant(
+    effectiveStartDate,
+    existing?.startDate,
+    existing?.billingStartDay
+  );
+  const billingPin = existing?.startDate === startToSave ? existing.billingStartDay : undefined;
+  const originalTrialStart = existing && displayTrialStart(existing);
+  const trialStartToSave = trialActive
+    ? editedInstant(
+        trialStartDate,
+        existing?.trialStartedAt,
+        originalTrialStart ? paymentDay(originalTrialStart) : undefined
+      )
+    : null;
+  const endToSave = endDate ? editedInstant(endDate, existing?.endDate) : undefined;
 
   const setReminderDays = useCallback((days: ReminderDays) => {
     setReminderDaysState(days);
@@ -315,12 +339,13 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     return {
       ...existing,
       billingCycle,
-      startDate: effectiveStartDate.getTime(),
-      endDate: billingCycle === 'One-Time' || !endDate ? undefined : endDate.getTime(),
+      startDate: startToSave,
+      billingStartDay: billingPin,
+      endDate: billingCycle === 'One-Time' ? undefined : endToSave,
       amount: existing.amount,
       currency: existing.currency,
     };
-  }, [billingCycle, effectiveStartDate, endDate, existing]);
+  }, [billingCycle, startToSave, billingPin, endToSave, existing]);
 
   const priceChangeOptions = useMemo(
     () => (priceChangeSchedule ? getPriceChangeOptions(priceChangeSchedule, new Date()) : null),
@@ -339,11 +364,10 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
       billingCycle !== existing.billingCycle ||
       (billingCycle !== 'One-Time' && billingDay !== existing.billingDay) ||
       (notes || '') !== (existing.notes || '') ||
-      effectiveStartDate.getTime() !==
-        (existing.startDate ?? normalizeToMidnight(new Date()).getTime()) ||
-      (trialActive ? trialEndDate.getTime() : null) !== (existing.trialEndsAt ?? null) ||
-      (trialActive ? trialStartDate.getTime() : null) !== (existing.trialStartedAt ?? null) ||
-      (endDate ? endDate.getTime() : undefined) !== existing.endDate ||
+      startToSave !== (existing.startDate ?? normalizeToMidnight(new Date()).getTime()) ||
+      (trialActive ? startToSave : null) !== (existing.trialEndsAt ?? null) ||
+      trialStartToSave !== (existing.trialStartedAt ?? null) ||
+      endToSave !== existing.endDate ||
       paymentMethod !== existing.paymentMethod ||
       reminderDays !== existing.reminderDays ||
       reminderHour !== existing.reminderHour
@@ -354,8 +378,9 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     billingDay,
     category,
     currency,
-    effectiveStartDate,
-    endDate,
+    startToSave,
+    trialStartToSave,
+    endToSave,
     existing,
     normalizeToMidnight,
     notes,
@@ -364,8 +389,6 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     reminderHour,
     serviceName,
     trialActive,
-    trialEndDate,
-    trialStartDate,
   ]);
 
   // Handlers
@@ -437,6 +460,11 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     deleteMutation,
     defaultCurrency,
     normalizeToMidnight,
+
+    startToSave,
+    trialStartToSave,
+    endToSave,
+    billingPin,
 
     // Form fields
     serviceName,

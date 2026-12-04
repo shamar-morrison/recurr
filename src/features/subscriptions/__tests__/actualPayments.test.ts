@@ -1,5 +1,6 @@
 import { makeSubscription, localDate } from '@/src/test-utils/makeSubscription';
 import {
+  generatePaymentHistory,
   calculateTotalSpent,
   countPaymentsMade,
   getLastPaymentDate,
@@ -64,4 +65,12 @@ it('keeps the original local billing day when the underlying instant falls on an
   const shifted = { ...logged, startDate: +date(3, 30), billingStartDay: '2024-03-31' };
   expect(isScheduledCharge(shifted, date(3, 31))).toBe(true);
   expect(calculateTotalSpent(shifted, date(4, 2))).toBe(9);
+});
+it('omits a one-time charge in an unpaid gap from the generated history', () => {
+  const sub = makeSubscription({
+    billingCycle: 'One-Time',
+    startDate: localDate(2024, 3, 31),
+    billingGaps: [{ endedOn: localDate(2024, 2, 28), resumedOn: localDate(2024, 4, 2) }],
+  });
+  expect(generatePaymentHistory(sub, { now: new Date(2024, 4, 1) })).toEqual([]);
 });

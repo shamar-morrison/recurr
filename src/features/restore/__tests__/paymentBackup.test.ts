@@ -45,3 +45,16 @@ it('restores a logged amount and skipped month once and rejects conflicting hist
   expect(previewBackup(parsed, [{ ...sub, paymentLogs: {} }], [])[0].verdict).toBe('conflict');
   expect(parseBackup(text.replace('2024-04-02', 'invalid')).errors).toHaveLength(1);
 });
+it('restores a same-day trial when the stored instant appears a day later than its pin', () => {
+  const instant = localDate(2024, 4, 1);
+  const sub = makeSubscription({
+    startDate: instant,
+    trialEndsAt: instant,
+    trialStartedAt: instant,
+    billingStartDay: '2024-03-31',
+  });
+  const parsed = parseBackup(generateCSV([sub], 'system', true));
+  expect(parsed.errors).toEqual([]);
+  expect(parsed.rows[0].sub.trialStartedAt).toBe(localDate(2024, 3, 31));
+  expect(previewBackup(parsed, [sub], [])[0].verdict).toBe('identical');
+});

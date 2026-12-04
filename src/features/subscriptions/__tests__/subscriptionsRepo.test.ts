@@ -21,6 +21,17 @@ afterEach(() => {
 });
 
 describe('subscriptionsRepo (local store)', () => {
+  it('preserves a damaged row for recovery and keeps other rows readable and editable', async () => {
+    const good = makeSubscription({ id: 'good', billingStartDay: '2024-02-31' });
+    const invalid = { ...good, id: 'bad', paymentLogs: { 'bad date': { status: 'skipped' } } };
+    await AsyncStorage.setItem('subscriptions:v1:user-1', JSON.stringify([invalid, good]));
+    expect((await listSubscriptions('user-1')).map((r) => r.id)).toEqual(['good']);
+    expect((await getSubscription('user-1', 'good'))?.billingStartDay).toBeUndefined();
+    await upsertSubscription('user-1', { ...good, notes: 'edit' });
+    expect(JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!)).toContainEqual(
+      invalid
+    );
+  });
   it('creates a subscription with a local id and round-trips its fields', async () => {
     const {
       id: _id,

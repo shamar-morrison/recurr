@@ -69,6 +69,16 @@ export function buildSubscriptionPayload(
 
   return {
     id: existing?.id,
+    preserveSchedule:
+      !!existing &&
+      existing.startDate === (trialEndsAt ?? base.startDate) &&
+      existing.endDate === base.endDate &&
+      existing.billingCycle === base.billingCycle &&
+      existing.billingDay === base.billingDay &&
+      (existing.trialStartedAt ?? null) === trialStartedAt &&
+      (existing.trialEndsAt ?? null) === trialEndsAt &&
+      base.cancelledAt === undefined &&
+      base.endDateBeforeCancel === undefined,
     userId: existing?.userId ?? userId,
     serviceName: base.serviceName,
     category: base.category,
@@ -525,7 +535,9 @@ export function generatePaymentHistory(
 
   // One-Time subscriptions have only one payment
   if (cycle === 'One-Time') {
-    return [entry(anchor, anchor.getTime() <= today.getTime())];
+    return isScheduledCharge(sub, anchor)
+      ? [entry(anchor, anchor.getTime() <= today.getTime())]
+      : [];
   }
 
   const entries: PaymentHistoryEntry[] = [];

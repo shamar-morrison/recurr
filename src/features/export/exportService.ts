@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 
 import { DateFormatId, formatDate as formatDateBase } from '@/src/constants/dateFormats';
 import { Subscription } from '@/src/features/subscriptions/types';
+import { displayTrialStart } from '@/src/features/subscriptions/billingCalendar';
 
 /**
  * Formats a timestamp to a date string using the user's preferred format.
@@ -124,7 +125,12 @@ export function generateCSV(
       escapeCSV(sub.reminderHour ?? ''),
       escapeCSV(instant(sub.createdAt)),
       escapeCSV(instant(sub.updatedAt)),
-      escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
+      escapeCSV(
+        formatTimestamp(
+          backup ? displayTrialStart(sub)?.getTime() : (sub.trialStartedAt ?? undefined),
+          dateFormat
+        )
+      ),
       escapeCSV(
         backup &&
           sub.billingStartDay &&

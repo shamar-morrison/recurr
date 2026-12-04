@@ -1,6 +1,7 @@
 import { formatDate } from '@/src/constants/dateFormats';
 import { DEFAULT_CATEGORIES, type Subscription } from '@/src/features/subscriptions/types';
 import type { ImportRow, ParsedBackup } from './parseBackup';
+import { displayTrialStart } from '@/src/features/subscriptions/billingCalendar';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
@@ -30,7 +31,7 @@ function comparable(s: Subscription, legacy: boolean) {
     reminderDays: s.reminderDays ?? null,
     reminderHour: s.reminderHour ?? null,
     creationDay: s.creationDay ?? day(s.createdAt),
-    trialStart: day(s.trialStartedAt),
+    trialStart: day(displayTrialStart(s)?.getTime()),
     trialEnd:
       s.trialEndsAt != null && s.trialEndsAt === s.startDate
         ? (s.billingStartDay ?? day(s.trialEndsAt))
