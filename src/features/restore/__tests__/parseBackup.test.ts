@@ -7,10 +7,50 @@ import {
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import { parseBackup } from '../parseBackup';
 import { readCSV } from '../csv';
+import { previewBackup } from '../preview';
 
 jest.mock('expo-file-system', () => ({}));
 jest.mock('expo-sharing', () => ({}));
 const header = 'Service Name,Amount,Currency,Billing Cycle,Billing Day,Start Date';
+it('recognizes an older local ID after restoring the promoted record from a backup', () => {
+  const beforeSync = makeSubscription({ id: 'local_L' });
+  const promoted = { ...beforeSync, id: 'remote_R', localOriginId: beforeSync.id };
+  const backup = generateCSV([promoted], 'system', true);
+  const current = parseBackup(backup);
+  expect(current.errors).toEqual([]);
+  const restored = previewBackup(current, [], [])[0].sub;
+  const older = parseBackup(generateCSV([beforeSync], 'system', true));
+  expect(previewBackup(older, [restored], [])[0].verdict).toBe('identical');
+  // Earlier v2 exports had no alias column.
+  const withoutAlias = backup.replace(',Local Origin ID\n', '\n').replace(/,local_L$/, '');
+  expect(parseBackup(withoutAlias).rows[0].sub.localOriginId).toBeUndefined();
+});
+
+it('round-trips a stored zero-day reminder without flagging the row as changed', () => {
+  const sub = makeSubscription({ reminderDays: 0 });
+  const parsed = parseBackup(generateCSV([sub], 'system', true));
+  expect(previewBackup(parsed, [sub], [])[0].verdict).toBe('identical');
+});
+
+it('reads a year-first system-formatted leap day without treating the month as the day', () => {
+  const original = Date.prototype.toLocaleDateString;
+  const formatter = jest.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (
+    this: Date,
+    _locale,
+    options
+  ) {
+    return original.call(this, 'ja-JP', options);
+  });
+  try {
+    const startDate = localDate(2024, 2, 29);
+    const csv = generateCSV([makeSubscription({ startDate })], 'system');
+    const parsed = parseBackup(csv);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0].sub.startDate).toBe(startDate);
+  } finally {
+    formatter.mockRestore();
+  }
+});
 it('preserves payment and upcoming-charge behavior, notes and midnight reminders', () => {
   const base = makeSubscription({
     startDate: localDate(2024, 1, 31),

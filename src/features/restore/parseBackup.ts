@@ -34,13 +34,22 @@ function date(raw: string, order?: DateOrder): number {
   } else {
     // Older system-format exports may contain a localized short month.
     // Accept only a date our own formatter can reproduce exactly.
-    const yy = raw.match(/\b\d{4}\b/),
-      dd = raw.match(/\b\d{1,2}\b/);
-    if (yy && dd)
-      for (let month = 0; month < 12; month++) {
-        const candidate = new Date(+yy[0], month, +dd[0]);
-        if (formatDate(candidate, 'system') === raw) return +candidate;
+    const parts = raw.match(/\d+/g) ?? [];
+    const year = parts.find((part) => part.length === 4);
+    // A numeric month may precede the day (e.g. 2024年2月29日). Try the
+    // day numbers actually present rather than formatting every day of the year.
+    const days = new Set(
+      parts.filter((part) => part.length <= 2 && +part >= 1 && +part <= 31).map(Number)
+    );
+    if (year) {
+      for (const day of days) {
+        for (let month = 0; month < 12; month++) {
+          const candidate = new Date(+year, month, day);
+          if (candidate.getMonth() === month && formatDate(candidate, 'system') === raw)
+            return +candidate;
+        }
       }
+    }
     return fail(`Unrecognized date “${raw}”. Use YYYY-MM-DD.`);
   }
   const t = new Date(y, m - 1, d);
@@ -148,6 +157,12 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
       if (!serviceName || serviceName.length > 100 || category.length > 30)
         fail('Invalid service or category name.');
       const sourceId = get('id');
+      const localOriginId = versioned ? get('local origin id') || undefined : undefined;
+      if (
+        localOriginId &&
+        (!/^local_[^/\x00-\x1f]+$/.test(localOriginId) || localOriginId.length > 300)
+      )
+        fail('Invalid local origin ID.');
       if (
         (versioned && !sourceId) ||
         sourceId.length > 300 ||
@@ -248,6 +263,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         legacy,
         sub: {
           id: sourceId,
+          localOriginId,
           userId: '',
           serviceName,
           category,
@@ -271,7 +287,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
           paymentMethod,
           notes: raw.get('notes') || undefined,
           reminderDays: get('reminder days')
-            ? integer(get('reminder days'), 0, 31, 'Reminder days') || null
+            ? integer(get('reminder days'), 0, 31, 'Reminder days')
             : null,
           reminderHour: get('reminder hour (24h)')
             ? integer(get('reminder hour (24h)'), 0, 23, 'Reminder hour')

@@ -190,8 +190,11 @@ export async function listForBackup(userId: string): Promise<Subscription[]> {
   if (!isFirebaseConfigured()) return local;
   const snap = await getDocsFromServer(collection(firestore, 'users', userId, 'subscriptions'));
   const rows = new Map(snap.docs.map((d) => [d.id, mapDocToSubscription(d.id, userId, d.data())]));
-  for (const sub of local)
+  const promoted = new Set(Array.from(rows.values(), (s) => s.localOriginId));
+  for (const sub of local) {
+    if (sub.id.startsWith('local_') && promoted.has(sub.id)) continue;
     if (sub.pendingSync || sub.id.startsWith('local_')) rows.set(sub.id, sub);
+  }
   return Array.from(rows.values());
 }
 

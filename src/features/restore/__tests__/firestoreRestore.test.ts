@@ -28,6 +28,7 @@ jest.mock('firebase/firestore', () => ({
 }));
 const sub = makeSubscription({
   id: 'original',
+  localOriginId: 'local_prior',
   category: 'Books',
   serviceName: 'Reading',
   notificationId: 'old-device-id',
@@ -51,6 +52,7 @@ it('writes the category and subscription together under the destination uid and 
   const stored = mockDocs.get('users/destination/subscriptions/original');
   expect(stored).toMatchObject({
     createdAt: sub.createdAt,
+    localOriginId: 'local_prior',
     notificationId: null,
     category: 'Books',
   });

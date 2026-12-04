@@ -78,6 +78,7 @@ export const BACKUP_HEADERS = [
   'End Date Before Cancel',
   'Previous Prices',
   'Billing Gaps',
+  'Local Origin ID',
 ];
 
 export function generateCSV(
@@ -139,6 +140,7 @@ export function generateCSV(
                 resumedOn: day(g.resumedOn),
               }))
             ),
+            sub.localOriginId ?? '',
           ].map(escapeCSV)
         : []),
     ];

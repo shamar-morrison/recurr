@@ -33,6 +33,20 @@ it('blocks all contradictory rows but collapses identical IDs', () => {
   two.rows[1] = { ...two.rows[1], sub: { ...sub, amount: 1 } };
   expect(previewBackup(two, [], []).map((r) => r.verdict)).toEqual(['conflict', 'conflict']);
 });
+it.each([
+  ['local_a', 'csv_local_a'],
+  ['csv_local_a', 'local_a'],
+])('blocks %s when invalid row %s targets the same document', (validId, invalidId) => {
+  const file = {
+    ...parsed,
+    rows: [
+      { ...parsed.rows[0], sourceId: validId },
+      { ...parsed.rows[0], row: 4, sourceId: 'other', sub: { ...sub, serviceName: 'Other plan' } },
+    ],
+    errors: [{ row: 3, sourceId: invalidId, message: 'Invalid amount' }],
+  };
+  expect(previewBackup(file, [], []).map((r) => r.verdict)).toEqual(['conflict', 'new']);
+});
 it('allows two legitimate ID-less plans and gives each a repeatable ID', () => {
   const row = { ...parsed.rows[0], sourceId: '', sub: { ...sub, category: 'Imported' } };
   const file = { ...parsed, rows: [row, { ...row, row: 3 }] };
@@ -47,4 +61,15 @@ it('allows two legitimate ID-less plans and gives each a repeatable ID', () => {
       new Map([['Imported', 'Music']])
     ).map((r) => r.verdict)
   ).toEqual(['identical', 'identical']);
+});
+
+it('does not pick a winner when a restored alias points to a different subscription', () => {
+  const promoted = { ...parsed.rows[0], sub: { ...sub, localOriginId: 'local_a' } };
+  const older = { ...parsed.rows[0], row: 3, sourceId: 'local_a', sub: { ...sub, id: 'local_a' } };
+  expect(
+    previewBackup({ ...parsed, rows: [promoted, older] }, [], []).map((r) => r.verdict)
+  ).toEqual(['conflict', 'conflict']);
+  expect(previewBackup({ ...parsed, rows: [promoted] }, [sub, older.sub], [])[0].verdict).toBe(
+    'conflict'
+  );
 });

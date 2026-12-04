@@ -5,6 +5,11 @@ import type { ImportRow, ParsedBackup } from './parseBackup';
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
 const norm = (s: string) => s.trim().toLowerCase();
+const destinationId = (id: string) => (id.startsWith('local_') ? `csv_${id}` : id);
+// Track conflicting alias claims explicitly rather than letting the last row win.
+function claim(owners: Map<string, string | null>, key: string, id: string) {
+  owners.set(key, owners.has(key) && owners.get(key) !== id ? null : id);
+}
 const day = (n?: number | null) => (n == null ? null : formatDate(new Date(n), 'YYYY-MM-DD'));
 
 /** Compare portable fields only: a pending sync flag, device ID or later
@@ -58,22 +63,33 @@ export function previewBackup(
 ): Candidate[] {
   const categories = new Map([...DEFAULT_CATEGORIES, ...customNames].map((c) => [norm(c), c]));
   const ids = new Map(existing.map((s) => [s.id, s]));
-  for (const s of existing) if (s.localOriginId) ids.set(s.localOriginId, s);
+  const destinationOwners = new Map<string, string | null>();
+  for (const s of existing) {
+    claim(destinationOwners, destinationId(s.id), s.id);
+    if (s.localOriginId) claim(destinationOwners, destinationId(s.localOriginId), s.id);
+  }
   const names = new Set(existing.map((s) => norm(s.serviceName)));
   const occurrences = new Map<string, number>(),
     counts = new Map<string, number>();
   const versions = new Map<string, Set<string>>();
-  const invalidIds = new Set(parsed.errors.map((e) => e.sourceId).filter(Boolean));
+  const invalidIds = new Set(
+    parsed.errors.flatMap((e) => (e.sourceId ? [destinationId(e.sourceId)] : []))
+  );
+  const fileOwners = new Map<string, string | null>();
   const newCategories = new Map<string, string>();
   const entries = parsed.rows.map((row) => {
     const original = comparable(row.sub, row.legacy),
-      signature = JSON.stringify(original);
-    let id = row.sourceId;
+      signature = JSON.stringify(
+        row.sub.localOriginId ? [original, row.sub.localOriginId] : original
+      );
+    let id = destinationId(row.sourceId);
     if (!id) {
       const n = occurrences.get(signature) ?? 0;
       occurrences.set(signature, n + 1);
       id = `csv_sheet_${shortKey(signature)}_${n}`;
-    } else if (id.startsWith('local_')) id = `csv_${id}`;
+    }
+    claim(fileOwners, id, id);
+    if (row.sub.localOriginId) claim(fileOwners, destinationId(row.sub.localOriginId), id);
     const category =
       mappings.get(row.sub.category) ??
       categories.get(norm(row.sub.category)) ??
@@ -92,11 +108,21 @@ export function previewBackup(
   return entries.map((row) => {
     const { id, serviceName } = row.sub;
     const verdict = (v: Verdict, detail: string): Candidate => ({ ...row, verdict: v, detail });
-    if (versions.get(id)!.size > 1 || invalidIds.has(row.sourceId))
+    const keys = row.sub.localOriginId ? [id, destinationId(row.sub.localOriginId)] : [id];
+    if (
+      versions.get(id)!.size > 1 ||
+      keys.some((k) => invalidIds.has(k) || fileOwners.get(k) === null)
+    )
       return verdict('conflict', 'Different or invalid records in this file have the same ID.');
     if (seen.has(id)) return verdict('identical', 'Repeated row in this file.');
     seen.add(id);
-    const match = ids.get(row.sourceId) ?? ids.get(id);
+    const matches = new Set(
+      keys.map((k) => destinationOwners.get(k)).filter((owner) => owner !== undefined)
+    );
+    if (matches.size > 1 || matches.has(null))
+      return verdict('conflict', 'IDs match more than one existing record. Existing records kept.');
+    const owner = matches.values().next().value;
+    const match = owner ? ids.get(owner) : undefined;
     if (match) {
       const left = Object.entries(comparable(match, row.legacy)),
         right = comparable(row.sub, row.legacy);
