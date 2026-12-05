@@ -56,6 +56,8 @@ import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUti
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { remainingThisMonth } from '@/src/features/calendar/calendarData';
+import { DuplicateGroupsNotice } from '@/src/features/duplicates/DuplicateGroupsNotice';
+import { useDuplicateGroups } from '@/src/features/duplicates/useDuplicateGroups';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
 
@@ -176,6 +178,13 @@ export default function SubscriptionsHomeScreen() {
   const dismissBudgetHint = useCallback(() => {
     setBudgetHintDismissed(true);
     AsyncStorage.setItem(BUDGET_HINT_DISMISSED_KEY, '1').catch(() => {});
+  }, []);
+
+  // Possible duplicates: Review narrows the list to that service.
+  const { visible: duplicateGroups, keepBoth } = useDuplicateGroups(subscriptionsQuery.data, today);
+  const reviewDuplicate = useCallback((name: string) => {
+    setFilter('All');
+    setSearchQuery(name);
   }, []);
 
   const handleAdd = useCallback(() => {
@@ -481,6 +490,12 @@ export default function SubscriptionsHomeScreen() {
           ) : null}
         </View>
 
+        <DuplicateGroupsNotice
+          groups={duplicateGroups}
+          onReview={reviewDuplicate}
+          onKeepBoth={keepBoth}
+        />
+
         {/* Search and Sort Row */}
         <View style={styles.searchRow}>
           <View
@@ -735,6 +750,9 @@ export default function SubscriptionsHomeScreen() {
     overallBudget,
     budgetHintDismissed,
     dismissBudgetHint,
+    duplicateGroups,
+    keepBoth,
+    reviewDuplicate,
   ]);
 
   return (
