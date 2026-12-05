@@ -15,10 +15,10 @@ let mockAuth: {
   settings: { weeklyDigest: DigestSettings; currency: string };
 };
 let mockSubs: Subscription[] | undefined;
-let mockLocked = false;
+let mockLocked: boolean | null = false;
 jest.mock('@/src/features/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/src/features/appLock/AppLockProvider', () => ({
-  useAppLock: () => ({ settings: { enabled: mockLocked } }),
+  useAppLock: () => ({ settings: mockLocked === null ? null : { enabled: mockLocked } }),
 }));
 jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => ({
   useSubscriptionsQuery: () => ({ data: mockSubs }),
