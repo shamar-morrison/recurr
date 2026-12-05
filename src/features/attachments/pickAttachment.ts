@@ -3,12 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-import {
-  IMAGE_MAX_EDGE,
-  IMAGE_QUALITY,
-  MAX_FILE_BYTES,
-  type PickedFile,
-} from './types';
+import { IMAGE_MAX_EDGE, IMAGE_QUALITY, MAX_FILE_BYTES, type PickedFile } from './types';
 
 export type PickSource = 'camera' | 'photo' | 'pdf';
 

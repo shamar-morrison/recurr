@@ -30,3 +30,6 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 /** Photos are shrunk so the longer side is at most this many pixels. */
 export const IMAGE_MAX_EDGE = 2000;
 export const IMAGE_QUALITY = 0.7;
+
+export const attachmentsKey = (uid: string | undefined, subscriptionId: string) =>
+  ['attachments', uid ?? null, subscriptionId] as const;

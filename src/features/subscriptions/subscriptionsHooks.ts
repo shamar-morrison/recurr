@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
 import { useMemo } from 'react';
 
+import { deleteSubscriptionAttachments } from '@/src/features/attachments/attachmentsRepo';
+import { attachmentsKey } from '@/src/features/attachments/types';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import {
   deleteSubscription,
@@ -129,6 +132,10 @@ export function useDeleteSubscriptionMutation() {
     mutationFn: async (id: string) => {
       if (!userId) throw new Error('Not signed in');
       await deleteSubscription(userId, id);
+      // Best effort and not waited for: a failure only leaves unused files.
+      deleteSubscriptionAttachments(userId, id).catch((e) =>
+        console.log('[subscriptions] deleting attachments failed', e)
+      );
       return id;
     },
     onSuccess: (deletedId) => {
@@ -139,6 +146,7 @@ export function useDeleteSubscriptionMutation() {
 
       // Clear single doc cache
       qc.removeQueries({ queryKey: ['subscription', userId, deletedId] });
+      qc.removeQueries({ queryKey: attachmentsKey(userId, deletedId) });
     },
   });
 }

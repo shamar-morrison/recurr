@@ -5,10 +5,9 @@ import { Alert, Linking } from 'react-native';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { deleteAttachment, listAttachments, uploadAttachment } from './attachmentsRepo';
 import { AttachmentError, discardTemp, pickAttachment, type PickSource } from './pickAttachment';
-import { MAX_ATTACHMENTS, type Attachment } from './types';
+import { attachmentsKey, MAX_ATTACHMENTS, type Attachment } from './types';
 
-export const attachmentsKey = (uid: string | undefined, subscriptionId: string) =>
-  ['attachments', uid ?? null, subscriptionId] as const;
+export { attachmentsKey };
 
 /** An upload still in progress, shown as a placeholder row. */
 export type PendingUpload = {

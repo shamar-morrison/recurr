@@ -113,7 +113,11 @@ describe('uploadAttachment', () => {
   it('removes the uploaded file if it cannot be recorded', async () => {
     mockSetDocError = new Error('denied');
     await expect(
-      uploadAttachment('u', { subscriptionId: 's1' }, { ...file, kind: 'pdf', mimeType: 'application/pdf' })
+      uploadAttachment(
+        'u',
+        { subscriptionId: 's1' },
+        { ...file, kind: 'pdf', mimeType: 'application/pdf' }
+      )
     ).rejects.toThrow('denied');
     expect(mockSteps).toEqual([
       'upload users/u/attachments/new-id.pdf application/pdf',

@@ -14,6 +14,7 @@ jest.mock('@/src/lib/firebase', () => ({
   firestore: {},
   getFirebaseAuth: jest.fn(),
   getFirebaseFunctions: jest.fn(),
+  getFirebaseStorage: jest.fn(),
   timestampToMillis: (v: unknown) => (typeof v === 'number' ? v : 0),
   maybeConnectEmulators: jest.fn(),
 }));
@@ -36,6 +37,19 @@ jest.mock('firebase/firestore', () => {
     query: stub(),
     setDoc: stub(),
     where: stub(),
+  };
+});
+
+jest.mock('firebase/storage', () => {
+  const stub = () =>
+    jest.fn(() => {
+      throw new Error('Storage should not be called in unit tests');
+    });
+  return {
+    deleteObject: stub(),
+    getDownloadURL: stub(),
+    ref: stub(),
+    uploadBytesResumable: stub(),
   };
 });
 
