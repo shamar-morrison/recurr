@@ -34,6 +34,9 @@ describe('serviceKey', () => {
     ['Netflix\u2026', 'Netflix'],
     ['Apple\u00A0TV', 'Apple TV'],
     ['\u00ABHulu\u00BB', 'Hulu'],
+    ['YouTube\uFF0CPremium', 'YouTube Premium'],
+    ['Disney\uFF0B', 'Disney Plus'],
+    ['\u300C\u30CF\u30A4\u30AD\u30E5\u30FC\u300D', '\u30CF\u30A4\u30AD\u30E5\u30FC'],
   ])('matches %s and %s', (a, b) => {
     expect(serviceKey(a)).toBe(serviceKey(b));
   });
@@ -41,6 +44,9 @@ describe('serviceKey', () => {
     expect(serviceKey('Netflix')).not.toBe(serviceKey('Netflix Premium'));
     expect(serviceKey('Crème')).not.toBe(serviceKey('Creme'));
     expect(serviceKey(' ... ')).toBe('');
+    // CJK letters and numerals are kept, only CJK punctuation is dropped.
+    expect(serviceKey('\u4F50\u3005\u6728')).not.toBe(serviceKey('\u4F50\u6728'));
+    expect(serviceKey('\u3007')).toBe('\u3007');
   });
 });
 

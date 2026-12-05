@@ -12,14 +12,16 @@ export function serviceKey(name: string): string {
   return (
     name
       .toLowerCase()
-      .replace(/\+/g, 'plus')
-      .replace(/&/g, 'and')
-      // ASCII punctuation, Latin-1 punctuation and spaces, the General
-      // Punctuation block (dashes, quotes, non-breaking hyphen, ellipsis...) and
-      // CJK punctuation. Listed explicitly rather than with \p{P}, which not
-      // every JavaScript engine the app runs on supports.
+      .replace(/[+\uFF0B]/g, 'plus')
+      .replace(/[&\uFF06]/g, 'and')
+      // Punctuation and spacing, listed explicitly rather than with \p{P},
+      // which not every JavaScript engine the app runs on supports:
+      // ASCII; Latin-1; General Punctuation (dashes, quotes, non-breaking
+      // hyphen, ellipsis...); CJK punctuation, leaving out the letters and
+      // numerals in that block (々 〆 〇 〡-〩 〱-〼); fullwidth and halfwidth
+      // punctuation, leaving out fullwidth letters and digits.
       .replace(
-        /[\s!-/:-@[-`{-~\u00A0\u00A1\u00A7\u00AB\u00B6\u00B7\u00BB\u00BF\u2000-\u206F\u3000-\u303F]+/g,
+        /[\s!-/:-@[-`{-~\u00A0\u00A1\u00A7\u00AB\u00B6\u00B7\u00BB\u00BF\u2000-\u206F\u3000-\u3004\u3008-\u3020\u3030\u303D-\u303F\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]+/g,
         ''
       )
   );
