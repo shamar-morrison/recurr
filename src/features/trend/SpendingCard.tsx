@@ -1,16 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowTurnBackwardIcon, ChartLineData02Icon } from '@hugeicons/core-free-icons';
+import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { TrendBack } from './TrendBack';
 import type { MonthlyTrend } from './trend';
 
 /** Device-local: the hint shows until the card is first flipped. */
 export const TREND_HINT_KEY = 'home:trendHintSeen:v1';
+const FLIP_MS = 450;
+const FADE_MS = 200;
+// Room the back face uses around the chart: padding, title row, change line.
+const BACK_CHROME = SPACING.xxl * 2 + 30 + SPACING.lg + 20 + SPACING.sm + 24;
 
 type Props = {
   trend: MonthlyTrend;
@@ -22,13 +34,19 @@ type Props = {
 };
 
 /**
- * The home card. The front shows this month's charges; tapping it turns the
- * card over to show the spending trend. It always opens on the front.
+ * The home card. The front shows this month's charges; tapping turns the
+ * card over (around its vertical axis) to show the spending trend. It always
+ * opens on the front. With reduce motion on, the faces cross-fade instead.
  */
 export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
   const [flipped, setFlipped] = useState(false);
+  // The chart is built on the first flip, so the home screen opens faster.
+  const [backMounted, setBackMounted] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const progress = useSharedValue(0); // 0 = front, 1 = back
 
   useEffect(() => {
     let cancelled = false;
@@ -41,12 +59,42 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   }, []);
 
   const flip = useCallback(() => {
-    setFlipped((f) => !f);
+    const next = !flipped;
+    setFlipped(next);
+    setBackMounted(true);
+    // A tap mid-flip just turns the animation around.
+    progress.value = withTiming(next ? 1 : 0, { duration: reduceMotion ? FADE_MS : FLIP_MS });
+    Haptics.selectionAsync().catch(() => {});
     if (showHint) {
       setShowHint(false);
       AsyncStorage.setItem(TREND_HINT_KEY, '1').catch(() => {});
     }
-  }, [showHint]);
+  }, [flipped, progress, reduceMotion, showHint]);
+
+  // Each face also fades out at the halfway point: some Android devices
+  // ignore backfaceVisibility, which would show the other face mirrored.
+  const frontStyle = useAnimatedStyle(() =>
+    reduceMotion
+      ? { opacity: 1 - progress.value }
+      : {
+          opacity: progress.value < 0.5 ? 1 : 0,
+          transform: [{ perspective: 1200 }, { rotateY: `${progress.value * 180}deg` }],
+        }
+  );
+  const backStyle = useAnimatedStyle(() =>
+    reduceMotion
+      ? { opacity: progress.value }
+      : {
+          opacity: progress.value < 0.5 ? 0 : 1,
+          transform: [{ perspective: 1200 }, { rotateY: `${progress.value * 180 - 180}deg` }],
+        }
+  );
+
+  // The front sets the card's size; the back fills it, so nothing below moves.
+  const measure = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+  }, []);
 
   const money = (amount: number) =>
     `${trend.converted ? '≈ ' : ''}${formatMoney(amount, currency)}`;
@@ -56,85 +104,106 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
       : trend.stillToCome === 0
         ? 'Nothing more to pay this month'
         : `${money(trend.stillToCome)} still to come`;
+  const faceColors = { backgroundColor: colors.primary, shadowColor: colors.primary };
 
   return (
-    <View style={[styles.shadow, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
-      <Pressable
-        onPress={flip}
-        style={styles.card}
-        accessibilityRole="button"
-        accessibilityLabel={flipped ? 'Show this month' : 'Show spending trend'}
-        testID="spendingCard"
+    // The whole card flips on a tap, but for screen readers the flip icon is
+    // the button, so the card's contents (and the budget) are still read.
+    <Pressable onPress={flip} accessible={false} testID="spendingCard">
+      <Animated.View
+        onLayout={measure}
+        style={[styles.face, faceColors, frontStyle]}
+        pointerEvents={flipped ? 'none' : 'auto'}
+        accessibilityElementsHidden={flipped}
+        importantForAccessibility={flipped ? 'no-hide-descendants' : 'auto'}
+        testID="spendingCardFront"
       >
-        {flipped ? (
-          <View style={styles.face} testID="spendingCardBack">
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>Spending trend</Text>
-              <FlipIcon flipped />
+        <View style={styles.labelRow}>
+          <Text style={styles.label}>This month</Text>
+          <View style={styles.labelRight}>
+            <View style={styles.currencyBadge}>
+              <Text style={styles.currencyBadgeText}>{currency}</Text>
             </View>
+            <FlipIcon flipped={false} onPress={flip} />
           </View>
-        ) : (
-          <View style={styles.face} testID="spendingCardFront">
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>This month</Text>
-              <View style={styles.labelRight}>
-                <View style={styles.currencyBadge}>
-                  <Text style={styles.currencyBadgeText}>{currency}</Text>
-                </View>
-                <FlipIcon flipped={false} />
-              </View>
-            </View>
-            <View>
-              <Text style={styles.amount} testID="spendingCardTotal">
-                {money(trend.thisMonth)}
-              </Text>
-              <Text style={styles.toCome} testID="spendingCardToCome">
-                {toCome}
-              </Text>
-            </View>
-            <View style={styles.pill}>
-              <View style={styles.countCircle}>
-                <Text style={[styles.countText, { color: colors.primary }]}>{activeCount}</Text>
-              </View>
-              <Text style={styles.pillLabel}>Active subscriptions this month</Text>
-            </View>
-            {budget}
-            {showHint && (
-              <Text style={styles.hint} testID="spendingCardHint">
-                Tap to see your trend
-              </Text>
-            )}
+        </View>
+        <View>
+          <Text style={styles.amount} testID="spendingCardTotal">
+            {money(trend.thisMonth)}
+          </Text>
+          <Text style={styles.toCome} testID="spendingCardToCome">
+            {toCome}
+          </Text>
+        </View>
+        <View style={styles.pill}>
+          <View style={styles.countCircle}>
+            <Text style={[styles.countText, { color: colors.primary }]}>{activeCount}</Text>
           </View>
+          <Text style={styles.pillLabel}>Active subscriptions this month</Text>
+        </View>
+        {budget}
+        {showHint && (
+          <Text style={styles.hint} testID="spendingCardHint">
+            Tap to see your trend
+          </Text>
         )}
-      </Pressable>
-    </View>
+      </Animated.View>
+
+      {backMounted && (
+        <Animated.View
+          style={[styles.face, styles.back, faceColors, backStyle]}
+          pointerEvents={flipped ? 'auto' : 'none'}
+          accessibilityElementsHidden={!flipped}
+          importantForAccessibility={flipped ? 'auto' : 'no-hide-descendants'}
+          testID="spendingCardBack"
+        >
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>Spending trend</Text>
+            <FlipIcon flipped onPress={flip} />
+          </View>
+          <TrendBack
+            trend={trend}
+            currency={currency}
+            width={Math.max(0, size.width - SPACING.xxl * 2)}
+            height={size.height - BACK_CHROME}
+          />
+        </Animated.View>
+      )}
+    </Pressable>
   );
 }
 
-function FlipIcon({ flipped }: { flipped: boolean }) {
+function FlipIcon({ flipped, onPress }: { flipped: boolean; onPress: () => void }) {
   return (
-    <View style={styles.flipIcon}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.flipIcon}
+      accessibilityRole="button"
+      accessibilityLabel={flipped ? 'Show this month' : 'Show spending trend'}
+      testID={flipped ? 'spendingCardFlipBack' : 'spendingCardFlip'}
+    >
       <AppIcon
         icon={flipped ? ArrowTurnBackwardIcon : ChartLineData02Icon}
         color="#fff"
         size={16}
       />
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // The shadow sits on a wrapper that never rotates (Android redraws a
-  // rotating elevation badly).
-  shadow: {
+  face: {
     borderRadius: BORDER_RADIUS.surface,
+    padding: SPACING.xxl,
+    gap: SPACING.lg,
+    backfaceVisibility: 'hidden',
     shadowOpacity: 0.3,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
     elevation: 4,
   },
-  card: { borderRadius: BORDER_RADIUS.surface },
-  face: { padding: SPACING.xxl, gap: SPACING.lg },
+  back: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   labelRight: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   label: {

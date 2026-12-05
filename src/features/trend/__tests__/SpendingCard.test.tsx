@@ -6,6 +6,14 @@ import { Pressable, Text } from 'react-native';
 import { SpendingCard, TREND_HINT_KEY } from '../SpendingCard';
 import type { MonthlyTrend } from '../trend';
 
+const mockChartProps: Record<string, unknown>[] = [];
+jest.mock('react-native-gifted-charts', () => ({
+  LineChart: (props: Record<string, unknown>) => {
+    mockChartProps.push(props);
+    return null;
+  },
+}));
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(async () => {}) }));
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -25,8 +33,11 @@ const trend = (over: Partial<MonthlyTrend> = {}): MonthlyTrend => ({
 const show = (t = trend(), budget?: React.ReactNode) =>
   render(<SpendingCard trend={t} currency="USD" activeCount={4} budget={budget} />);
 
+const hidden = { includeHiddenElements: true };
+
 beforeEach(async () => {
   await AsyncStorage.clear();
+  mockChartProps.length = 0;
 });
 
 it("shows this month's total and what is still to come", async () => {
@@ -49,12 +60,18 @@ it('describes months with nothing left or nothing at all, and marks conversions'
 
 it('turns over on a tap and back again, always starting on the front', async () => {
   await show();
-  expect(screen.getByTestId('spendingCard').props.accessibilityLabel).toBe('Show spending trend');
+  expect(screen.getByTestId('spendingCardFlip').props.accessibilityLabel).toBe(
+    'Show spending trend'
+  );
   await fireEvent.press(screen.getByTestId('spendingCard'));
   expect(screen.getByTestId('spendingCardBack')).toBeTruthy();
-  expect(screen.getByTestId('spendingCard').props.accessibilityLabel).toBe('Show this month');
-  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.getByTestId('spendingCardFlipBack').props.accessibilityLabel).toBe(
+    'Show this month'
+  );
+  // The labelled icon flips too, for screen readers.
+  await fireEvent.press(screen.getByTestId('spendingCardFlipBack'));
   expect(screen.getByTestId('spendingCardFront')).toBeTruthy();
+  expect(screen.getByTestId('spendingCardTotal')).toBeTruthy();
 });
 
 it('shows the hint until the first flip, then never again', async () => {
@@ -77,4 +94,56 @@ it('lets the budget keep its own tap', async () => {
   await fireEvent.press(screen.getByTestId('budget'));
   expect(onBudget).toHaveBeenCalled();
   expect(screen.getByTestId('spendingCardFront')).toBeTruthy();
+});
+
+it('builds the chart only on the first flip and hides the face that is turned away', async () => {
+  await show();
+  expect(screen.queryByTestId('spendingCardBack')).toBeNull();
+  expect(mockChartProps).toHaveLength(0);
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(mockChartProps.length).toBeGreaterThan(0);
+  expect(screen.getByTestId('spendingCardFront', hidden).props.accessibilityElementsHidden).toBe(
+    true
+  );
+  expect(screen.getByTestId('spendingCardBack', hidden).props.accessibilityElementsHidden).toBe(
+    false
+  );
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.getByTestId('spendingCardFront', hidden).props.accessibilityElementsHidden).toBe(
+    false
+  );
+  expect(screen.getByTestId('spendingCardBack', hidden).props.accessibilityElementsHidden).toBe(
+    true
+  );
+});
+
+it('draws the months with this month dashed and describes the trend', async () => {
+  await show();
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  const props = mockChartProps.at(-1)! as {
+    data: { value: number; label: string }[];
+    lineSegments: { startIndex: number; endIndex: number; strokeDashArray: number[] }[];
+  };
+  expect(props.data.map((d) => [d.value, d.label])).toEqual([
+    [75, 'May'],
+    [84.2, 'Jun'],
+  ]);
+  expect(props.lineSegments).toEqual([{ startIndex: 0, endIndex: 1, strokeDashArray: [6, 5] }]);
+  expect(screen.getByTestId('trendChange')).toHaveTextContent('▲ 12% vs last month');
+  expect(screen.getByTestId('trendChart').props.accessibilityLabel).toBe(
+    'Spending over 2 months, from $75.00 in May to $84.20 in June so far, up 12% on last month.'
+  );
+});
+
+it('explains when there is not enough history yet', async () => {
+  await show(
+    trend({
+      points: [{ year: 2026, month: 5, total: 20, partial: true }],
+      thisMonth: 20,
+      change: null,
+    })
+  );
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.getByTestId('trendEmpty')).toHaveTextContent(/after your second month/);
+  expect(mockChartProps).toHaveLength(0);
 });
