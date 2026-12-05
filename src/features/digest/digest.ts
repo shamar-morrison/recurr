@@ -3,15 +3,10 @@ import { chargesBetween } from '@/src/features/subscriptions/subscriptionsUtils'
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
+import type { DigestSettings } from './digestSettings';
 
-export interface DigestSettings {
-  enabled: boolean;
-  /** 0 = Sunday, like Date.getDay(). */
-  weekday: number;
-  hour: number;
-  minute: number;
-}
-export const DEFAULT_DIGEST: DigestSettings = { enabled: false, weekday: 0, hour: 18, minute: 0 };
+export type { DigestSettings } from './digestSettings';
+export { DEFAULT_DIGEST } from './digestSettings';
 
 /** How many weeks ahead are scheduled at a time. */
 export const DIGESTS_AHEAD = 4;

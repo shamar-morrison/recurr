@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Localization from 'expo-localization';
 import {
   ArrowLeft01Icon,
@@ -7,7 +7,7 @@ import {
   Cancel01Icon,
   Share08Icon,
 } from '@hugeicons/core-free-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -56,10 +56,38 @@ export default function CalendarScreen() {
   const today = paymentDay(now);
   const firstWeekday = useMemo(localeFirstWeekday, []);
 
-  const [shown, setShown] = useState({ year: now.getFullYear(), month: now.getMonth() });
-  const [selected, setSelected] = useState(today);
+  // A weekly digest opens the Calendar on its first charge (?date=YYYY-MM-DD).
+  const { date } = useLocalSearchParams<{ date?: string }>();
+  const target = useMemo(() => {
+    try {
+      return date ? calendarDay(date) : null;
+    } catch {
+      return null;
+    }
+  }, [date]);
+  const start = target ?? now;
+  const [shown, setShown] = useState({ year: start.getFullYear(), month: start.getMonth() });
+  const [selected, setSelected] = useState(target ? date! : today);
+  // The day to select once its month is shown, surviving the reset below.
+  const pinned = useRef<string | null>(target ? date! : null);
+  useEffect(() => {
+    if (!target || !date) return;
+    pinned.current = date;
+    const year = target.getFullYear(),
+      month = target.getMonth();
+    // Same month: keep the state object, so the reset below doesn't run again.
+    setShown((s) => (s.year === year && s.month === month ? s : { year, month }));
+    setSelected(date);
+  }, [target, date]);
   // Keep the selection inside the shown month: today there, else the 1st.
   useEffect(() => {
+    const pin = pinned.current;
+    if (pin && pin.startsWith(paymentDay(new Date(shown.year, shown.month, 1)).slice(0, 7))) {
+      pinned.current = null;
+      setSelected(pin);
+      return;
+    }
+    pinned.current = null;
     const inMonth = now.getFullYear() === shown.year && now.getMonth() === shown.month;
     setSelected(inMonth ? today : paymentDay(new Date(shown.year, shown.month, 1)));
   }, [shown, today, now]);

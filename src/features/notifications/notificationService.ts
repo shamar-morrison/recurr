@@ -828,8 +828,19 @@ export function setupNotificationHandler(): () => void {
       subscriptionId?: unknown;
       userId?: unknown;
       type?: unknown;
+      day?: unknown;
     };
     console.log('[notifications] Notification tapped:', data);
+
+    // The weekly digest (DIGEST_TYPE in features/digest; not imported here,
+    // which would be circular) opens the Calendar on that week.
+    if (data?.type === 'weekly_digest') {
+      router.navigate({
+        pathname: '/(tabs)/(home)/calendar',
+        params: typeof data.day === 'string' ? { date: data.day } : {},
+      });
+      return;
+    }
 
     // Only handle our own notifications
     if (data?.type !== 'billing_reminder') {
@@ -888,6 +899,14 @@ export function setupNotificationHandler(): () => void {
       sound: 'default',
     }).catch((error) => {
       console.error('[notifications] Failed to create billing-reminders channel:', error);
+    });
+    // Quieter than renewal reminders, and separately controllable in Android settings.
+    Notifications.setNotificationChannelAsync('weekly-digest', {
+      name: 'Weekly summary',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: 'default',
+    }).catch((error) => {
+      console.error('[notifications] Failed to create weekly-digest channel:', error);
     });
   }
 
