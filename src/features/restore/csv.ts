@@ -13,7 +13,10 @@ export function readCSV(input: string): string[][] {
     quoted = false,
     closed = false;
   function cell() {
-    if (row.length >= 64 || field.length > 64 * 1024)
+    // Long payment logs can exceed the regular per-field limit. The overall
+    // input size limit still applies before parsing this column.
+    const paymentLogCell = records[0]?.[row.length]?.trim().toLowerCase() === 'payment logs';
+    if (row.length >= 64 || (!paymentLogCell && field.length > 64 * 1024))
       throw new Error('CSV column or field limit exceeded.');
     row.push(field);
     field = '';

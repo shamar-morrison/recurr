@@ -3,6 +3,11 @@ import * as Sharing from 'expo-sharing';
 
 import { DateFormatId, formatDate as formatDateBase } from '@/src/constants/dateFormats';
 import { Subscription } from '@/src/features/subscriptions/types';
+import {
+  displayTrialStart,
+  displayEndDay,
+  displayPriorEnd,
+} from '@/src/features/subscriptions/billingCalendar';
 
 /**
  * Formats a timestamp to a date string using the user's preferred format.
@@ -91,9 +96,15 @@ export function generateCSV(
     backup ? new Date(ts).toISOString() : formatTimestamp(ts, dateFormat, true);
   const day = (ts: number) => formatDateBase(new Date(ts), 'YYYY-MM-DD');
   const rows: string[] = [];
+  const withLogs = backup && subscriptions.some((s) => Object.keys(s.paymentLogs ?? {}).length > 0);
 
   // Header row
-  rows.push((backup ? [...CSV_HEADERS, ...BACKUP_HEADERS] : CSV_HEADERS).join(','));
+  rows.push(
+    (backup
+      ? [...CSV_HEADERS, ...BACKUP_HEADERS, ...(withLogs ? ['Payment Logs'] : [])]
+      : CSV_HEADERS
+    ).join(',')
+  );
 
   // Data rows
   for (const sub of subscriptions) {
@@ -105,8 +116,12 @@ export function generateCSV(
       escapeCSV(sub.currency),
       escapeCSV(sub.billingCycle),
       escapeCSV(sub.billingDay),
-      escapeCSV(formatTimestamp(sub.startDate, dateFormat)),
-      escapeCSV(formatTimestamp(sub.endDate, dateFormat)),
+      escapeCSV(
+        backup && sub.billingStartDay
+          ? sub.billingStartDay
+          : formatTimestamp(sub.startDate, dateFormat)
+      ),
+      escapeCSV(formatTimestamp(backup ? displayEndDay(sub)?.getTime() : sub.endDate, dateFormat)),
       escapeCSV(sub.paymentMethod ?? ''),
       escapeCSV(sub.notes ?? ''),
       escapeCSV(sub.isArchived || sub.status === 'Archived' ? 'Yes' : 'No'),
@@ -114,8 +129,20 @@ export function generateCSV(
       escapeCSV(sub.reminderHour ?? ''),
       escapeCSV(instant(sub.createdAt)),
       escapeCSV(instant(sub.updatedAt)),
-      escapeCSV(formatTimestamp(sub.trialStartedAt ?? undefined, dateFormat)),
-      escapeCSV(formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)),
+      escapeCSV(
+        formatTimestamp(
+          backup ? displayTrialStart(sub)?.getTime() : (sub.trialStartedAt ?? undefined),
+          dateFormat
+        )
+      ),
+      escapeCSV(
+        backup &&
+          sub.billingStartDay &&
+          sub.trialEndsAt === sub.startDate &&
+          sub.trialEndsAt != null
+          ? sub.billingStartDay
+          : formatTimestamp(sub.trialEndsAt ?? undefined, dateFormat)
+      ),
       // Previous prices, oldest first: "13.99 USD until <date>; ..."
       escapeCSV(
         (sub.priceHistory ?? [])
@@ -129,10 +156,10 @@ export function generateCSV(
       ),
       ...(backup
         ? [
-            2,
+            withLogs ? 3 : 2,
             sub.status,
             sub.creationDay ?? day(sub.createdAt),
-            sub.endDateBeforeCancel == null ? '' : day(sub.endDateBeforeCancel),
+            sub.endDateBeforeCancel == null ? '' : day(+displayPriorEnd(sub)!),
             JSON.stringify((sub.priceHistory ?? []).map((p) => ({ ...p, until: day(p.until) }))),
             JSON.stringify(
               (sub.billingGaps ?? []).map((g) => ({
@@ -141,6 +168,7 @@ export function generateCSV(
               }))
             ),
             sub.localOriginId ?? '',
+            ...(withLogs ? [JSON.stringify(sub.paymentLogs ?? {})] : []),
           ].map(escapeCSV)
         : []),
     ];

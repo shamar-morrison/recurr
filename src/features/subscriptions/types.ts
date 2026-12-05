@@ -25,6 +25,12 @@ export type BillingCycle =
 
 export type CurrencyCode = string;
 
+export type PaymentDecision =
+  | { status: 'skipped'; recordedAt: number }
+  | { status: 'paid'; amount: number; currency: string; paidOn: string; recordedAt: number };
+/** Sparse overlay keyed by scheduled local YYYY-MM-DD, never by the actual paid day. */
+export type PaymentLogs = Record<string, PaymentDecision>;
+
 /**
  * A PREVIOUS price: charges before `until` (epoch ms, local midnight) cost
  * `amount` in `currency`. The subscription's own amount/currency is the
@@ -56,6 +62,11 @@ export type Subscription = {
   billingCycle: BillingCycle;
   billingDay: number;
   startDate?: number;
+  /** Calendar anchor pinned on the first payment log; moving time zones must not move the occurrence. */
+  billingStartDay?: string;
+  billingEndDay?: string;
+  trialStartDay?: string;
+  endDayBeforeCancel?: string;
   endDate?: number;
   paymentMethod?: PaymentMethod;
   notes?: string;
@@ -77,6 +88,7 @@ export type Subscription = {
   trialEndsAt?: number | null;
   /** Previous prices, oldest first (see PriceHistoryEntry). Empty = never changed. */
   priceHistory?: PriceHistoryEntry[];
+  paymentLogs?: PaymentLogs;
   /**
    * Epoch ms the user marked it cancelled ("I cancelled"). Cancelling sets
    * endDate to the last day of the paid period; this tells a cancellation
@@ -89,6 +101,8 @@ export type Subscription = {
   billingGaps?: { endedOn: number; resumedOn: number }[];
   /** Local-only: true when the last Firestore write failed and a retry is still due. Never synced. */
   pendingSync?: boolean;
+  /** Local-only retry intent: metadata-only saves must not replay an old schedule. */
+  pendingScheduleChange?: boolean;
   createdAt: number;
   /** Original local creation date for legacy billing anchors restored in another zone. */
   creationDay?: string;
@@ -134,6 +148,7 @@ export const DEFAULT_TRIAL_REMINDER_DAYS = 2;
 
 export type SubscriptionInput = Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'> & {
   id?: string;
+  preserveSchedule?: boolean;
 };
 
 export type SubscriptionListItem = {

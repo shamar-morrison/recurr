@@ -1,6 +1,11 @@
 import { formatDate } from '@/src/constants/dateFormats';
 import { DEFAULT_CATEGORIES, type Subscription } from '@/src/features/subscriptions/types';
 import type { ImportRow, ParsedBackup } from './parseBackup';
+import {
+  displayTrialStart,
+  displayEndDay,
+  displayPriorEnd,
+} from '@/src/features/subscriptions/billingCalendar';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
@@ -22,20 +27,30 @@ function comparable(s: Subscription, legacy: boolean) {
     currency: s.currency,
     cycle: s.billingCycle,
     billingDay: s.billingDay,
-    start: day(s.startDate),
-    end: day(s.endDate),
+    start: s.billingStartDay ?? day(s.startDate),
+    end: day(displayEndDay(s)?.getTime()),
     paymentMethod: s.paymentMethod || null,
     notes: s.notes || '',
     status: s.status,
     reminderDays: s.reminderDays ?? null,
     reminderHour: s.reminderHour ?? null,
     creationDay: s.creationDay ?? day(s.createdAt),
-    trialStart: day(s.trialStartedAt),
-    trialEnd: day(s.trialEndsAt),
+    trialStart: day(displayTrialStart(s)?.getTime()),
+    trialEnd:
+      s.trialEndsAt != null && s.trialEndsAt === s.startDate
+        ? (s.billingStartDay ?? day(s.trialEndsAt))
+        : day(s.trialEndsAt),
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
-    originalTerm: day(s.endDateBeforeCancel),
+    originalTerm: day(displayPriorEnd(s)?.getTime()),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
+    payments: Object.keys(s.paymentLogs ?? {}).length
+      ? Object.entries(s.paymentLogs!)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([due, l]) =>
+            l.status === 'paid' ? [due, l.status, l.paidOn, l.amount, l.currency] : [due, l.status]
+          )
+      : undefined,
   };
 }
 // Compact deterministic document key. Equality is separately checked against

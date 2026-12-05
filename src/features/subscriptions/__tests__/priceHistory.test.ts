@@ -234,14 +234,14 @@ describe('persistence', () => {
 
 describe('review fixes', () => {
   it('marks the first charge at a new price from the schedule, not a capped list', () => {
-    // Monthly since 2010; a change on Jan 10 2025; history capped at 100 past payments.
+    // Monthly since 2010; a change on Jan 10 2025; only the latest six are shown.
     const sub = netflix({
       startDate: localDate(2010, 1, 10),
       amount: 17.99,
       priceHistory: [{ amount: 15.49, currency: 'USD', until: localDate(2025, 1, 10) }],
     });
     const now = new Date(localDate(2026, 1, 15, 10));
-    const payments = generatePaymentHistory(sub, { now, futureCount: 12, maxPastCount: 100 });
+    const payments = generatePaymentHistory(sub, { now, futureCount: 12, maxPastCount: 6 });
     // The real first charge at the new price (Jan 10 2025) isn't in the capped list,
     // so nothing must be marked, and certainly not the next upcoming payment.
     expect(newPriceChargeDates(sub, payments).size).toBe(0);

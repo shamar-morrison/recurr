@@ -6,6 +6,8 @@ import {
   type Subscription,
 } from '@/src/features/subscriptions/types';
 import { readCSV } from './csv';
+import { readPaymentLogs, paymentDay } from '@/src/features/subscriptions/paymentDecisions';
+import { displacedPayment } from '@/src/features/subscriptions/subscriptionsUtils';
 
 export type DateOrder = 'DMY' | 'MDY';
 export type ImportRow = { row: number; sourceId: string; sub: Subscription; legacy: boolean };
@@ -134,7 +136,9 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
   for (const key of required) if (!keys.includes(key)) throw new Error(`Missing column: ${key}.`);
   if (
     !versioned &&
-    ['billing gaps', 'previous prices', 'creation day'].some((k) => keys.includes(k))
+    ['billing gaps', 'previous prices', 'creation day', 'payment logs'].some((k) =>
+      keys.includes(k)
+    )
   )
     throw new Error('Missing Backup Version.');
   const legacy = !versioned && keys.includes('id');
@@ -151,7 +155,21 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         return date(value, order);
       };
       const optionalDay = (k: string) => (get(k) ? day(get(k)) : undefined);
-      if (versioned && get('backup version') !== '2') fail('Unsupported backup version.');
+      const v3 = get('backup version') === '3';
+      if (versioned && !v3 && get('backup version') !== '2') fail('Unsupported backup version.');
+      if (v3 !== keys.includes('payment logs')) fail('Payment Logs requires a version 3 backup.');
+      const paymentLogs = v3 ? readPaymentLogs(JSON.parse(get('payment logs'))) : undefined;
+      // The exporting device may be up to two calendar days ahead (UTC+14 vs UTC-12).
+      const latest = new Date();
+      latest.setDate(latest.getDate() + 2);
+      if (
+        paymentLogs &&
+        Object.entries(paymentLogs).some(
+          ([due, l]) =>
+            due > paymentDay(latest) || (l.status === 'paid' && l.paidOn > paymentDay(latest))
+        )
+      )
+        fail('Payment log contains a future date.');
       const serviceName = get('service name'),
         category = get('category') || 'Other';
       if (!serviceName || serviceName.length > 100 || category.length > 30)
@@ -257,43 +275,46 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         ? (PAYMENT_METHODS.find((m) => m === method) ?? fail('Unknown payment method.'))
         : undefined;
       if (!get('category') && versioned) fail('Category is missing.');
-      result.rows.push({
-        row,
-        sourceId,
-        legacy,
-        sub: {
-          id: sourceId,
-          localOriginId,
-          userId: '',
-          serviceName,
-          category,
-          status,
-          isArchived: status === 'Archived',
-          amount: amount(get('amount')),
-          currency: currency(get('currency')),
-          billingCycle,
-          billingDay: integer(get('billing day'), 1, 31, 'Billing day'),
-          startDate,
-          endDate,
-          createdAt,
-          updatedAt,
-          creationDay,
-          trialStartedAt,
-          trialEndsAt,
-          cancelledAt,
-          endDateBeforeCancel,
-          priceHistory,
-          billingGaps,
-          paymentMethod,
-          notes: raw.get('notes') || undefined,
-          reminderDays: get('reminder days')
-            ? integer(get('reminder days'), 0, 31, 'Reminder days')
-            : null,
-          reminderHour: get('reminder hour (24h)')
-            ? integer(get('reminder hour (24h)'), 0, 23, 'Reminder hour')
-            : null,
-        },
-      });
+      const sub: Subscription = {
+        id: sourceId,
+        localOriginId,
+        userId: '',
+        serviceName,
+        category,
+        status,
+        isArchived: status === 'Archived',
+        amount: amount(get('amount')),
+        currency: currency(get('currency')),
+        billingCycle,
+        billingDay: integer(get('billing day'), 1, 31, 'Billing day'),
+        startDate,
+        billingStartDay: versioned && startDate !== undefined ? dayString(startDate) : undefined,
+        billingEndDay: endDate == null ? undefined : dayString(endDate),
+        trialStartDay: trialStartedAt == null ? undefined : dayString(trialStartedAt),
+        endDayBeforeCancel:
+          endDateBeforeCancel == null ? undefined : dayString(endDateBeforeCancel),
+        endDate,
+        createdAt,
+        updatedAt,
+        creationDay,
+        trialStartedAt,
+        trialEndsAt,
+        cancelledAt,
+        endDateBeforeCancel,
+        priceHistory,
+        paymentLogs,
+        billingGaps,
+        paymentMethod,
+        notes: raw.get('notes') || undefined,
+        reminderDays: get('reminder days')
+          ? integer(get('reminder days'), 0, 31, 'Reminder days')
+          : null,
+        reminderHour: get('reminder hour (24h)')
+          ? integer(get('reminder hour (24h)'), 0, 23, 'Reminder hour')
+          : null,
+      };
+      if (displacedPayment(sub)) fail('A logged payment does not match the billing schedule.');
+      result.rows.push({ row, sourceId, legacy, sub });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Invalid record.';
       if (message.startsWith('Choose the date order')) result.needsDateOrder = true;

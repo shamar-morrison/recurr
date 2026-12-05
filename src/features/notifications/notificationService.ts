@@ -16,6 +16,8 @@ import {
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
+import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
 
 // Configure notification handling behavior
 Notifications.setNotificationHandler({
@@ -305,22 +307,26 @@ function planReminder(
   recordedTrialFireTime: number | null = null
 ): ReminderPlan | null {
   const now = new Date();
+  const settledToday = Boolean(subscription.paymentLogs?.[paymentDay(now)]);
 
   let billingDate: Date;
   let anchor: Date | undefined;
 
   if (subscription.billingCycle === 'One-Time') {
     // For one-time payments, use the startDate (payment date)
-    if (!subscription.startDate) return null;
+    if (!subscription.startDate || settledToday) return null;
     billingDate = new Date(subscription.startDate);
   } else {
     // For recurring subscriptions, calculate next billing date
     anchor = billingAnchor(subscription);
-    billingDate = nextBillingDate(now, subscription.billingCycle, anchor);
+    const from = settledToday
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      : now;
+    billingDate = nextBillingDate(from, subscription.billingCycle, anchor);
   }
 
   // Never remind about a charge after the end date (cancelled or ended).
-  const endsAt = typeof subscription.endDate === 'number' ? new Date(subscription.endDate) : null;
+  const endsAt = displayEndDay(subscription) ?? null;
   endsAt?.setHours(0, 0, 0, 0);
   const afterEnd = (date: Date) => endsAt !== null && date.getTime() > endsAt.getTime();
   if (afterEnd(billingDate)) return null;
@@ -916,7 +922,8 @@ export async function rescheduleAllReminders(
   const now = Date.now();
   for (const sub of subscriptions) {
     // Skip archived subscriptions and those with past end dates
-    const hasEnded = sub.endDate && sub.endDate < now;
+    const end = displayEndDay(sub);
+    const hasEnded = end && +end < new Date(now).setHours(0, 0, 0, 0);
     if (sub.reminderDays && sub.reminderDays > 0 && sub.status === 'Active' && !hasEnded) {
       const notificationId = await scheduleSubscriptionReminder(
         sub,

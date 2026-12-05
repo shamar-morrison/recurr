@@ -199,12 +199,10 @@ export default function InsightsScreen() {
     });
     const monthlyTotal = yearlyTotal / 12;
 
-    const spendingByCategory = calculateSpendingByCategory(
-      subs,
-      range.startDate,
-      range.endDate,
-      { customCategories, primaryCurrency: currency }
-    );
+    const spendingByCategory = calculateSpendingByCategory(subs, range.startDate, range.endDate, {
+      customCategories,
+      primaryCurrency: currency,
+    });
 
     const categoryRows: CategoryRow[] = spendingByCategory.map((c) => ({
       category: c.category,
@@ -264,8 +262,7 @@ export default function InsightsScreen() {
 
     // What cancelled subscriptions would have cost since they ended.
     const savedByCancelling = subs.reduce(
-      (sum, sub) =>
-        sum + convertCurrency(savingsSinceCancellation(sub), sub.currency, currency),
+      (sum, sub) => sum + convertCurrency(savingsSinceCancellation(sub), sub.currency, currency),
       0
     );
 
@@ -308,7 +305,9 @@ export default function InsightsScreen() {
                 </View>
               ) : null}
             </View>
-            <Text style={styles.heroSubtitle}>Know your baseline before the bills hit.</Text>
+            <Text style={styles.heroSubtitle}>
+              Includes estimates for payments you haven’t logged.
+            </Text>
           </View>
 
           {subscriptionsQuery.isLoading ? (
@@ -326,9 +325,7 @@ export default function InsightsScreen() {
               </View>
               <View style={styles.totalCard} testID="insightsYearlyTotal">
                 <Text style={styles.totalLabel}>Yearly</Text>
-                <Text style={styles.totalValue}>
-                  {formatMoney(insights.yearlyTotal, currency)}
-                </Text>
+                <Text style={styles.totalValue}>{formatMoney(insights.yearlyTotal, currency)}</Text>
               </View>
             </View>
           )}
@@ -377,7 +374,7 @@ export default function InsightsScreen() {
                 testID="insightsUpcoming"
               >
                 <View style={[styles.highlightIconContainer, { backgroundColor: '#DBEAFE' }]}>
-                    <AppIcon icon={Calendar03Icon} size={18} color="#3B82F6" />
+                  <AppIcon icon={Calendar03Icon} size={18} color="#3B82F6" />
                 </View>
                 <View style={styles.highlightContent}>
                   <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
@@ -465,7 +462,12 @@ export default function InsightsScreen() {
         >
           <View style={styles.detailedReportLeft}>
             <View style={[styles.detailedReportIcon, { backgroundColor: colors.badgeBackground }]}>
-              <AppIcon icon={ChartBarLineIcon} color={colors.primary} size={24} fill={colors.primary} />
+              <AppIcon
+                icon={ChartBarLineIcon}
+                color={colors.primary}
+                size={24}
+                fill={colors.primary}
+              />
             </View>
             <View>
               <View style={styles.detailedReportTitleRow}>

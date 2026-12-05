@@ -21,6 +21,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import {
   calculateSpendingByCategory,
   calculateSpendingByMonth,
@@ -64,7 +65,11 @@ export default function SpendingHistoryScreen() {
 
   const { data: subscriptions, isLoading } = useSubscriptionsQuery();
 
-  const dateRange = useMemo(() => getDateRange(selectedRange), [selectedRange]);
+  const today = useDayKey();
+  const dateRange = useMemo(
+    () => getDateRange(selectedRange, new Date(today)),
+    [selectedRange, today]
+  );
 
   const currencyInfo = useMemo(() => {
     if (!subscriptions)
@@ -93,9 +98,12 @@ export default function SpendingHistoryScreen() {
   }, [monthlyData]);
 
   const headerLeft = useMemo(
-    () => () => (
-      <HeaderBackButton backgroundColor={colors.tertiaryBackground} iconColor={colors.text} />
-    ),
+    () =>
+      function SpendingHeaderLeft() {
+        return (
+          <HeaderBackButton backgroundColor={colors.tertiaryBackground} iconColor={colors.text} />
+        );
+      },
     [colors.tertiaryBackground, colors.text]
   );
 
@@ -131,7 +139,7 @@ export default function SpendingHistoryScreen() {
           <View
             style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
           >
-            <Text style={styles.heroLabel}>Total Spending</Text>
+            <Text style={styles.heroLabel}>Total spending · includes estimates</Text>
             <Text style={styles.heroValue}>
               {formatMoney(totalSpending, currencyInfo.primaryCurrency)}
             </Text>
@@ -144,7 +152,7 @@ export default function SpendingHistoryScreen() {
               <AppIcon icon={AlertCircleIcon} color={colors.warning} size={20} />
               <Text style={[styles.warningText, { color: colors.text }]}>
                 You have subscriptions in multiple currencies ({currencyInfo.currencies.join(', ')}
-                ). Totals are shown in {currencyInfo.primaryCurrency} without conversion.
+                ). Totals are converted to {currencyInfo.primaryCurrency}.
               </Text>
             </View>
           )}

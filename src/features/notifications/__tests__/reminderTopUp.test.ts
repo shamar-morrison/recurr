@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 
 import { scheduleSubscriptionReminder } from '@/src/features/notifications/notificationService';
 import { topUpReminders } from '@/src/features/notifications/reminderTopUp';
+import * as repo from '@/src/features/subscriptions/subscriptionsRepo';
 import {
   getSubscription,
   upsertSubscription,
@@ -72,6 +73,21 @@ describe('topUpReminders', () => {
     const saved = await getSubscription('user-1', sub.id);
     expect(saved?.notificationId).toMatch(/^notif-/);
     expect(saved?.notificationId).not.toBe('old-fired');
+  });
+
+  it('keeps a replacement when attachment committed but the cached row still has the old handle', async () => {
+    const sub = await synced({ notificationId: 'old-fired' });
+    jest
+      .spyOn(repo, 'upsertSubscription')
+      .mockImplementationOnce(async (_, input) => ({
+        ...sub,
+        notificationId: input.notificationId,
+      }));
+    const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    cancel.mockClear();
+    expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(1);
+    expect(cancel).toHaveBeenCalledWith('old-fired');
+    expect(cancel).not.toHaveBeenCalledWith(await scheduleMock.mock.results[0].value);
   });
 
   it('leaves a reminder that is still scheduled alone', async () => {

@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ArrowDown01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -25,8 +26,6 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import {
   cancelNotification,
-  requestNotificationPermissions,
-  scheduleSubscriptionReminder,
   snoozeFitsTrial,
 } from '@/src/features/notifications/notificationService';
 import {
@@ -45,6 +44,7 @@ import {
 } from '@/src/features/subscriptions/components/PriceChangeModal';
 import { applyPriceChange, correctionStartDate } from '@/src/features/subscriptions/priceHistory';
 import { getSubscription, listSubscriptions } from '@/src/features/subscriptions/subscriptionsRepo';
+import { saveWithEditorReminder } from '@/src/features/notifications/saveWithEditorReminder';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { categoryKeyResolver, NO_BUDGETS } from '@/src/features/budgets/budgets';
 import {
@@ -84,6 +84,7 @@ export default function SubscriptionEditorScreen() {
   const editingId = typeof params.id === 'string' ? params.id : undefined;
 
   const { settings, isPremium } = useAuth();
+  const queryClient = useQueryClient();
   const allSubscriptions = useSubscriptionsQuery().data;
   const { colors } = useTheme();
 
@@ -180,68 +181,20 @@ export default function SubscriptionEditorScreen() {
     []
   );
 
-  const updateNotification = useCallback(
-    async (params: {
-      existingNotificationId: string | null | undefined;
-      reminderDays: number | null;
-      reminderHour: number | null;
-      existingSubscription: NonNullable<typeof form.existing>;
-      overrides: {
-        serviceName: string;
-        billingDay: number;
-        billingCycle: BillingCycle;
-        startDate: number;
-        endDate: number | undefined;
-        amount: number;
-        currency: string;
-        trialStartedAt: number | null;
-        trialEndsAt: number | null;
-      };
-    }): Promise<string | null> => {
-      const {
-        existingNotificationId,
-        reminderDays,
-        reminderHour,
-        existingSubscription,
-        overrides,
-      } = params;
-
-      // Cancel existing notification if any
-      if (existingNotificationId) {
-        try {
-          await cancelNotification(existingNotificationId);
-        } catch (cancelError) {
-          console.log('[subscription-editor] failed to cancel existing notification', cancelError);
-          // Continue anyway - stale notification is better than blocking save
-        }
+  const persistEdit = useCallback(
+    async (save: () => Promise<Subscription>, refresh: boolean) => {
+      const { saved, reminder } = await saveWithEditorReminder(save, refresh);
+      if (reminder === 'updated') {
+        void queryClient.invalidateQueries({ queryKey: ['subscriptions', saved.userId] });
+        void queryClient.invalidateQueries({ queryKey: ['subscription', saved.userId, saved.id] });
+      } else if (reminder === 'failed') {
+        Alert.alert(
+          'Reminder setup issue',
+          'The subscription was saved. Check its reminder settings.'
+        );
       }
-
-      // Schedule new notification if reminder is enabled
-      if (reminderDays !== null && reminderDays > 0) {
-        try {
-          const hasPermission = await requestNotificationPermissions();
-          if (hasPermission) {
-            // Merge existing subscription with overrides for scheduling
-            const subscriptionForScheduling = {
-              ...existingSubscription,
-              ...overrides,
-            };
-            const notificationId = await scheduleSubscriptionReminder(
-              subscriptionForScheduling,
-              reminderDays,
-              reminderHour ?? 12
-            );
-            return notificationId;
-          }
-        } catch (scheduleError) {
-          console.log('[subscription-editor] failed to schedule notification', scheduleError);
-          // Continue anyway - missing notification is better than blocking save
-        }
-      }
-
-      return null;
     },
-    []
+    [queryClient]
   );
 
   // "Did the price change?" is asked as a promise so both save paths can
@@ -307,11 +260,11 @@ export default function SubscriptionEditorScreen() {
         currency: form.currency,
         billingCycle: form.billingCycle,
         billingDay: form.billingDay,
-        startDate: form.effectiveStartDate.getTime(),
-        endDate:
-          form.billingCycle === 'One-Time' || !form.endDate ? undefined : form.endDate.getTime(),
-        trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
-        trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+        startDate: form.startToSave,
+        billingStartDay: form.billingPin,
+        endDate: form.billingCycle === 'One-Time' ? undefined : form.endToSave,
+        trialStartedAt: form.trialStartToSave,
+        trialEndsAt: form.isTrial ? form.startToSave : null,
         status,
       };
     },
@@ -381,20 +334,15 @@ export default function SubscriptionEditorScreen() {
     let saved = false;
     try {
       const trialFields = {
-        trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
-        trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+        trialStartedAt: form.trialStartToSave,
+        trialEndsAt: form.isTrial ? form.startToSave : null,
       };
       const effectiveBillingDay = getEffectiveBillingDay(
         form.billingCycle,
         form.startDate,
         form.billingDay
       );
-      const effectiveEndDate =
-        form.billingCycle === 'One-Time'
-          ? undefined
-          : form.endDate
-            ? form.endDate.getTime()
-            : undefined;
+      const effectiveEndDate = form.billingCycle === 'One-Time' ? undefined : form.endToSave;
 
       let notificationIdToSave: string | null = null;
       let preservedSnooze: PreservedSnooze = null;
@@ -435,28 +383,7 @@ export default function SubscriptionEditorScreen() {
           // recompute the reminder for the new trial below.
           preservedSnooze = null;
         }
-        if (preservedSnooze) {
-          // A newer snooze happened mid-edit: keep it (and its live
-          // notification) instead of recomputing. No cancel/schedule here,
-          // so no orphan is created.
-        } else {
-          notificationIdToSave = await updateNotification({
-            existingNotificationId: freshSub?.notificationId ?? form.existing.notificationId,
-            reminderDays: form.reminderDays,
-            reminderHour: form.reminderHour,
-            existingSubscription: form.existing,
-            overrides: {
-              serviceName: form.serviceName.trim(),
-              billingDay: effectiveBillingDay,
-              billingCycle: form.billingCycle,
-              startDate: form.effectiveStartDate.getTime(),
-              endDate: effectiveEndDate,
-              amount: form.amount,
-              currency: form.currency,
-              ...trialFields,
-            },
-          });
-        }
+        notificationIdToSave = freshSub.notificationId ?? null;
       }
 
       const payload = buildSubscriptionPayload(form.existing, form.userId, {
@@ -467,7 +394,7 @@ export default function SubscriptionEditorScreen() {
         billingCycle: form.billingCycle,
         billingDay: effectiveBillingDay,
         notes: form.notes.trim() ? form.notes.trim() : undefined,
-        startDate: form.effectiveStartDate.getTime(),
+        startDate: form.startToSave,
         endDate: effectiveEndDate,
         ...trialFields,
         paymentMethod: form.paymentMethod,
@@ -485,47 +412,16 @@ export default function SubscriptionEditorScreen() {
         notificationId: preservedSnooze ? preservedSnooze.notificationId : notificationIdToSave,
       };
 
-      const savedSubscription = await form.upsertMutation.mutateAsync(payloadWithNotification);
-
-      // For NEW subscriptions with reminders, schedule after save
-      if (!form.existing && form.reminderDays !== null && form.reminderDays > 0) {
-        const hasPermission = await requestNotificationPermissions();
-        if (hasPermission) {
-          const notificationId = await scheduleSubscriptionReminder(
-            savedSubscription,
-            form.reminderDays,
-            form.reminderHour ?? 12
-          );
-
-          if (notificationId) {
-            try {
-              await form.upsertMutation.mutateAsync({
-                ...savedSubscription,
-                notificationId,
-              });
-            } catch (notificationError) {
-              console.log(
-                '[subscription-editor] failed to persist notification ID',
-                notificationError
-              );
-              await cancelNotification(notificationId);
-              // Show non-blocking alert after navigation
-              setTimeout(() => {
-                Alert.alert(
-                  'Reminder Setup Issue',
-                  'Subscription saved, but reminder setup failed. You can edit it later to re-enable reminders.'
-                );
-              }, 100);
-            }
-          }
-        }
-      }
+      await persistEdit(
+        () => form.upsertMutation.mutateAsync(payloadWithNotification),
+        !preservedSnooze
+      );
 
       // Small delay to prevent Android crash from race condition during navigation
       setTimeout(() => {
         try {
           router.back();
-        } catch (navError) {
+        } catch {
           // Ignore navigation errors
         }
       }, 100);
@@ -539,7 +435,14 @@ export default function SubscriptionEditorScreen() {
     } finally {
       if (!saved) setProcessingAction(null);
     }
-  }, [confirmWithinBudget, form, projectFormSubscription, resolvePriceHistory, updateNotification]);
+  }, [
+    confirmWithinBudget,
+    form,
+    projectFormSubscription,
+    resolvePriceHistory,
+    persistEdit,
+    getEffectiveBillingDay,
+  ]);
 
   const handleSave = useCallback(
     () => void runExclusive(saveSubscription),
@@ -612,7 +515,7 @@ export default function SubscriptionEditorScreen() {
         const endDate = shouldMerge
           ? form.billingCycle === 'One-Time'
             ? undefined
-            : form.endDate?.getTime()
+            : form.endToSave
           : existing.endDate;
         const trimmedName = form.serviceName.trim();
         const trimmedNotes = form.notes.trim();
@@ -646,8 +549,8 @@ export default function SubscriptionEditorScreen() {
           preservedSnooze &&
           !snoozeFitsTrial(
             {
-              trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
-              trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
+              trialStartedAt: form.trialStartToSave,
+              trialEndsAt: form.isTrial ? form.startToSave : null,
               billingCycle: form.billingCycle,
             },
             preservedSnooze.snoozedUntil
@@ -657,41 +560,7 @@ export default function SubscriptionEditorScreen() {
           preservedSnooze = null;
         }
 
-        let notificationIdToSave: string | null | undefined = existing.notificationId;
-
-        // Update notifications if merging form changes (reminder settings may have changed)
-        if (shouldMerge) {
-          if (preservedSnooze) {
-            // A newer snooze landed mid-edit: keep its live notification,
-            // skip the recompute so no orphan is created.
-            notificationIdToSave = preservedSnooze.notificationId;
-          } else {
-            notificationIdToSave = await updateNotification({
-              existingNotificationId: freshSub?.notificationId ?? existing.notificationId,
-              reminderDays: form.reminderDays,
-              reminderHour: form.reminderHour,
-              existingSubscription: existing,
-              overrides: {
-                serviceName: trimmedName || existing.serviceName,
-                billingDay: effectiveBillingDay,
-                billingCycle: form.billingCycle,
-                startDate: form.effectiveStartDate.getTime(),
-                amount: form.amount ?? existing.amount,
-                endDate,
-                currency: form.currency,
-                trialStartedAt: form.isTrial ? form.trialStartDate.getTime() : null,
-                trialEndsAt: form.isTrial ? form.trialEndDate.getTime() : null,
-              },
-            });
-          }
-        } else if (preservedSnooze) {
-          // Status-only change: still adopt the fresher snooze fields.
-          notificationIdToSave = preservedSnooze.notificationId;
-        } else {
-          // No newer snooze to preserve — still adopt fresh's notification id
-          // (including a legitimate null, if the reminder was cleared elsewhere).
-          notificationIdToSave = freshSub.notificationId;
-        }
+        const notificationIdToSave = freshSub.notificationId;
 
         const payloadBase = {
           serviceName: shouldMerge ? trimmedName || existing.serviceName : existing.serviceName,
@@ -701,18 +570,10 @@ export default function SubscriptionEditorScreen() {
           billingCycle: shouldMerge ? form.billingCycle : existing.billingCycle,
           billingDay: shouldMerge ? effectiveBillingDay : existing.billingDay,
           notes: shouldMerge ? trimmedNotes || undefined : existing.notes,
-          startDate: shouldMerge ? form.effectiveStartDate.getTime() : existing.startDate,
+          startDate: shouldMerge ? form.startToSave : existing.startDate,
           // undefined = keep the existing trial (status-only change).
-          trialStartedAt: shouldMerge
-            ? form.isTrial
-              ? form.trialStartDate.getTime()
-              : null
-            : undefined,
-          trialEndsAt: shouldMerge
-            ? form.isTrial
-              ? form.trialEndDate.getTime()
-              : null
-            : undefined,
+          trialStartedAt: shouldMerge ? form.trialStartToSave : undefined,
+          trialEndsAt: shouldMerge ? (form.isTrial ? form.startToSave : null) : undefined,
           endDate,
           paymentMethod: shouldMerge ? form.paymentMethod : existing.paymentMethod,
           reminderDays: shouldMerge ? form.reminderDays : existing.reminderDays,
@@ -731,8 +592,12 @@ export default function SubscriptionEditorScreen() {
           priceHistory,
         };
 
-        await form.upsertMutation.mutateAsync(
-          buildSubscriptionPayload(form.existing, form.userId, payloadBase)
+        await persistEdit(
+          () =>
+            form.upsertMutation.mutateAsync(
+              buildSubscriptionPayload(form.existing, form.userId, payloadBase)
+            ),
+          shouldMerge && !preservedSnooze
         );
         router.back();
       } catch (e) {
@@ -770,7 +635,8 @@ export default function SubscriptionEditorScreen() {
     projectFormSubscription,
     resolvePriceHistory,
     runExclusive,
-    updateNotification,
+    persistEdit,
+    getEffectiveBillingDay,
   ]);
 
   const headerLeft = useCallback(
@@ -1099,7 +965,6 @@ export default function SubscriptionEditorScreen() {
           onCancel={() => answerPriceQuestion(null)}
         />
       )}
-
     </>
   );
 }

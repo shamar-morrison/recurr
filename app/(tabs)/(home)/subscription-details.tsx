@@ -74,6 +74,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { displayEndDay, displayStartDay } from '@/src/features/subscriptions/billingCalendar';
 
 type RouteParams = {
   id: string;
@@ -188,9 +189,7 @@ export default function SubscriptionDetailsScreen() {
     if (!subscription) return null;
 
     const now = new Date();
-    const startDate = subscription.startDate
-      ? new Date(subscription.startDate)
-      : new Date(subscription.createdAt);
+    const startDate = displayStartDay(subscription) ?? new Date(subscription.createdAt);
 
     const item = toListItem(subscription, now);
     const showNext = item.hasUpcomingCharge && item.billingCycle !== 'One-Time';
@@ -589,9 +588,7 @@ export default function SubscriptionDetailsScreen() {
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
               label={activeTrial ? 'First charge' : 'Next payment'}
-              value={
-                derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'
-              }
+              value={derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'}
             />
           </View>
         </View>
@@ -619,7 +616,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={DollarCircleIcon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Total spent"
+              label="Spent (incl. estimates)"
               value={formatMoney(derivedData.totalSpent, subscription.currency)}
             />
 
@@ -645,7 +642,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={ListViewIcon} />}
               iconColor="#EC4899"
               iconBg="#FCE7F3"
-              label="Number of payments"
+              label="Payments (incl. estimates)"
               value={String(derivedData.paymentCount)}
             />
 
@@ -708,7 +705,7 @@ export default function SubscriptionDetailsScreen() {
                   iconColor="#EF4444"
                   iconBg="#FEE2E2"
                   label="End date"
-                  value={formatDate(new Date(subscription.endDate))}
+                  value={formatDate(displayEndDay(subscription)!)}
                 />
               </>
             )}
