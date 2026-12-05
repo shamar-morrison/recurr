@@ -6,6 +6,7 @@ import {
   displayEndDay,
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
+import { serviceKey } from '@/src/features/duplicates/duplicates';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
@@ -83,7 +84,7 @@ export function previewBackup(
     claim(destinationOwners, destinationId(s.id), s.id);
     if (s.localOriginId) claim(destinationOwners, destinationId(s.localOriginId), s.id);
   }
-  const names = new Set(existing.map((s) => norm(s.serviceName)));
+  const names = new Set(existing.map((s) => serviceKey(s.serviceName)));
   const occurrences = new Map<string, number>(),
     counts = new Map<string, number>();
   const versions = new Map<string, Set<string>>();
@@ -113,7 +114,7 @@ export function previewBackup(
     newCategories.set(norm(category), category);
     const sub = { ...row.sub, id, category };
     if (!versions.has(id))
-      counts.set(norm(sub.serviceName), (counts.get(norm(sub.serviceName)) ?? 0) + 1);
+      counts.set(serviceKey(sub.serviceName), (counts.get(serviceKey(sub.serviceName)) ?? 0) + 1);
     const signatures = versions.get(id) ?? new Set();
     signatures.add(signature);
     versions.set(id, signatures);
@@ -150,7 +151,8 @@ export function previewBackup(
         ? verdict('conflict', `Existing ID differs: ${changed.join(', ')}. Existing record kept.`)
         : verdict('identical', 'Already present.');
     }
-    if (names.has(norm(serviceName)) || counts.get(norm(serviceName))! > 1)
+    const key = serviceKey(serviceName);
+    if (key && (names.has(key) || counts.get(key)! > 1))
       return verdict(
         'possible duplicate',
         'Same service name. Select only if this is a separate subscription.'

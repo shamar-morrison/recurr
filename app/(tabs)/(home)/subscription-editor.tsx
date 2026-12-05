@@ -18,6 +18,7 @@ import { CurrencySelectorModal } from '@/src/components/CurrencySelectorModal';
 import { FrequencySelectorModal } from '@/src/components/FrequencySelectorModal';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { ServiceSelection, ServiceSelectorModal } from '@/src/components/ServiceSelectorModal';
+import { DuplicateNotice } from '@/src/features/duplicates/DuplicateNotice';
 import { FormSection } from '@/src/components/ui/FormSection';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
@@ -736,6 +737,18 @@ export default function SubscriptionEditorScreen() {
                     </Text>
                   </View>
                 </Pressable>
+                <DuplicateNotice
+                  subscriptions={allSubscriptions}
+                  name={form.serviceName}
+                  self={form.existing ?? undefined}
+                  draft={{
+                    amount: form.amount,
+                    currency: form.currency,
+                    billingCycle: form.billingCycle,
+                  }}
+                  formatDate={formatDate}
+                  disabled={isProcessing}
+                />
               </FormSection>
 
               {/* Category */}
