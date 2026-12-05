@@ -106,11 +106,20 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  const turnOff = useCallback(async () => {
+  /**
+   * Clear storage first, so a failed write leaves the lock exactly as it was.
+   * `force` turns it off regardless: a device that can't verify anyone must
+   * never keep the user locked out.
+   */
+  const turnOff = useCallback(async (force = false) => {
+    try {
+      await clearAppLock();
+    } catch (e) {
+      if (!force) throw e;
+    }
     setSettings(APP_LOCK_OFF);
     setLocked(false);
     setCovered(false);
-    await clearAppLock();
   }, []);
 
   const unlock = useCallback(async () => {
@@ -121,7 +130,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
       setLocked(false);
     } else if (outcome === 'unavailable') {
       // The device can't verify anyone any more: don't lock the user out.
-      await turnOff();
+      await turnOff(true);
       Alert.alert(
         'App lock turned off',
         'This device no longer has a passcode or biometrics, so App lock was turned off. ' +
@@ -137,7 +146,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
       const outcome = await runAuth(enabled ? 'Turn on App lock' : 'Turn off App lock');
       // A device that can't verify anyone can't be protected: let the lock go.
       if (!enabled && outcome === 'unavailable') {
-        await turnOff();
+        await turnOff(true);
         return 'success';
       }
       if (outcome !== 'success') return outcome;

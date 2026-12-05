@@ -227,3 +227,22 @@ it('keeps the preloaded copy current for a remount after an error reset', async 
   await act(async () => void (await api.setEnabled(false)));
   expect(preloadedAppLock()?.enabled).toBe(false);
 });
+
+it('keeps the lock on when turning it off cannot be saved', async () => {
+  await mount({ enabled: true, graceMs: 60_000 });
+  auth.mockResolvedValue('success');
+  jest.spyOn(AsyncStorage, 'removeItem').mockRejectedValueOnce(new Error('disk full'));
+  await act(async () => {
+    await expect(api.setEnabled(false)).rejects.toThrow('disk full');
+  });
+  expect(api.settings?.enabled).toBe(true);
+  expect(JSON.parse((await AsyncStorage.getItem(APP_LOCK_KEY))!).enabled).toBe(true);
+});
+
+it('still lets the user in when the device lost its passcode and storage fails', async () => {
+  jest.spyOn(AsyncStorage, 'removeItem').mockRejectedValueOnce(new Error('disk full'));
+  auth.mockResolvedValue('unavailable');
+  await mount({ enabled: true, graceMs: 60_000 });
+  expect(screen.queryByTestId('appLockScreen')).toBeNull();
+  expect(api.settings?.enabled).toBe(false);
+});
