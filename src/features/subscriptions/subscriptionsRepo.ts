@@ -686,13 +686,23 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
       };
       const prior = await runTransaction(firestore, async (tx) => {
         const snap = await tx.get(docRef);
-        if (snap.exists()) {
-          if (snap.data().localOriginId !== sub.id)
-            throw new PromotionConflict('Subscription identity conflict.');
-          return mapDocToSubscription(docRef.id, userId, snap.data());
+        if (!snap.exists()) {
+          tx.set(docRef, fields);
+          return null;
         }
-        tx.set(docRef, fields);
-        return null;
+        if (snap.data().localOriginId !== sub.id)
+          throw new PromotionConflict('Subscription identity conflict.');
+        // An earlier create landed but its cache write did not, so this row may
+        // have changed since. Apply it, keeping the newest log for each charge.
+        const fresh = mapDocToSubscription(docRef.id, userId, snap.data());
+        const paymentLogs = { ...fresh.paymentLogs };
+        for (const [due, log] of Object.entries(sub.paymentLogs ?? {}))
+          if (log.recordedAt >= (paymentLogs[due]?.recordedAt ?? -1)) paymentLogs[due] = log;
+        const displaced = displacedPayment({ ...sub, paymentLogs });
+        if (displaced)
+          throw new PromotionConflict(`Schedule conflicts with the logged charge on ${displaced}.`);
+        tx.set(docRef, { ...fields, paymentLogs });
+        return { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now, paymentLogs };
       });
 
       const saved: Subscription = { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now };

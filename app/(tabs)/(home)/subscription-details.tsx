@@ -74,7 +74,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
-import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
+import { displayEndDay, displayStartDay } from '@/src/features/subscriptions/billingCalendar';
 
 type RouteParams = {
   id: string;
@@ -189,9 +189,7 @@ export default function SubscriptionDetailsScreen() {
     if (!subscription) return null;
 
     const now = new Date();
-    const startDate = subscription.startDate
-      ? new Date(subscription.startDate)
-      : new Date(subscription.createdAt);
+    const startDate = displayStartDay(subscription) ?? new Date(subscription.createdAt);
 
     const item = toListItem(subscription, now);
     const showNext = item.hasUpcomingCharge && item.billingCycle !== 'One-Time';

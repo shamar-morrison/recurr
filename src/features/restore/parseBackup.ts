@@ -159,12 +159,14 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
       if (versioned && !v3 && get('backup version') !== '2') fail('Unsupported backup version.');
       if (v3 !== keys.includes('payment logs')) fail('Payment Logs requires a version 3 backup.');
       const paymentLogs = v3 ? readPaymentLogs(JSON.parse(get('payment logs'))) : undefined;
+      // The exporting device may be up to two calendar days ahead (UTC+14 vs UTC-12).
+      const latest = new Date();
+      latest.setDate(latest.getDate() + 2);
       if (
         paymentLogs &&
         Object.entries(paymentLogs).some(
           ([due, l]) =>
-            due > paymentDay(new Date()) ||
-            (l.status === 'paid' && l.paidOn > paymentDay(new Date()))
+            due > paymentDay(latest) || (l.status === 'paid' && l.paidOn > paymentDay(latest))
         )
       )
         fail('Payment log contains a future date.');

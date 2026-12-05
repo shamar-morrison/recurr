@@ -103,6 +103,34 @@ it('returns a committed create after a disk failure and reuses its cloud ID on r
   ).toEqual([saved.id]);
 });
 
+it('applies a payment logged on the staged row when its earlier create already landed', async () => {
+  mockOnline = true;
+  mockRecords.clear();
+  await AsyncStorage.clear();
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  setItem
+    .mockImplementationOnce(setItem.getMockImplementation()!)
+    .mockRejectedValueOnce(Error('disk full'));
+  const sub = makeSubscription({ id: 'local_late', startDate: localDate(2024, 1, 1) });
+  const saved = await upsertSubscription(sub.userId, sub);
+  const server = mockRecords.get(`users/user-1/subscriptions/${saved.id}`)!;
+  server.paymentLogs = { '2024-02-01': { status: 'skipped', recordedAt: 3 } };
+  const log = { status: 'paid', amount: 3, currency: 'USD', paidOn: '2024-03-02', recordedAt: 5 };
+  await savePaymentDecision(sub.userId, sub.id, {
+    due: '2024-03-01',
+    expected: null,
+    next: log as PaymentEdit['next'],
+  });
+  const pending = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
+  const [retry] = await retryPendingSyncs(sub.userId, pending);
+  const logs = { '2024-02-01': { status: 'skipped', recordedAt: 3 }, '2024-03-01': log };
+  expect(retry.subscription).toMatchObject({ id: saved.id, paymentLogs: logs });
+  expect(mockRecords.get(`users/user-1/subscriptions/${saved.id}`)?.paymentLogs).toEqual(logs);
+  expect(mockRecords.size).toBe(1);
+  const cached = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
+  expect(cached).toEqual([expect.objectContaining({ id: saved.id, paymentLogs: logs })]);
+});
+
 it('revalidates a queued metadata retry after a foreground schedule edit commits', async () => {
   mockOnline = true;
   const sub = makeSubscription({ id: 'race', billingDay: 1, startDate: localDate(2024, 1, 1) });

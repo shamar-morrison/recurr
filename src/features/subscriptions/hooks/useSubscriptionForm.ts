@@ -29,7 +29,12 @@ import { priceChangeOptions as getPriceChangeOptions } from '@/src/features/subs
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { getDefaultPriceInCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from '../paymentDecisions';
-import { displayEndDay, displayTrialStart, editedInstant } from '../billingCalendar';
+import {
+  displayEndDay,
+  displayStartDay,
+  displayTrialStart,
+  editedInstant,
+} from '../billingCalendar';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -137,11 +142,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     setNotes(existing.notes ?? '');
     setCurrency(existing.currency ?? defaultCurrency);
     setStartDate(
-      existing.startDate
-        ? existing.billingStartDay
-          ? calendarDay(existing.billingStartDay)
-          : normalizeToMidnight(new Date(existing.startDate))
-        : normalizeToMidnight(new Date())
+      existing.startDate ? displayStartDay(existing)! : normalizeToMidnight(new Date())
     );
     setEndDate(displayEndDay(existing) ?? null);
     setPaymentMethod(existing.paymentMethod);

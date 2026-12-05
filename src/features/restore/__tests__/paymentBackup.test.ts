@@ -74,3 +74,22 @@ it('round-trips a trial exported across zones with different DST rules', () => {
   expect(parsed.rows[0].sub.trialStartedAt).toBe(localDate(2024, 3, 1));
   expect(previewBackup(parsed, [sub], [])[0].verdict).toBe('identical');
 });
+it('accepts logs dated up to two days ahead of the restoring zone but not later', () => {
+  jest.useFakeTimers().setSystemTime(localDate(2024, 12, 4, 10));
+  try {
+    const logs = (due: string) =>
+      makeSubscription({
+        startDate: localDate(2024, 11, 6),
+        paymentLogs: {
+          [due]: { status: 'paid', amount: 5, currency: 'USD', paidOn: due, recordedAt: 1 },
+        },
+      });
+    // Logged at UTC+14 on its Dec 6 while it is still Dec 4 at UTC-12.
+    expect(parseBackup(generateCSV([logs('2024-12-06')], 'system', true)).errors).toEqual([]);
+    expect(parseBackup(generateCSV([logs('2024-12-07')], 'system', true)).errors).toEqual([
+      expect.objectContaining({ message: 'Payment log contains a future date.' }),
+    ]);
+  } finally {
+    jest.useRealTimers();
+  }
+});

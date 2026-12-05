@@ -34,6 +34,9 @@ export function displayTrialStart(
     sub.trialStartDay
   );
 }
+export function displayStartDay(sub: Anchor) {
+  return displayDay(sub, sub.startDate, sub.billingStartDay);
+}
 export function displayEndDay(sub: Anchor & Pick<Subscription, 'endDate' | 'billingEndDay'>) {
   return displayDay(sub, sub.endDate, sub.billingEndDay);
 }
