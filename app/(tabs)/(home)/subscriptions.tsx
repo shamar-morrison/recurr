@@ -54,8 +54,9 @@ import {
 import { listItemEndState } from '@/src/features/subscriptions/cancellation';
 import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
-import { convertCurrency } from '@/src/lib/currencyConversion';
 import { remainingThisMonth } from '@/src/features/calendar/calendarData';
+import { SpendingCard } from '@/src/features/trend/SpendingCard';
+import { monthlyTrend } from '@/src/features/trend/trend';
 import { DuplicateGroupsNotice } from '@/src/features/duplicates/DuplicateGroupsNotice';
 import { useDuplicateGroups } from '@/src/features/duplicates/useDuplicateGroups';
 import { matchesSearch } from '@/src/features/duplicates/duplicates';
@@ -144,20 +145,22 @@ export default function SubscriptionsHomeScreen() {
     return items.length >= freeTierLimit;
   }, [isPremium, items.length, freeTierLimit, configLoading]);
 
-  // Every charge still to come this month (weekly ones count each week), so
-  // this matches the Calendar's remaining charges.
+  // The card's figures come from the Calendar's month totals.
   const today = useDayKey();
-  const { subscriptionsDueThisMonth, totalMonthlySpend } = useMemo(() => {
-    const charges = remainingThisMonth(subscriptionsQuery.data ?? [], new Date(today));
-    return {
-      subscriptionsDueThisMonth: [...new Set(charges.map((c) => c.subscriptionId))],
-      // Convert before summing so other currencies aren't added at face value.
-      totalMonthlySpend: charges.reduce(
-        (sum, c) => sum + convertCurrency(c.amount, c.currency, settings.currency),
-        0
+  const subscriptionsDueThisMonth = useMemo(
+    () => [
+      ...new Set(
+        remainingThisMonth(subscriptionsQuery.data ?? [], new Date(today)).map(
+          (c) => c.subscriptionId
+        )
       ),
-    };
-  }, [subscriptionsQuery.data, today, settings.currency]);
+    ],
+    [subscriptionsQuery.data, today]
+  );
+  const trend = useMemo(
+    () => monthlyTrend(subscriptionsQuery.data ?? [], settings.currency, new Date(today)),
+    [subscriptionsQuery.data, today, settings.currency]
+  );
 
   // Monthly budget (overall). Measures monthly cost, not "due this month".
   const budgets = settings.budgets ?? NO_BUDGETS;
@@ -409,86 +412,64 @@ export default function SubscriptionsHomeScreen() {
   const listHeader = useMemo(() => {
     return (
       <View style={styles.top} testID="subscriptionsHeader">
-        <View
-          style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
-        >
-          <View style={styles.heroTop}>
-            {/* Top row: Label + Currency Badge */}
-            <View style={styles.heroLabelRow}>
-              <Text style={styles.heroLabel}>Total Monthly Spend</Text>
-              <View style={styles.currencyBadge}>
-                <Text style={styles.currencyBadgeText}>{settings.currency}</Text>
-              </View>
-            </View>
-
-            {/* Amount display */}
-            <View style={styles.heroAmountRow}>
-              <Text style={styles.heroAmount}>
-                {formatMoney(totalMonthlySpend, settings.currency)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Active subscriptions pill */}
-          <View style={styles.activeSubsPill}>
-            <View style={styles.countCircle}>
-              <Text style={[styles.countCircleText, { color: colors.primary }]}>
-                {subscriptionsDueThisMonth.length}
-              </Text>
-            </View>
-            <Text style={styles.activeSubsLabel}>Active subscriptions this month</Text>
-          </View>
-
-          {/* Monthly budget (or a one-time hint to set one) */}
-          {overallBudget ? (
-            <Pressable
-              onPress={() => router.push('/budgets')}
-              style={styles.heroBudget}
-              testID="homeBudgetMeter"
-            >
-              <BudgetMeter
-                line={overallBudget}
-                currency={settings.currency}
-                label="Monthly cost vs budget"
-                onPrimary
-              />
-            </Pressable>
-          ) : !budgetHintDismissed && items.length > 0 ? (
-            <View style={styles.budgetHintRow}>
-              <Pressable onPress={() => router.push('/budgets')} testID="homeBudgetHint">
-                <Text style={styles.budgetHintText}>Set a monthly budget →</Text>
-              </Pressable>
+        <SpendingCard
+          trend={trend}
+          currency={settings.currency}
+          activeCount={subscriptionsDueThisMonth.length}
+          budget={
+            overallBudget ? (
               <Pressable
-                onPress={dismissBudgetHint}
-                hitSlop={8}
-                accessibilityLabel="Dismiss budget hint"
-                testID="homeBudgetHintDismiss"
+                onPress={() => router.push('/budgets')}
+                style={styles.heroBudget}
+                testID="homeBudgetMeter"
               >
-                <Text style={styles.budgetHintDismiss}>✕</Text>
+                <BudgetMeter
+                  line={overallBudget}
+                  currency={settings.currency}
+                  label="Monthly cost vs budget"
+                  onPrimary
+                />
               </Pressable>
-            </View>
-          ) : null}
-
-          {!isPremium ? (
-            <View style={styles.limitRow}>
-              <Text style={styles.limitText} testID="freeTierLimitText">
-                {configLoading
-                  ? 'Checking limit…'
-                  : `Free tier: ${Math.min(items.length, freeTierLimit)}/${freeTierLimit} subscriptions`}
-              </Text>
-              {atFreeLimit ? (
-                <Pressable
-                  onPress={() => router.push('/paywall')}
-                  style={[styles.limitCta, { borderColor: colors.tint }]}
-                  testID="unlockPremiumCta"
-                >
-                  <Text style={[styles.limitCtaText, { color: colors.tint }]}>Unlock</Text>
-                  <AppIcon icon={CrownIcon} color={colors.tint} size={16} />
+            ) : !budgetHintDismissed && items.length > 0 ? (
+              <View style={styles.budgetHintRow}>
+                <Pressable onPress={() => router.push('/budgets')} testID="homeBudgetHint">
+                  <Text style={styles.budgetHintText}>Set a monthly budget →</Text>
                 </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
+                <Pressable
+                  onPress={dismissBudgetHint}
+                  hitSlop={8}
+                  accessibilityLabel="Dismiss budget hint"
+                  testID="homeBudgetHintDismiss"
+                >
+                  <Text style={styles.budgetHintDismiss}>✕</Text>
+                </Pressable>
+              </View>
+            ) : null
+          }
+        />
+
+        {!isPremium ? (
+          <View style={[styles.limitRow, { backgroundColor: colors.card }]}>
+            <Text
+              style={[styles.limitText, { color: colors.secondaryText }]}
+              testID="freeTierLimitText"
+            >
+              {configLoading
+                ? 'Checking limit…'
+                : `Free tier: ${Math.min(items.length, freeTierLimit)}/${freeTierLimit} subscriptions`}
+            </Text>
+            {atFreeLimit ? (
+              <Pressable
+                onPress={() => router.push('/paywall')}
+                style={[styles.limitCta, { backgroundColor: colors.badgeBackground }]}
+                testID="unlockPremiumCta"
+              >
+                <Text style={[styles.limitCtaText, { color: colors.tint }]}>Unlock</Text>
+                <AppIcon icon={CrownIcon} color={colors.tint} size={16} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         <DuplicateGroupsNotice
           groups={duplicateGroups}
@@ -737,7 +718,7 @@ export default function SubscriptionsHomeScreen() {
     subscriptionsQuery.isError,
     subscriptionsQuery.isLoading,
     filteredItems.length,
-    totalMonthlySpend,
+    trend,
     colors,
     searchQuery,
     sortBy,
@@ -835,55 +816,6 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingBottom: SPACING.sm,
   },
-  hero: {
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.xxl,
-    backgroundColor: AppColors.primary,
-    shadowColor: AppColors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-    gap: SPACING.lg,
-  },
-  heroTop: {
-    gap: SPACING.md,
-  },
-  heroLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  heroLabel: {
-    color: '#fff',
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.semiBold,
-    letterSpacing: -0.1,
-    opacity: 0.9,
-  },
-  currencyBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: BORDER_RADIUS.compact,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 6,
-  },
-  currencyBadgeText: {
-    color: '#fff',
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: FONT_SIZE.md,
-    letterSpacing: 0.3,
-  },
-  heroAmountRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: SPACING.sm,
-  },
-  heroAmount: {
-    color: '#fff',
-    fontSize: 42,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -1.5,
-  },
   heroBudget: {
     marginTop: SPACING.md,
   },
@@ -902,33 +834,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
     fontSize: FONT_SIZE.md,
     paddingHorizontal: SPACING.xs,
-  },
-  activeSubsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: 'rgba(0,0,0,0.15)',
-    borderRadius: BORDER_RADIUS.compact,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-  },
-  countCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countCircleText: {
-    color: AppColors.primary,
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.bold,
-  },
-  activeSubsLabel: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: FONT_FAMILY.semiBold,
   },
   premiumPill: {
     flexDirection: 'row',
