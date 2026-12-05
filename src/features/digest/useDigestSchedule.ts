@@ -30,6 +30,9 @@ export function useDigestSchedule(): void {
   latest.current = input;
   const running = useRef(false);
   const rerun = useRef(false);
+  // A queued rerun must not outlive the screens: after sign-out its inputs
+  // still hold the previous account's data.
+  const mounted = useRef(true);
 
   const run = useCallback(async () => {
     if (running.current) {
@@ -47,10 +50,17 @@ export function useDigestSchedule(): void {
         } catch (error) {
           console.warn('[digest] scheduling failed', error);
         }
-      } while (rerun.current);
+      } while (rerun.current && mounted.current);
     } finally {
       running.current = false;
     }
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   // A new sign-in lifts the block a sign-out put on scheduling.

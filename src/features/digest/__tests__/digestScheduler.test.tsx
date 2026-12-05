@@ -223,6 +223,29 @@ describe('useDigestSchedule', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('drops a queued rerun once the screens unmount, even after a new sign-in', async () => {
+    let release!: () => void;
+    permissions.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          release = () => r({ status: 'granted', granted: true, canAskAgain: true });
+        })
+    );
+    const hook = await renderHook(() => useDigestSchedule());
+    await act(async () => {});
+    // The first pass is waiting on the permission check; a change queues a rerun.
+    mockSubs = [netflix, makeSubscription({ id: 'gym', billingCycle: 'Weekly' })];
+    await hook.rerender({});
+    // Sign-out, the screens unmount, then someone else signs in.
+    blockDigests(true);
+    await cancelDigests();
+    await hook.unmount();
+    blockDigests(false);
+    await act(async () => release());
+    await act(async () => {});
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it('schedules on mount, on changes and on return to the app, and cancels when signed out', async () => {
     const hook = await renderHook(() => useDigestSchedule());
     await act(async () => {});
