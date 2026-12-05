@@ -94,7 +94,8 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   // ignore backfaceVisibility, which would show the other face mirrored.
   const frontStyle = useAnimatedStyle(() =>
     reduceMotion
-      ? { opacity: 1 - progress.value }
+      ? // Reset any rotation left from before reduce motion was turned on.
+        { opacity: 1 - progress.value, transform: [{ perspective: 1200 }, { rotateY: '0deg' }] }
       : {
           opacity: progress.value < 0.5 ? 1 : 0,
           transform: [{ perspective: 1200 }, { rotateY: `${progress.value * 180}deg` }],
@@ -102,7 +103,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   );
   const backStyle = useAnimatedStyle(() =>
     reduceMotion
-      ? { opacity: progress.value }
+      ? { opacity: progress.value, transform: [{ perspective: 1200 }, { rotateY: '0deg' }] }
       : {
           opacity: progress.value < 0.5 ? 0 : 1,
           transform: [{ perspective: 1200 }, { rotateY: `${progress.value * 180 - 180}deg` }],
