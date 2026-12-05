@@ -6,6 +6,7 @@
  */
 
 import {
+  Attachment01Icon,
   Calendar03Icon,
   ChartBarLineIcon,
   Notification01Icon,
@@ -75,6 +76,13 @@ export function getPremiumFeatures(freeTierLimit: number): PremiumFeature[] {
       shortTitle: 'Budgets per category',
       description: 'Set a monthly budget for each category and get warned before going over.',
       icon: Wallet01Icon,
+    },
+    {
+      id: 'receipts-files',
+      title: 'Receipts & Files',
+      shortTitle: 'Receipts & files',
+      description: 'Keep receipts, invoices and confirmations with each subscription and charge.',
+      icon: Attachment01Icon,
     },
   ];
 }
