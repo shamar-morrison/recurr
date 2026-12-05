@@ -32,6 +32,13 @@ module.exports = {
         backgroundColor: '#ffffff',
       },
       permissions: ['NOTIFICATIONS', 'android.permission.SCHEDULE_EXACT_ALARM'],
+      // Photos are chosen with the system photo picker, which needs no access
+      // to shared storage; the camera is only for photos of receipts.
+      blockedPermissions: [
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+        'android.permission.RECORD_AUDIO',
+      ],
       softwareKeyboardLayoutMode: 'pan',
       package: 'com.horizon.recurr',
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
@@ -48,6 +55,13 @@ module.exports = {
       'expo-notifications',
       'expo-localization',
       'expo-background-task',
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: 'Recurr uses the camera to take photos of receipts.',
+          microphonePermission: false,
+        },
+      ],
       [
         'expo-local-authentication',
         { faceIDPermission: 'Recurr uses Face ID to unlock the app.' },

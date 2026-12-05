@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Receipts and other files kept with a subscription. Each user can only reach
+// their own folder. Files are added and deleted, never overwritten.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/attachments/{fileName} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'application/pdf'];
+    }
+  }
+}

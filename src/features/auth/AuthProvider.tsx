@@ -36,6 +36,7 @@ import {
   normalizeDigest,
   type DigestSettings,
 } from '@/src/features/digest/digestSettings';
+import { clearAttachmentCache } from '@/src/features/attachments/openAttachment';
 import { cancelAllNotifications } from '@/src/features/notifications/notificationService';
 import { blockDigests, cancelDigests } from '@/src/features/digest/digestScheduler';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
@@ -549,6 +550,8 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       blockDigests(true); // no new summaries until the next sign-in
       await cancelDigests().catch(() => {}); // also stops a pass still running
       await cancelAllNotifications().catch(() => {});
+      // Receipts viewed on this phone stay in its caches otherwise.
+      await clearAttachmentCache();
 
       // Sign out from Firebase
       await signOut(auth);

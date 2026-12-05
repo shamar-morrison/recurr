@@ -15,6 +15,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { Functions, getFunctions } from 'firebase/functions';
+import { FirebaseStorage, getStorage } from 'firebase/storage';
 import { Platform } from 'react-native';
 
 type FirebaseWebConfig = {
@@ -97,6 +98,14 @@ export function getFirebaseFunctions(): Functions {
   // Default region (us-central1) matches deployed Cloud Functions.
   _functions = getFunctions(firebaseApp);
   return _functions;
+}
+
+let _storage: FirebaseStorage | null = null;
+
+/** Receipts and other files. Uses the bucket from the Firebase config. */
+export function getFirebaseStorage(): FirebaseStorage {
+  _storage ??= getStorage(firebaseApp);
+  return _storage;
 }
 
 export function timestampToMillis(value: unknown): number {
