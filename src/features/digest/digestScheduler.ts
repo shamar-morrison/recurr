@@ -13,14 +13,26 @@ export const digestId = (week: number) => `weekly-digest-${week}`;
 // Bumped by every cancel and every new pass: an older pass still awaiting
 // stops before (or undoes) its next write, so sign-out can't be outrun.
 let generation = 0;
+// Set from the start of a sign-out until the next sign-in: no new pass may
+// write while the outgoing account is still nominally signed in.
+let blocked = false;
 
-export async function cancelDigests(): Promise<void> {
-  generation++;
-  await Promise.all(
+/** Block (sign-out started) or allow (signed in, or sign-out failed) new passes. */
+export function blockDigests(on: boolean) {
+  blocked = on;
+}
+
+const cancelSlots = () =>
+  Promise.all(
     Array.from({ length: DIGESTS_AHEAD }, (_, week) =>
       Notifications.cancelScheduledNotificationAsync(digestId(week)).catch(() => {})
     )
   );
+
+/** Cancel every digest and stop any pass still running. */
+export async function cancelDigests(): Promise<void> {
+  generation++;
+  await cancelSlots();
 }
 
 /**
@@ -35,13 +47,16 @@ export async function scheduleDigests(
   currency: string,
   options: { hidden: boolean; now?: Date }
 ): Promise<number> {
-  await cancelDigests();
-  const pass = generation;
-  if (!settings.enabled || !(await hasNotificationPermissions())) return 0;
+  // Claim this pass before awaiting anything, so a cancel that lands during
+  // the initial cleanup still invalidates it.
+  const pass = ++generation;
+  const stale = () => blocked || pass !== generation;
+  await cancelSlots();
+  if (stale() || !settings.enabled || !(await hasNotificationPermissions())) return 0;
   const now = options.now ?? new Date();
   let scheduled = 0;
   for (const [week, fireAt] of digestFireTimes(settings, now).entries()) {
-    if (pass !== generation) break;
+    if (stale()) break;
     const digest = buildDigest(subs, fireAt, currency, { hidden: options.hidden, now });
     if (!digest) continue;
     try {
@@ -51,7 +66,7 @@ export async function scheduleDigests(
       console.warn('[digest] could not schedule week', week, error);
       continue;
     }
-    if (pass !== generation) {
+    if (stale()) {
       // Cancelled (signed out, or a newer pass) while this was being written.
       await Notifications.cancelScheduledNotificationAsync(digestId(week)).catch(() => {});
       break;

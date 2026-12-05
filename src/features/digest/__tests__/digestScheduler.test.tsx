@@ -6,7 +6,13 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import { setupNotificationHandler } from '@/src/features/notifications/notificationService';
 import type { Subscription } from '@/src/features/subscriptions/types';
-import { cancelDigests, DIGEST_CHANNEL_ID, digestId, scheduleDigests } from '../digestScheduler';
+import {
+  blockDigests,
+  cancelDigests,
+  DIGEST_CHANNEL_ID,
+  digestId,
+  scheduleDigests,
+} from '../digestScheduler';
 import { DEFAULT_DIGEST, normalizeDigest, type DigestSettings } from '../digestSettings';
 import { useDigestSchedule, useOpenLaunchDigest } from '../useDigestSchedule';
 
@@ -84,6 +90,24 @@ describe('scheduleDigests', () => {
 
 describe('scheduleDigests resilience', () => {
   const gym = makeSubscription({ billingCycle: 'Weekly', startDate: localDate(2026, 6, 1) });
+
+  afterEach(() => blockDigests(false));
+
+  it('drops a pass that a sign-out cancels during its initial cleanup', async () => {
+    cancel.mockImplementationOnce(async () => {
+      await cancelDigests(); // sign-out cancels while this pass is still clearing slots
+    });
+    expect(await scheduleDigests([gym], ON, 'USD', { hidden: false, now: NOW })).toBe(0);
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('schedules nothing while a sign-out is in progress, and resumes after sign-in', async () => {
+    blockDigests(true);
+    expect(await scheduleDigests([gym], ON, 'USD', { hidden: false, now: NOW })).toBe(0);
+    expect(schedule).not.toHaveBeenCalled();
+    blockDigests(false);
+    expect(await scheduleDigests([gym], ON, 'USD', { hidden: false, now: NOW })).toBe(4);
+  });
 
   it('keeps scheduling the other weeks when one fails', async () => {
     schedule.mockRejectedValueOnce(new Error('busy'));
@@ -177,6 +201,25 @@ describe('useDigestSchedule', () => {
     (router.navigate as jest.Mock).mockClear();
     await renderHook(() => useOpenLaunchDigest());
     await act(async () => {});
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not open the Calendar if it unmounts while handling a launch tap', async () => {
+    const last = Notifications.getLastNotificationResponseAsync as jest.Mock;
+    last.mockResolvedValueOnce({
+      notification: {
+        request: { content: { data: { type: 'weekly_digest', day: '2026-06-23' } } },
+      },
+    });
+    let finish!: () => void;
+    (Notifications.clearLastNotificationResponseAsync as jest.Mock).mockImplementationOnce(
+      () => new Promise<void>((r) => (finish = r))
+    );
+    (router.navigate as jest.Mock).mockClear();
+    const hook = await renderHook(() => useOpenLaunchDigest());
+    await act(async () => {});
+    await hook.unmount();
+    await act(async () => finish());
     expect(router.navigate).not.toHaveBeenCalled();
   });
 

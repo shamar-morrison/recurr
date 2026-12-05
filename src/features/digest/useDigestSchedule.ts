@@ -6,7 +6,7 @@ import { useAppLock } from '@/src/features/appLock/AppLockProvider';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { openDigestWeek } from '@/src/features/notifications/notificationService';
-import { cancelDigests, DIGEST_TYPE, scheduleDigests } from './digestScheduler';
+import { blockDigests, cancelDigests, DIGEST_TYPE, scheduleDigests } from './digestScheduler';
 
 /**
  * Keeps the next weekly digests scheduled with current figures: on any
@@ -53,6 +53,12 @@ export function useDigestSchedule(): void {
     }
   }, []);
 
+  // A new sign-in lifts the block a sign-out put on scheduling.
+  const uid = user?.uid;
+  useEffect(() => {
+    if (uid) blockDigests(false);
+  }, [uid]);
+
   useEffect(() => {
     void run();
   }, [run, input.signedIn, subs, settings.weeklyDigest, settings.currency, input.hidden]);
@@ -77,6 +83,8 @@ export function useOpenLaunchDigest(): void {
           | undefined;
         if (cancelled || data?.type !== DIGEST_TYPE) return;
         await Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        // Unmounted meanwhile (signing out): don't pull the user back in.
+        if (cancelled) return;
         openDigestWeek(data.day);
       })
       .catch(() => {});

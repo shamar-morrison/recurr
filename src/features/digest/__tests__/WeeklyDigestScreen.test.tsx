@@ -96,12 +96,13 @@ it('keeps the switch usable while a save is still pending offline', async () => 
 });
 
 it('moves the preview on once the summary time passes', async () => {
+  // One minute before the summary, so the day doesn't change in between.
+  jest.setSystemTime(new Date(2026, 5, 21, 17, 59));
   mockDigest = ON;
   await render(<WeeklyDigestScreen />);
   expect(screen.getByTestId('digestPreview')).toHaveTextContent(/Sunday, June 21/);
   await act(async () => {
-    jest.setSystemTime(new Date(2026, 5, 21, 18, 1));
-    jest.advanceTimersByTime(6 * 24 * 3600 * 1000 + 9 * 3600 * 1000);
+    jest.advanceTimersByTime(61 * 1000);
   });
   expect(screen.getByTestId('digestPreview')).toHaveTextContent(/Sunday, June 28/);
 });
