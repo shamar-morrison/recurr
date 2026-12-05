@@ -5,6 +5,7 @@ import { Button } from '@/src/components/ui/Button';
 import { DateInputField } from '@/src/components/ui/DateInputField';
 import { BORDER_RADIUS, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { AttachmentsPanel } from '@/src/features/attachments/components/AttachmentsPanel';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { calendarDay, paymentDay, readDecision, type PaymentEdit } from '../paymentDecisions';
 import type { PaymentDecision } from '../types';
@@ -16,8 +17,11 @@ export function PaymentLogModal({
   onSave,
   onClose,
   formatDate,
+  subscriptionId,
 }: {
   item: PaymentHistoryEntry;
+  /** Given, the charge's receipts are shown and can be added. */
+  subscriptionId?: string;
   expected: PaymentDecision | null;
   onSave: (edit: PaymentEdit) => Promise<void>;
   onClose: () => void;
@@ -101,6 +105,16 @@ export function PaymentLogModal({
         />
         <Text style={{ color: colors.text }}>Paid on</Text>
         <DateInputField value={date} onChange={setDate} formatDate={formatDate} disabled={busy} />
+        {subscriptionId && (
+          <>
+            <Text style={{ color: colors.text }}>Receipts</Text>
+            <AttachmentsPanel
+              subscriptionId={subscriptionId}
+              chargeDate={paymentDay(item.date)}
+              formatDay={formatDate}
+            />
+          </>
+        )}
         {!!error && (
           <Text accessibilityRole="alert" style={{ color: colors.negative }}>
             {error}
