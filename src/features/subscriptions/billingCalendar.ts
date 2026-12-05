@@ -11,20 +11,34 @@ export function validPin(raw: unknown): string | undefined {
   }
 }
 
-/** Put both ends of a trial in the first charge's pinned calendar frame. */
-export function displayTrialStart(sub: Subscription): Date | undefined {
-  if (sub.trialStartedAt == null) return undefined;
-  const start = new Date(sub.trialStartedAt);
-  if (sub.billingStartDay && sub.trialEndsAt != null && sub.trialEndsAt === sub.startDate) {
-    const end = new Date(sub.trialEndsAt);
-    const days = Math.round(
-      (+calendarDay(paymentDay(end)) - +calendarDay(paymentDay(start))) / 86400000
-    );
+type Anchor = Pick<Subscription, 'startDate' | 'billingStartDay'>;
+/** Older rows only pinned their first charge. Their dates were saved at local
+ * midnight: round elapsed days to absorb DST, independent of the reader's zone. */
+function displayDay(sub: Anchor, instant: number | null | undefined, pin?: string) {
+  if (instant == null) return undefined;
+  if (pin) return calendarDay(pin);
+  if (sub.billingStartDay && sub.startDate != null) {
+    const days = Math.round((instant - sub.startDate) / 86400000);
     const pinned = calendarDay(sub.billingStartDay);
-    pinned.setDate(pinned.getDate() - days);
+    pinned.setDate(pinned.getDate() + days);
     return pinned;
   }
-  return calendarDay(paymentDay(start));
+  return calendarDay(paymentDay(new Date(instant)));
+}
+export function displayTrialStart(
+  sub: Anchor & Pick<Subscription, 'trialStartedAt' | 'trialEndsAt' | 'trialStartDay'>
+) {
+  return displayDay(
+    sub.trialEndsAt === sub.startDate ? sub : {},
+    sub.trialStartedAt,
+    sub.trialStartDay
+  );
+}
+export function displayEndDay(sub: Anchor & Pick<Subscription, 'endDate' | 'billingEndDay'>) {
+  return displayDay(sub, sub.endDate, sub.billingEndDay);
+}
+export function displayPriorEnd(sub: Subscription) {
+  return displayDay(sub, sub.endDateBeforeCancel, sub.endDayBeforeCancel);
 }
 
 /** Keep the original instant when the editor still displays its original day. */

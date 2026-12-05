@@ -9,6 +9,7 @@ import {
 } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from './paymentDecisions';
+import { displayEndDay, displayTrialStart } from './billingCalendar';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -329,8 +330,8 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
   // Is another charge due? Not while paused or archived, not when the next
   // charge falls after the end date (cancelled or ended), and not for a
   // one-time payment already made.
-  const beyondEnd =
-    typeof sub.endDate === 'number' && next.getTime() > midnight(new Date(sub.endDate)).getTime();
+  const end = displayEndDay(sub);
+  const beyondEnd = end !== undefined && next > end;
   const hasUpcomingCharge =
     status === 'Active' &&
     !beyondEnd &&
@@ -353,7 +354,7 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     status,
     isOnTrial: getTrialInfo(sub, now)?.active ?? false,
     hasUpcomingCharge,
-    endDate: sub.endDate,
+    endDate: end?.getTime(),
     cancelledAt: sub.cancelledAt ?? null,
   };
 }
@@ -380,15 +381,25 @@ export interface TrialInfo {
  * One-time payments never have trials.
  */
 export function getTrialInfo(
-  sub: Pick<Subscription, 'trialEndsAt' | 'trialStartedAt' | 'billingCycle'>,
+  sub: Pick<
+    Subscription,
+    | 'trialEndsAt'
+    | 'trialStartedAt'
+    | 'billingCycle'
+    | 'trialStartDay'
+    | 'billingStartDay'
+    | 'startDate'
+  >,
   now: Date = new Date()
 ): TrialInfo | null {
   if (typeof sub.trialEndsAt !== 'number' || sub.billingCycle === 'One-Time') return null;
 
-  const endsAt = new Date(sub.trialEndsAt);
+  const endsAt =
+    sub.billingStartDay && sub.startDate === sub.trialEndsAt
+      ? calendarDay(sub.billingStartDay)
+      : new Date(sub.trialEndsAt);
   endsAt.setHours(0, 0, 0, 0);
-  const startedAt = typeof sub.trialStartedAt === 'number' ? new Date(sub.trialStartedAt) : null;
-  startedAt?.setHours(0, 0, 0, 0);
+  const startedAt = displayTrialStart(sub) ?? null;
 
   const untilEnd = diffDays(now, endsAt);
   const totalDays = startedAt ? Math.max(1, diffDays(startedAt, endsAt)) : null;
@@ -456,7 +467,8 @@ type BillingSchedule = Pick<
 /** Half-open ranges of charge indices that fell in a subscribed period. */
 function* billableRanges(sub: BillingSchedule, anchor: Date, limit: number) {
   const countThrough = (day: Date) => chargesOnOrBefore(anchor, sub.billingCycle, day);
-  if (typeof sub.endDate === 'number') limit = Math.min(limit, countThrough(new Date(sub.endDate)));
+  const end = displayEndDay(sub);
+  if (end) limit = Math.min(limit, countThrough(end));
   let start = unpaidLeadingCharges(sub, anchor);
   // Gaps are stored oldest first. Keep both boundary days billable.
   for (const gap of sub.billingGaps ?? []) {

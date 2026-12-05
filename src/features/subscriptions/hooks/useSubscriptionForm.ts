@@ -29,7 +29,7 @@ import { priceChangeOptions as getPriceChangeOptions } from '@/src/features/subs
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { getDefaultPriceInCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from '../paymentDecisions';
-import { displayTrialStart, editedInstant } from '../billingCalendar';
+import { displayEndDay, displayTrialStart, editedInstant } from '../billingCalendar';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -143,7 +143,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
           : normalizeToMidnight(new Date(existing.startDate))
         : normalizeToMidnight(new Date())
     );
-    setEndDate(existing.endDate ? normalizeToMidnight(new Date(existing.endDate)) : null);
+    setEndDate(displayEndDay(existing) ?? null);
     setPaymentMethod(existing.paymentMethod);
 
     // Validate reminderDays against allowed options
@@ -190,7 +190,10 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
         originalTrialStart ? paymentDay(originalTrialStart) : undefined
       )
     : null;
-  const endToSave = endDate ? editedInstant(endDate, existing?.endDate) : undefined;
+  const originalEnd = existing && displayEndDay(existing);
+  const endToSave = endDate
+    ? editedInstant(endDate, existing?.endDate, originalEnd ? paymentDay(originalEnd) : undefined)
+    : undefined;
 
   const setReminderDays = useCallback((days: ReminderDays) => {
     setReminderDaysState(days);

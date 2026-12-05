@@ -6,6 +6,8 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { Subscription, SubscriptionListItem } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
+import { displayEndDay, displayPriorEnd } from './billingCalendar';
+import { paymentDay } from './paymentDecisions';
 
 function midnight(date: Date | number): Date {
   const d = new Date(date);
@@ -36,9 +38,8 @@ export function cancellationEndDate(sub: Subscription, now: Date = new Date()): 
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     end = dayBefore(nextBillingDate(tomorrow, sub.billingCycle, billingAnchor(sub)));
   }
-  if (typeof sub.endDate === 'number' && midnight(sub.endDate).getTime() < end.getTime()) {
-    return midnight(sub.endDate);
-  }
+  const cutoff = displayEndDay(sub);
+  if (cutoff && cutoff < end) return cutoff;
   return end;
 }
 
@@ -50,7 +51,7 @@ export type CancellationState =
 /** Active, cancelled but still within the paid period, or ended. */
 export function cancellationState(sub: Subscription, now: Date = new Date()): CancellationState {
   if (typeof sub.endDate !== 'number') return { kind: 'active' };
-  const end = midnight(sub.endDate);
+  const end = displayEndDay(sub)!;
   if (end.getTime() < midnight(now).getTime()) return { kind: 'ended', endedOn: end };
   return sub.cancelledAt ? { kind: 'cancelled', accessUntil: end } : { kind: 'active' };
 }
@@ -67,6 +68,7 @@ export function cancelFields(sub: Subscription, now: Date = new Date()) {
     endDate: cancellationEndDate(sub, now).getTime(),
     cancelledAt: now.getTime(),
     endDateBeforeCancel: sub.endDate ?? null,
+    billingEndDay: undefined,
   };
 }
 
@@ -74,6 +76,7 @@ export function cancelFields(sub: Subscription, now: Date = new Date()) {
 export function undoCancelFields(sub: Subscription) {
   return {
     endDate: sub.endDateBeforeCancel ?? undefined,
+    billingEndDay: sub.endDayBeforeCancel,
     cancelledAt: null,
     endDateBeforeCancel: null,
   };
@@ -83,7 +86,7 @@ export function undoCancelFields(sub: Subscription) {
 export function resubscribeFields(sub: Subscription, now: Date = new Date()) {
   const gaps = sub.billingGaps ?? [];
   const resumedOn = midnight(now).getTime();
-  const endedOn = typeof sub.endDate === 'number' ? midnight(sub.endDate).getTime() : null;
+  const endedOn = displayEndDay(sub)?.getTime() ?? null;
   return {
     endDate: undefined,
     cancelledAt: null,
@@ -99,9 +102,10 @@ export function resubscribeFields(sub: Subscription, now: Date = new Date()) {
  */
 export function savingsSinceCancellation(sub: Subscription, now: Date = new Date()): number {
   if (!sub.cancelledAt || typeof sub.endDate !== 'number') return 0;
-  const end = midnight(sub.endDate).getTime();
+  const end = displayEndDay(sub)!.getTime();
+  const prior = displayPriorEnd(sub);
   const wouldHave = generatePaymentHistory(
-    { ...sub, endDate: sub.endDateBeforeCancel ?? undefined },
+    { ...sub, endDate: prior?.getTime(), billingEndDay: prior ? paymentDay(prior) : undefined },
     { now, futureCount: 0, maxPastCount: 10000 }
   );
   return wouldHave

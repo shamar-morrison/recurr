@@ -12,6 +12,7 @@ import {
   upsertSubscription,
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import type { Subscription } from '@/src/features/subscriptions/types';
+import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
 
 /**
  * Notifications are one-shot: once a reminder fires, nothing schedules the
@@ -54,7 +55,8 @@ export async function topUpReminders(
     if (s.id.startsWith('local_') || s.pendingSync === true) return false;
     if (s.status !== 'Active' || s.isArchived || s.cancelledAt) return false;
     if (!s.reminderDays || s.reminderDays <= 0) return false;
-    if (typeof s.endDate === 'number' && s.endDate < now) return false;
+    const end = displayEndDay(s);
+    if (end && +end < new Date(now).setHours(0, 0, 0, 0)) return false;
     if (typeof s.snoozedUntil === 'number') return s.snoozedUntil <= now; // expired snooze
     return !s.notificationId || !pendingIds.has(s.notificationId);
   };
@@ -111,14 +113,8 @@ export async function topUpReminders(
           await cancelNotification(notificationId);
           throw error;
         }
-        // Local saves can fail silently. If the row doesn't hold the new id,
-        // the next pass would schedule another: cancel this one instead.
-        const stored = await getSubscription(fresh.userId, fresh.id);
-        if (stored?.notificationId !== notificationId) {
-          console.warn('[reminders] topUp: new reminder id was not saved; cancelling', fresh.id);
-          await cancelNotification(notificationId);
-          return;
-        }
+        // A successful upsert attached the handle locally or on the server.
+        // A stale cache read after a cloud commit must not undo that attachment.
         if (current.notificationId && current.notificationId !== notificationId) {
           await cancelNotification(current.notificationId);
         }

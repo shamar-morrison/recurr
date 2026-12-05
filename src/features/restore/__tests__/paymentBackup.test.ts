@@ -58,3 +58,19 @@ it('restores a same-day trial when the stored instant appears a day later than i
   expect(parsed.rows[0].sub.trialStartedAt).toBe(localDate(2024, 3, 31));
   expect(previewBackup(parsed, [sub], [])[0].verdict).toBe('identical');
 });
+it('round-trips a trial exported across zones with different DST rules', () => {
+  // Both were midnight in La Paz (UTC-4). In the suite's New York zone
+  // only the March 1 instant falls on the previous calendar day.
+  const start = Date.parse('2024-03-01T00:00:00-04:00'),
+    end = Date.parse('2024-03-31T00:00:00-04:00');
+  const sub = makeSubscription({
+    startDate: end,
+    trialEndsAt: end,
+    trialStartedAt: start,
+    billingStartDay: '2024-03-31',
+  });
+  const parsed = parseBackup(generateCSV([sub], 'system', true));
+  expect(parsed.errors).toEqual([]);
+  expect(parsed.rows[0].sub.trialStartedAt).toBe(localDate(2024, 3, 1));
+  expect(previewBackup(parsed, [sub], [])[0].verdict).toBe('identical');
+});

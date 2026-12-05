@@ -64,6 +64,9 @@ export type Subscription = {
   startDate?: number;
   /** Calendar anchor pinned on the first payment log; moving time zones must not move the occurrence. */
   billingStartDay?: string;
+  billingEndDay?: string;
+  trialStartDay?: string;
+  endDayBeforeCancel?: string;
   endDate?: number;
   paymentMethod?: PaymentMethod;
   notes?: string;

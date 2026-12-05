@@ -74,6 +74,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
 
 type RouteParams = {
   id: string;
@@ -706,7 +707,7 @@ export default function SubscriptionDetailsScreen() {
                   iconColor="#EF4444"
                   iconBg="#FEE2E2"
                   label="End date"
-                  value={formatDate(new Date(subscription.endDate))}
+                  value={formatDate(displayEndDay(subscription)!)}
                 />
               </>
             )}

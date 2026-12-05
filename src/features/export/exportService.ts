@@ -3,7 +3,11 @@ import * as Sharing from 'expo-sharing';
 
 import { DateFormatId, formatDate as formatDateBase } from '@/src/constants/dateFormats';
 import { Subscription } from '@/src/features/subscriptions/types';
-import { displayTrialStart } from '@/src/features/subscriptions/billingCalendar';
+import {
+  displayTrialStart,
+  displayEndDay,
+  displayPriorEnd,
+} from '@/src/features/subscriptions/billingCalendar';
 
 /**
  * Formats a timestamp to a date string using the user's preferred format.
@@ -117,7 +121,7 @@ export function generateCSV(
           ? sub.billingStartDay
           : formatTimestamp(sub.startDate, dateFormat)
       ),
-      escapeCSV(formatTimestamp(sub.endDate, dateFormat)),
+      escapeCSV(formatTimestamp(backup ? displayEndDay(sub)?.getTime() : sub.endDate, dateFormat)),
       escapeCSV(sub.paymentMethod ?? ''),
       escapeCSV(sub.notes ?? ''),
       escapeCSV(sub.isArchived || sub.status === 'Archived' ? 'Yes' : 'No'),
@@ -155,7 +159,7 @@ export function generateCSV(
             withLogs ? 3 : 2,
             sub.status,
             sub.creationDay ?? day(sub.createdAt),
-            sub.endDateBeforeCancel == null ? '' : day(sub.endDateBeforeCancel),
+            sub.endDateBeforeCancel == null ? '' : day(+displayPriorEnd(sub)!),
             JSON.stringify((sub.priceHistory ?? []).map((p) => ({ ...p, until: day(p.until) }))),
             JSON.stringify(
               (sub.billingGaps ?? []).map((g) => ({

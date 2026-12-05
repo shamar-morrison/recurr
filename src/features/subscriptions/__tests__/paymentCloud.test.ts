@@ -1,35 +1,42 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { makeSubscription, localDate } from '@/src/test-utils/makeSubscription';
-import { getSubscription, savePaymentDecision, upsertSubscription } from '../subscriptionsRepo';
-import type { PaymentEdit } from '../paymentDecisions';
+import {
+  getSubscription,
+  savePaymentDecision,
+  upsertSubscription,
+  retryPendingSyncs,
+  replaceSavedReminder,
+} from '../subscriptionsRepo';
+import { paymentDay, type PaymentEdit } from '../paymentDecisions';
 import type { Subscription } from '../types';
 
 const mockRecords = new Map<string, Subscription>();
 let mockOnline = true;
+let mockBeforeTx: (() => Promise<void>) | undefined;
 jest.mock('@/src/lib/firebase', () => ({
   isFirebaseConfigured: () => true,
   firestore: {},
   getFirebaseAuth: () => ({ currentUser: { uid: 'user-1' } }),
 }));
 jest.mock('firebase/firestore', () => ({
-  doc: (_: unknown, ...parts: string[]) => parts.join('/'),
+  doc: (_: unknown, ...parts: string[]) => ({ id: parts.at(-1), path: parts.join('/') }),
   collection: jest.fn(),
   deleteField: () => null,
-  addDoc: async (_: unknown, value: Subscription) => {
-    if (!mockOnline) throw Error('offline');
-    mockRecords.set('users/user-1/subscriptions/promoted', value);
-    return { id: 'promoted' };
-  },
   runTransaction: async (_: unknown, body: (tx: unknown) => Promise<unknown>) => {
     if (!mockOnline) throw Error('offline');
+    if (mockBeforeTx) {
+      const gate = mockBeforeTx;
+      mockBeforeTx = undefined;
+      await gate();
+    }
     return body({
-      get: async (key: string) => ({
+      get: async ({ path: key }: { path: string }) => ({
         exists: () => mockRecords.has(key),
         data: () => mockRecords.get(key),
       }),
-      set: (key: string, fields: Partial<Subscription>) =>
-        Object.assign(mockRecords.get(key)!, fields),
-      update: (key: string, fields: Record<string, unknown>) => {
+      set: ({ path: key }: { path: string }, fields: Partial<Subscription>) =>
+        mockRecords.set(key, { ...mockRecords.get(key), ...fields } as Subscription),
+      update: ({ path: key }: { path: string }, fields: Record<string, unknown>) => {
         const row = mockRecords.get(key)!;
         for (const [field, value] of Object.entries(fields)) {
           if (field.startsWith('paymentLogs.')) {
@@ -57,8 +64,8 @@ it('promotes an offline-created log once, preserves a remote edit on another day
   await savePaymentDecision('user-1', 'local_a', edit);
   mockOnline = true;
   const synced = await upsertSubscription('user-1', original);
-  const server = mockRecords.get('users/user-1/subscriptions/promoted')!;
-  expect(synced.id).toBe('promoted');
+  const server = mockRecords.get(`users/user-1/subscriptions/${synced.id}`)!;
+  expect(synced.id.startsWith('local_')).toBe(false);
   expect(server.paymentLogs?.[edit.due]).toEqual(edit.next);
   server.paymentLogs!['2024-02-01'] = { status: 'skipped', recordedAt: 15 };
   await savePaymentDecision('user-1', 'local_a', edit); // retry via the old route
@@ -71,6 +78,69 @@ it('promotes an offline-created log once, preserves a remote edit on another day
   await savePaymentDecision('user-1', synced.id, { ...edit, expected: edit.next, next: null });
   expect(server.paymentLogs).toEqual({ '2024-02-01': { status: 'skipped', recordedAt: 15 } });
   expect(mockRecords.size).toBe(1);
+});
+
+it('returns a committed create after a disk failure and reuses its cloud ID on retry', async () => {
+  mockOnline = true;
+  mockRecords.clear();
+  await AsyncStorage.clear();
+  const orig = AsyncStorage.setItem as jest.Mock;
+  const write = orig.getMockImplementation()!;
+  orig.mockImplementationOnce(write).mockRejectedValueOnce(Error('disk full'));
+  const sub = makeSubscription({ id: 'local_disk' });
+  const saved = await upsertSubscription(sub.userId, sub);
+  expect(mockRecords.size).toBe(1);
+  expect(saved.id.startsWith('local_')).toBe(false);
+  const pending = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
+  expect(pending[0]).toMatchObject({ id: sub.id, pendingSync: true });
+  const [retry] = await retryPendingSyncs(sub.userId, pending);
+  expect(retry.subscription.id).toBe(saved.id);
+  expect(mockRecords.size).toBe(1);
+  expect(
+    JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!).map(
+      (r: Subscription) => r.id
+    )
+  ).toEqual([saved.id]);
+});
+
+it('revalidates a queued metadata retry after a foreground schedule edit commits', async () => {
+  mockOnline = true;
+  const sub = makeSubscription({ id: 'race', billingDay: 1, startDate: localDate(2024, 1, 1) });
+  const pending = { ...sub, pendingSync: true, pendingScheduleChange: false };
+  mockRecords.set('users/user-1/subscriptions/race', sub);
+  await AsyncStorage.setItem('subscriptions:v1:user-1', JSON.stringify([pending]));
+  let started!: () => void, release!: () => void;
+  const waiting = new Promise<void>((r) => {
+    started = r;
+  });
+  mockBeforeTx = () =>
+    new Promise<void>((r) => {
+      release = r;
+      started();
+    });
+  const foreground = upsertSubscription(sub.userId, {
+    ...pending,
+    startDate: localDate(2024, 1, 8),
+    billingDay: 8,
+  });
+  await waiting;
+  const retry = retryPendingSyncs(sub.userId, [pending]);
+  release();
+  await foreground;
+  expect(await retry).toEqual([]);
+  expect(mockRecords.get('users/user-1/subscriptions/race')?.billingDay).toBe(8);
+});
+
+it('rejects a stale trial reminder when today was logged after scheduling', async () => {
+  mockOnline = true;
+  const saved = makeSubscription({ id: 'trial' });
+  const today = paymentDay(new Date());
+  mockRecords.set('users/user-1/subscriptions/trial', {
+    ...saved,
+    paymentLogs: { [today]: { status: 'skipped', recordedAt: Date.now() } },
+  });
+  await expect(replaceSavedReminder(saved, 'stale')).rejects.toThrow('Reminder settings changed');
+  expect(mockRecords.get('users/user-1/subscriptions/trial')?.notificationId).not.toBe('stale');
 });
 
 it('serializes offline cache changes for different rows in the same account', async () => {

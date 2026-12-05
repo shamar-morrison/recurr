@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  addDoc,
   collection,
   deleteDoc,
   deleteField,
@@ -29,7 +28,7 @@ import {
   type PaymentEdit,
 } from './paymentDecisions';
 import { isScheduledCharge, displacedPayment } from './subscriptionsUtils';
-import { validPin } from './billingCalendar';
+import { validPin, displayEndDay, displayTrialStart, displayPriorEnd } from './billingCalendar';
 
 const STORAGE_KEY_PREFIX = 'subscriptions:v1:';
 
@@ -95,6 +94,9 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     notes: typeof r.notes === 'string' ? r.notes : undefined,
     startDate: typeof r.startDate === 'number' ? r.startDate : undefined,
     billingStartDay: validPin(r.billingStartDay),
+    billingEndDay: validPin(r.billingEndDay),
+    trialStartDay: validPin(r.trialStartDay),
+    endDayBeforeCancel: validPin(r.endDayBeforeCancel),
     endDate: typeof r.endDate === 'number' ? r.endDate : undefined,
     paymentMethod:
       typeof r.paymentMethod === 'string'
@@ -148,6 +150,12 @@ async function readLocal(userId: string) {
   return (await readCache(userId)).rows;
 }
 
+// Optional input to cloud reads only. Cache mutations and backups still require
+// a fully readable account array, so they cannot replace a damaged root.
+async function readForDisplay(userId: string) {
+  return readLocal(userId).catch((): Subscription[] => []);
+}
+
 /** Only hold the account lock for the actual local read/modify/write, not
  * while waiting on Firestore or the notification scheduler. */
 function mutateLocal(userId: string, change: (rows: Subscription[]) => Subscription[]) {
@@ -178,6 +186,9 @@ function scheduleOf(sub: Subscription) {
     startDate: sub.startDate,
     endDate: sub.endDate,
     billingStartDay: sub.billingStartDay,
+    billingEndDay: sub.billingEndDay,
+    trialStartDay: sub.trialStartDay,
+    endDayBeforeCancel: sub.endDayBeforeCancel,
     creationDay: sub.creationDay,
     trialStartedAt: sub.trialStartedAt,
     trialEndsAt: sub.trialEndsAt,
@@ -204,6 +215,9 @@ function mapDocToSubscription(
     notes: typeof data.notes === 'string' ? data.notes : undefined,
     startDate: typeof data.startDate === 'number' ? data.startDate : undefined,
     billingStartDay: validPin(data.billingStartDay),
+    billingEndDay: validPin(data.billingEndDay),
+    trialStartDay: validPin(data.trialStartDay),
+    endDayBeforeCancel: validPin(data.endDayBeforeCancel),
     endDate: typeof data.endDate === 'number' ? data.endDate : undefined,
     paymentMethod:
       typeof data.paymentMethod === 'string'
@@ -254,6 +268,12 @@ export async function listForBackup(userId: string): Promise<Subscription[]> {
 export async function listSubscriptions(userId: string): Promise<Subscription[]> {
   if (!userId) return [];
 
+  // Queue refreshes separately from mutations: C must not mistake a cache
+  // write from refresh B for a user edit, nor let a slower B replace C.
+  return inLocalQueue(`refresh/${userId}`, () => refreshList(userId));
+}
+
+async function refreshList(userId: string): Promise<Subscription[]> {
   if (!isFirebaseConfigured()) {
     console.log('[subscriptions] Firebase not configured; using local store');
     const local = await readLocal(userId);
@@ -266,7 +286,7 @@ export async function listSubscriptions(userId: string): Promise<Subscription[]>
     console.log('[subscriptions] listSubscriptions from Firestore', { userId });
     const subsCol = collection(firestore, 'users', userId, 'subscriptions');
 
-    const before = new Map((await readLocal(userId)).map((s) => [s.id, JSON.stringify(s)]));
+    const before = new Map((await readForDisplay(userId)).map((s) => [s.id, JSON.stringify(s)]));
     const q = query(
       subsCol,
       where('isArchived', '!=', true),
@@ -275,24 +295,38 @@ export async function listSubscriptions(userId: string): Promise<Subscription[]>
     );
 
     const snap = await getDocs(q);
-    const out: Subscription[] = snap.docs.map((d) =>
-      mapDocToSubscription(d.id, userId, d.data() as Record<string, unknown>)
-    );
+    const out: Subscription[] = [];
+    const damaged = new Set<string>();
+    for (const d of snap.docs) {
+      try {
+        out.push(mapDocToSubscription(d.id, userId, d.data()));
+      } catch {
+        damaged.add(d.id);
+        console.warn('[subscriptions] skipping unreadable server record', d.id);
+      }
+    }
 
     // Don't clobber locally-newer rows whose Firestore write is still pending:
     // the server snapshot is stale for these, so keep the local version.
-    const merged = await mutateLocal(userId, (local) => {
+    const reconcile = (local: Subscription[]) => {
       const byId = new Map(out.map((s) => [s.id, s]));
       const currentIds = new Set(local.map((s) => s.id));
       for (const id of before.keys()) if (!currentIds.has(id)) byId.delete(id);
       for (const s of local)
-        if (s.pendingSync || before.get(s.id) !== JSON.stringify(s)) byId.set(s.id, s);
+        if (s.pendingSync || damaged.has(s.id) || before.get(s.id) !== JSON.stringify(s))
+          byId.set(s.id, s);
+      for (const s of out) if (s.localOriginId) byId.delete(s.localOriginId);
       return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt);
-    });
+    };
+    const merged = await mutateLocal(userId, reconcile).catch(() =>
+      readLocal(userId)
+        .then(reconcile)
+        .catch(() => out)
+    );
     return merged.filter((s) => !s.isArchived);
   } catch (e) {
     console.log('[subscriptions] listSubscriptions Firestore failed -> fallback local', e);
-    const local = await readLocal(userId);
+    const local = await readForDisplay(userId);
     return local
       .filter((s) => !s.isArchived)
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
@@ -314,19 +348,19 @@ export async function getSubscription(
     const d = await getDoc(doc(firestore, 'users', userId, 'subscriptions', subscriptionId));
     if (!d.exists()) {
       // No remote doc — may be an offline-created local_ row not yet synced.
-      const localOnly = await readLocal(userId);
+      const localOnly = await readForDisplay(userId);
       return localOnly.find((s) => s.id === subscriptionId) ?? null;
     }
 
     const remote = mapDocToSubscription(d.id, userId, d.data() as Record<string, unknown>);
     // Prefer a locally-pending (newer, unsynced) version over stale server data.
-    const local = await readLocal(userId);
+    const local = await readForDisplay(userId);
     const pending = local.find((s) => s.id === subscriptionId && s.pendingSync === true);
     return pending ?? remote;
   } catch (e) {
     console.log('[subscriptions] getSubscription failed', e);
     // Fallback to local
-    const local = await readLocal(userId);
+    const local = await readForDisplay(userId);
     return local.find((s) => s.id === subscriptionId) ?? null;
   }
 }
@@ -482,7 +516,9 @@ export function savePaymentDecision(
         });
       return result;
     });
-    await cacheRow(uid, saved);
+    await cacheRow(uid, saved).catch(() =>
+      console.warn('[subscriptions] payment saved remotely; cache refresh needed')
+    );
     return saved;
   });
 }
@@ -550,6 +586,30 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
   };
 
   if (input.preserveSchedule && existing) Object.assign(sub, scheduleOf(existing));
+  const pinned = (
+    ts: number | null | undefined,
+    oldTs: number | null | undefined,
+    oldDay: Date | undefined
+  ) => (ts == null ? undefined : paymentDay(ts === oldTs && oldDay ? oldDay : new Date(ts)));
+  sub.billingEndDay = pinned(sub.endDate, existing?.endDate, existing && displayEndDay(existing));
+  sub.trialStartDay = pinned(
+    sub.trialStartedAt,
+    existing?.trialStartedAt,
+    existing && displayTrialStart(existing)
+  );
+  sub.endDayBeforeCancel = pinned(
+    sub.endDateBeforeCancel,
+    existing?.endDateBeforeCancel,
+    existing && displayPriorEnd(existing)
+  );
+  if (existing?.endDate != null && sub.cancelledAt && sub.endDateBeforeCancel === existing.endDate)
+    sub.endDayBeforeCancel = paymentDay(displayEndDay(existing)!);
+  if (
+    existing?.endDateBeforeCancel != null &&
+    !sub.cancelledAt &&
+    sub.endDate === existing.endDateBeforeCancel
+  )
+    sub.billingEndDay = paymentDay(displayPriorEnd(existing)!);
   const scheduleChanged =
     !input.preserveSchedule &&
     (!existing ||
@@ -569,7 +629,13 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
     const displaced = displacedPayment(sub);
     if (displaced) throw new Error(`Schedule conflicts with the logged charge on ${displaced}.`);
   }
-  if (localOnly) await cacheRow(userId, sub);
+  if (localOnly)
+    await cacheRow(
+      userId,
+      isFirebaseConfigured()
+        ? { ...sub, pendingSync: true, pendingScheduleChange: writeSchedule }
+        : sub
+    );
 
   if (!isFirebaseConfigured()) {
     console.log('[subscriptions] upsertSubscription local-only', { userId, id: sub.id });
@@ -582,8 +648,10 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
     const isLocal = sub.id.startsWith('local_');
 
     if (isLocal) {
-      const subsCol = collection(firestore, 'users', userId, 'subscriptions');
-      const docRef = await addDoc(subsCol, {
+      // Stable across restarts even if the app lost power between committing
+      // the create and replacing the staged local row in AsyncStorage.
+      const docRef = doc(firestore, 'users', userId, 'subscriptions', `synced_${sub.id}`);
+      const fields = {
         serviceName: sub.serviceName,
         category: sub.category,
         amount: sub.amount,
@@ -593,6 +661,9 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         notes: sub.notes ?? null,
         startDate: sub.startDate ?? null,
         ...(sub.billingStartDay && { billingStartDay: sub.billingStartDay }),
+        ...(sub.billingEndDay && { billingEndDay: sub.billingEndDay }),
+        ...(sub.trialStartDay && { trialStartDay: sub.trialStartDay }),
+        ...(sub.endDayBeforeCancel && { endDayBeforeCancel: sub.endDayBeforeCancel }),
         ...(sub.endDate !== undefined && { endDate: sub.endDate }),
         paymentMethod: sub.paymentMethod ?? null,
         isArchived: sub.status === 'Archived',
@@ -612,16 +683,28 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         ...(sub.paymentLogs && { paymentLogs: sub.paymentLogs }),
         ...(sub.creationDay && { creationDay: sub.creationDay }),
         updatedAt: now,
+      };
+      const prior = await runTransaction(firestore, async (tx) => {
+        const snap = await tx.get(docRef);
+        if (snap.exists()) {
+          if (snap.data().localOriginId !== sub.id)
+            throw new PromotionConflict('Subscription identity conflict.');
+          return mapDocToSubscription(docRef.id, userId, snap.data());
+        }
+        tx.set(docRef, fields);
+        return null;
       });
 
       const saved: Subscription = { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now };
       // local_ -> real-id transition: re-key notifications to the real id
       // and drop the ghost row (see rekeySyncedRowNotifications).
-      let finalSaved = saved;
-      try {
-        finalSaved = await rekeySyncedRowNotifications(userId, docRef.id, sub, saved);
-      } catch (e) {
-        console.log('[subscriptions] rekey after sync failed, keeping synced row', e);
+      let finalSaved = prior ?? saved;
+      if (!prior) {
+        try {
+          finalSaved = await rekeySyncedRowNotifications(userId, docRef.id, sub, saved);
+        } catch (e) {
+          console.log('[subscriptions] rekey after sync failed, keeping synced row', e);
+        }
       }
       committed = finalSaved;
     } else {
@@ -666,6 +749,9 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
               startDate: sub.startDate ?? null,
               endDate: sub.endDate ?? deleteField(),
               billingStartDay: sub.billingStartDay ?? deleteField(),
+              billingEndDay: sub.billingEndDay ?? deleteField(),
+              trialStartDay: sub.trialStartDay ?? deleteField(),
+              endDayBeforeCancel: sub.endDayBeforeCancel ?? deleteField(),
             },
             { merge: true }
           );
@@ -674,6 +760,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
       });
     }
   } catch (e) {
+    if (e instanceof PromotionConflict) throw e;
     if (e instanceof ScheduleConflict) {
       await mutateLocal(userId, (rows) =>
         e.fresh ? mergeLocal(rows, e.fresh) : rows.filter((s) => s.id !== sub.id)
@@ -696,7 +783,9 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
     return pending;
   }
   // A cache error after successful promotion is not a failed cloud create.
-  await cacheRow(userId, committed, sub.id === committed.id ? undefined : sub.id);
+  await cacheRow(userId, committed, sub.id === committed.id ? undefined : sub.id).catch(() =>
+    console.warn('[subscriptions] subscription saved remotely; cache refresh needed', committed.id)
+  );
   return committed;
 }
 
@@ -704,11 +793,21 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
  * or another edit may have landed while the permission prompt was open. */
 export function replaceSavedReminder(saved: Subscription, notificationId: string | null) {
   const { userId, id } = saved;
-  const verify = (row: { updatedAt?: number; notificationId?: string | null } | undefined) => {
+  const today = paymentDay(new Date());
+  const verify = (
+    row:
+      | {
+          updatedAt?: number;
+          notificationId?: string | null;
+          paymentLogs?: Subscription['paymentLogs'];
+        }
+      | undefined
+  ) => {
     if (
       !row ||
       row.updatedAt !== saved.updatedAt ||
-      (row.notificationId ?? null) !== (saved.notificationId ?? null)
+      (row.notificationId ?? null) !== (saved.notificationId ?? null) ||
+      Boolean(row.paymentLogs?.[today]) !== Boolean(saved.paymentLogs?.[today])
     )
       throw new Error('Reminder settings changed.');
   };
@@ -734,6 +833,7 @@ export function replaceSavedReminder(saved: Subscription, notificationId: string
   });
 }
 
+class PromotionConflict extends Error {}
 class ScheduleConflict extends Error {
   constructor(
     readonly fresh: Subscription | null,
@@ -757,31 +857,39 @@ export async function retryPendingSyncs(
   userId: string,
   subs: Subscription[]
 ): Promise<{ originalId: string; subscription: Subscription }[]> {
-  const pending = subs.filter((s) => s.pendingSync === true && !retryInflight.has(s.id));
+  const pending = subs.filter(
+    (s) => s.pendingSync === true && !retryInflight.has(`${userId}/${s.id}`)
+  );
   if (pending.length === 0) return [];
   console.log('[subscriptions] retryPendingSyncs', { count: pending.length });
   const settled = await Promise.allSettled(
     pending.map(async (s) => {
-      if (retryInflight.has(s.id)) return null;
-      retryInflight.add(s.id);
+      const key = `${userId}/${s.id}`;
+      if (retryInflight.has(key)) return null;
+      retryInflight.add(key);
       try {
         // The snapshot may be stale (an edit may have landed after the sweep
         // listed it). Only retry when this is still the current local version
         // still flagged pending — otherwise skip rather than clobber newer
         // data (or resurrect a deleted row) with a stale write.
-        const current = await getSubscription(userId, s.id);
-        if (
-          !current ||
-          current.pendingSync !== true ||
-          (current.updatedAt ?? 0) !== (s.updatedAt ?? 0)
-        ) {
-          console.log('[subscriptions] retryPendingSyncs skipping stale snapshot', { id: s.id });
-          return null;
-        }
-        const synced = await upsertSubscription(userId, { ...s, pendingSync: undefined });
-        return { originalId: s.id, subscription: synced };
+        return await inLocalQueue(`row/${userId}/${s.id}`, async () => {
+          const current = (await readLocal(userId)).find((row) => row.id === s.id);
+          if (
+            !current ||
+            current.pendingSync !== true ||
+            (current.updatedAt ?? 0) !== (s.updatedAt ?? 0)
+          ) {
+            console.log('[subscriptions] retryPendingSyncs skipping stale snapshot', { id: s.id });
+            return null;
+          }
+          const synced = await upsertRow(userId, {
+            ...current,
+            preserveSchedule: current.pendingScheduleChange === false,
+          });
+          return { originalId: s.id, subscription: synced };
+        });
       } finally {
-        retryInflight.delete(s.id);
+        retryInflight.delete(key);
       }
     })
   );

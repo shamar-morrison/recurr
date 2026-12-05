@@ -66,6 +66,16 @@ it('keeps the original local billing day when the underlying instant falls on an
   expect(isScheduledCharge(shifted, date(3, 31))).toBe(true);
   expect(calculateTotalSpent(shifted, date(4, 2))).toBe(9);
 });
+it('keeps the final pinned charge inclusive after a Tokyo-to-US time-zone change', () => {
+  const sub = makeSubscription({
+    startDate: Date.parse('2024-01-01T00:00:00+09:00'),
+    billingStartDay: '2024-01-01',
+    endDate: Date.parse('2024-04-01T00:00:00+09:00'),
+  });
+  expect(isScheduledCharge(sub, date(4, 1))).toBe(true);
+  expect(toListItem(sub, date(4, 1)).hasUpcomingCharge).toBe(true);
+  expect(isScheduledCharge(sub, date(5, 1))).toBe(false);
+});
 it('omits a one-time charge in an unpaid gap from the generated history', () => {
   const sub = makeSubscription({
     billingCycle: 'One-Time',

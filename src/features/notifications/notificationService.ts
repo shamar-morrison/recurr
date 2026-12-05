@@ -17,6 +17,7 @@ import {
 import { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
+import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
 
 // Configure notification handling behavior
 Notifications.setNotificationHandler({
@@ -325,7 +326,7 @@ function planReminder(
   }
 
   // Never remind about a charge after the end date (cancelled or ended).
-  const endsAt = typeof subscription.endDate === 'number' ? new Date(subscription.endDate) : null;
+  const endsAt = displayEndDay(subscription) ?? null;
   endsAt?.setHours(0, 0, 0, 0);
   const afterEnd = (date: Date) => endsAt !== null && date.getTime() > endsAt.getTime();
   if (afterEnd(billingDate)) return null;
@@ -921,7 +922,8 @@ export async function rescheduleAllReminders(
   const now = Date.now();
   for (const sub of subscriptions) {
     // Skip archived subscriptions and those with past end dates
-    const hasEnded = sub.endDate && sub.endDate < now;
+    const end = displayEndDay(sub);
+    const hasEnded = end && +end < new Date(now).setHours(0, 0, 0, 0);
     if (sub.reminderDays && sub.reminderDays > 0 && sub.status === 'Active' && !hasEnded) {
       const notificationId = await scheduleSubscriptionReminder(
         sub,

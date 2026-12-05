@@ -287,6 +287,10 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         billingDay: integer(get('billing day'), 1, 31, 'Billing day'),
         startDate,
         billingStartDay: versioned && startDate !== undefined ? dayString(startDate) : undefined,
+        billingEndDay: endDate == null ? undefined : dayString(endDate),
+        trialStartDay: trialStartedAt == null ? undefined : dayString(trialStartedAt),
+        endDayBeforeCancel:
+          endDateBeforeCancel == null ? undefined : dayString(endDateBeforeCancel),
         endDate,
         createdAt,
         updatedAt,

@@ -1,7 +1,11 @@
 import { formatDate } from '@/src/constants/dateFormats';
 import { DEFAULT_CATEGORIES, type Subscription } from '@/src/features/subscriptions/types';
 import type { ImportRow, ParsedBackup } from './parseBackup';
-import { displayTrialStart } from '@/src/features/subscriptions/billingCalendar';
+import {
+  displayTrialStart,
+  displayEndDay,
+  displayPriorEnd,
+} from '@/src/features/subscriptions/billingCalendar';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
@@ -24,7 +28,7 @@ function comparable(s: Subscription, legacy: boolean) {
     cycle: s.billingCycle,
     billingDay: s.billingDay,
     start: s.billingStartDay ?? day(s.startDate),
-    end: day(s.endDate),
+    end: day(displayEndDay(s)?.getTime()),
     paymentMethod: s.paymentMethod || null,
     notes: s.notes || '',
     status: s.status,
@@ -37,7 +41,7 @@ function comparable(s: Subscription, legacy: boolean) {
         ? (s.billingStartDay ?? day(s.trialEndsAt))
         : day(s.trialEndsAt),
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
-    originalTerm: day(s.endDateBeforeCancel),
+    originalTerm: day(displayPriorEnd(s)?.getTime()),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
     payments: Object.keys(s.paymentLogs ?? {}).length
