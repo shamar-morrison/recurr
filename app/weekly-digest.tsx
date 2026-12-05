@@ -94,7 +94,7 @@ export default function WeeklyDigestScreen() {
             >
               <Text style={[styles.rowLabel, { color: colors.text }]}>Notifications are off</Text>
               <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                Your weekly summary can't arrive until notifications are allowed for Recurr.
+                Your weekly summary can’t arrive until notifications are allowed for Recurr.
               </Text>
               <Button title="Turn on notifications" onPress={openAppNotificationSettings} />
             </View>
@@ -105,7 +105,7 @@ export default function WeeklyDigestScreen() {
               <View style={styles.rowText}>
                 <Text style={[styles.rowLabel, { color: colors.text }]}>Weekly summary</Text>
                 <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                  One notification with the week's charges. Weeks without charges are skipped.
+                  One notification with the week’s charges. Weeks without charges are skipped.
                 </Text>
               </View>
               <Switch
