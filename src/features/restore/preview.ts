@@ -151,7 +151,8 @@ export function previewBackup(
         ? verdict('conflict', `Existing ID differs: ${changed.join(', ')}. Existing record kept.`)
         : verdict('identical', 'Already present.');
     }
-    if (names.has(serviceKey(serviceName)) || counts.get(serviceKey(serviceName))! > 1)
+    const key = serviceKey(serviceName);
+    if (key && (names.has(key) || counts.get(key)! > 1))
       return verdict(
         'possible duplicate',
         'Same service name. Select only if this is a separate subscription.'

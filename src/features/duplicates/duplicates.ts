@@ -9,11 +9,31 @@ import type { Subscription } from '@/src/features/subscriptions/types';
  * "disney plus" and "Disney Plus " match. Letters outside ASCII are kept.
  */
 export function serviceKey(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\+/g, 'plus')
-    .replace(/&/g, 'and')
-    .replace(/[\s!-/:-@[-`{-~‘’“”–—]+/g, '');
+  return (
+    name
+      .toLowerCase()
+      .replace(/\+/g, 'plus')
+      .replace(/&/g, 'and')
+      // ASCII punctuation, Latin-1 punctuation and spaces, the General
+      // Punctuation block (dashes, quotes, non-breaking hyphen, ellipsis...) and
+      // CJK punctuation. Listed explicitly rather than with \p{P}, which not
+      // every JavaScript engine the app runs on supports.
+      .replace(
+        /[\s!-/:-@[-`{-~\u00A0\u00A1\u00A7\u00AB\u00B6\u00B7\u00BB\u00BF\u2000-\u206F\u3000-\u303F]+/g,
+        ''
+      )
+  );
+}
+
+/**
+ * Search by name. Tidied names are compared too, so "disney plus" finds
+ * "Disney+" and a duplicate group's Review shows all of its subscriptions.
+ */
+export function matchesSearch(name: string, query: string): boolean {
+  const q = query.toLowerCase().trim();
+  if (!q) return true;
+  const key = serviceKey(q);
+  return name.toLowerCase().includes(q) || (key !== '' && serviceKey(name).includes(key));
 }
 
 /** A stable identity: offline-created rows keep their local ID once synced. */

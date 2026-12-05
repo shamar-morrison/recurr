@@ -8,6 +8,7 @@ import {
   duplicateGroups,
   findMatches,
   isCurrent,
+  matchesSearch,
   KEPT_BOTH_KEY,
   loadKeptBoth,
   looksIdentical,
@@ -29,6 +30,10 @@ describe('serviceKey', () => {
     ['YouTube Premium', 'youtube-premium'],
     ['Kellogg’s', "Kellogg's"],
     ['Crème', 'crème'],
+    ['YouTube\u2011Premium', 'YouTube Premium'],
+    ['Netflix\u2026', 'Netflix'],
+    ['Apple\u00A0TV', 'Apple TV'],
+    ['\u00ABHulu\u00BB', 'Hulu'],
   ])('matches %s and %s', (a, b) => {
     expect(serviceKey(a)).toBe(serviceKey(b));
   });
@@ -142,4 +147,19 @@ it('flags import rows with the same tidied name as possible duplicates', () => {
     generateCSV([sub({ id: 'y', serviceName: 'Disney Plus', amount: 8 })], 'system', true)
   );
   expect(previewBackup(parsed, existing, [])[0].verdict).toBe('possible duplicate');
+});
+
+it('ignores names made only of punctuation when importing', () => {
+  const parsed = parseBackup(generateCSV([sub({ id: 'y', serviceName: '!!!' })], 'system', true));
+  expect(previewBackup(parsed, [sub({ id: 'x', serviceName: '...' })], [])[0].verdict).toBe('new');
+});
+
+it('searches by tidied name as well as by text', () => {
+  expect(matchesSearch('Disney Plus', 'Disney+')).toBe(true);
+  expect(matchesSearch('Disney+', 'disney plus')).toBe(true);
+  expect(matchesSearch('Netflix', 'flix')).toBe(true);
+  expect(matchesSearch('Netflix', 'Spotify')).toBe(false);
+  expect(matchesSearch('Netflix', '  ')).toBe(true);
+  // Punctuation-only text still searches literally instead of matching everything.
+  expect(matchesSearch('Netflix', '...')).toBe(false);
 });

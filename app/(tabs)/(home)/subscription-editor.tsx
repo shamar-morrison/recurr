@@ -747,6 +747,7 @@ export default function SubscriptionEditorScreen() {
                     billingCycle: form.billingCycle,
                   }}
                   formatDate={formatDate}
+                  disabled={isProcessing}
                 />
               </FormSection>
 

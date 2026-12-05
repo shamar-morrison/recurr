@@ -21,10 +21,19 @@ type Props = {
   /** Price, currency and cycle being entered, to spot an identical copy. */
   draft: Pick<Subscription, 'amount' | 'currency' | 'billingCycle'>;
   formatDate: (date: Date) => string;
+  /** While the editor is saving, opening another screen would break its return. */
+  disabled?: boolean;
 };
 
 /** Warns, without blocking, that this service is already tracked. */
-export function DuplicateNotice({ subscriptions, name, self, draft, formatDate }: Props) {
+export function DuplicateNotice({
+  subscriptions,
+  name,
+  self,
+  draft,
+  formatDate,
+  disabled = false,
+}: Props) {
   const { colors } = useTheme();
   const now = new Date();
   const matches = useMemo(
@@ -35,7 +44,8 @@ export function DuplicateNotice({ subscriptions, name, self, draft, formatDate }
   if (matches.length === 0) return null;
 
   const current = matches.filter((m) => isCurrent(m, now));
-  const first = matches[0];
+  // The order is cached; whether a match is still current can change at midnight.
+  const first = current[0] ?? matches[0];
   const service = first.serviceName.trim();
   let text: string;
   if (current.length > 1) text = `You already track ${current.length} ${service} subscriptions.`;
@@ -64,11 +74,15 @@ export function DuplicateNotice({ subscriptions, name, self, draft, formatDate }
           })
         }
         hitSlop={8}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
         accessibilityRole="button"
         accessibilityLabel={`View ${service}`}
         testID="duplicateNoticeView"
       >
-        <Text style={[styles.action, { color: colors.tint }]}>View</Text>
+        <Text style={[styles.action, { color: colors.tint }, disabled && styles.disabled]}>
+          View
+        </Text>
       </Pressable>
     </View>
   );
@@ -85,4 +99,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, lineHeight: 18 },
   action: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.bold },
+  disabled: { opacity: 0.4 },
 });

@@ -71,3 +71,29 @@ it('suggests resubscribing to one that ended', async () => {
     screen.getByText('You tracked Netflix until 2026-03-09. Resubscribe instead?')
   ).toBeTruthy();
 });
+
+it('keeps View unavailable while the editor is saving', async () => {
+  await show([netflix], 'Netflix', { disabled: true });
+  await fireEvent.press(screen.getByTestId('duplicateNoticeView'));
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+it('describes a current match even after the first cached one has ended', async () => {
+  const endsToday = { ...netflix, id: 'a', amount: 7, endDate: localDate(2026, 6, 15) };
+  const ongoing = { ...netflix, id: 'b', amount: 20 };
+  const subs = [endsToday, ongoing];
+  const ui = await show(subs, 'Netflix');
+  expect(screen.getByText('You already track 2 Netflix subscriptions.')).toBeTruthy();
+  jest.setSystemTime(localDate(2026, 6, 16, 10));
+  await ui.rerender(
+    <DuplicateNotice
+      subscriptions={subs}
+      name="Netflix"
+      draft={{ ...draft, amount: 1 }}
+      formatDate={(d) => d.toISOString().slice(0, 10)}
+    />
+  );
+  expect(screen.getByText('You already track Netflix · $20.00 monthly.')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('duplicateNoticeView'));
+  expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: 'b' } }));
+});

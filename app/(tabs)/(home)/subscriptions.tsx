@@ -58,6 +58,7 @@ import { convertCurrency } from '@/src/lib/currencyConversion';
 import { remainingThisMonth } from '@/src/features/calendar/calendarData';
 import { DuplicateGroupsNotice } from '@/src/features/duplicates/DuplicateGroupsNotice';
 import { useDuplicateGroups } from '@/src/features/duplicates/useDuplicateGroups';
+import { matchesSearch } from '@/src/features/duplicates/duplicates';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
 
@@ -115,8 +116,7 @@ export default function SubscriptionsHomeScreen() {
 
     // 2. Filter by Search Query
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      result = result.filter((i) => i.serviceName.toLowerCase().includes(q));
+      result = result.filter((i) => matchesSearch(i.serviceName, searchQuery));
     }
 
     // 3. Sort
