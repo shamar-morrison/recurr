@@ -7,7 +7,7 @@ module.exports = {
   expo: {
     name: 'Recurr',
     slug: 'recurr',
-    version: '1.0.0',
+    version: '1.1.0',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
     scheme: 'recurr',
@@ -48,6 +48,10 @@ module.exports = {
       'expo-notifications',
       'expo-localization',
       'expo-background-task',
+      [
+        'expo-local-authentication',
+        { faceIDPermission: 'Recurr uses Face ID to unlock the app.' },
+      ],
     ],
     experiments: {
       typedRoutes: true,

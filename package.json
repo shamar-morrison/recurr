@@ -1,7 +1,7 @@
 {
   "name": "recurr",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packageManager": "pnpm@8.5.1",
   "scripts": {
     "start": "expo start",
