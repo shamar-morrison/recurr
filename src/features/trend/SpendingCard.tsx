@@ -2,7 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowTurnBackwardIcon, ChartLineData02Icon } from '@hugeicons/core-free-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -41,7 +48,7 @@ type Props = {
  */
 export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotionSetting();
   const [flipped, setFlipped] = useState(false);
   // The chart is built on the first flip, so the home screen opens faster.
   const [backMounted, setBackMounted] = useState(false);
@@ -189,6 +196,27 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
       )}
     </Pressable>
   );
+}
+
+/**
+ * The system's reduce-motion setting, kept current: Reanimated's
+ * useReducedMotion is read once at launch, so subscribe to changes too.
+ */
+function useReduceMotionSetting() {
+  const atLaunch = useReducedMotion();
+  const [on, setOn] = useState(atLaunch);
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => alive && setOn(value))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return on;
 }
 
 function FlipIcon({ flipped, onPress }: { flipped: boolean; onPress: () => void }) {

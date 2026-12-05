@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { AccessibilityInfo, Pressable, Text } from 'react-native';
 
 import { SpendingCard, TREND_HINT_KEY } from '../SpendingCard';
 import type { MonthlyTrend } from '../trend';
@@ -49,6 +49,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockChartProps.length = 0;
   mockReduceMotion = false;
+  jest.restoreAllMocks();
 });
 
 it("shows this month's total and what is still to come", async () => {
@@ -173,13 +174,20 @@ it('explains when there is not enough history yet', async () => {
   expect(mockChartProps).toHaveLength(0);
 });
 
-it('draws the chart without animation when reduce motion is on', async () => {
-  mockReduceMotion = true;
+it('follows the reduce motion setting, including changes while the app is open', async () => {
+  let changed!: (on: boolean) => void;
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation((_e, listener) => {
+    changed = listener as unknown as (on: boolean) => void;
+    return { remove: jest.fn() } as unknown as ReturnType<
+      typeof AccessibilityInfo.addEventListener
+    >;
+  });
   await show();
   await fireEvent.press(screen.getByTestId('spendingCard'));
   expect(mockChartProps.at(-1)!.isAnimated).toBe(false);
-  mockReduceMotion = false;
-  await show();
-  await fireEvent.press(screen.getByTestId('spendingCard'));
+  await act(async () => changed(false));
   expect(mockChartProps.at(-1)!.isAnimated).toBe(true);
+  await act(async () => changed(true));
+  expect(mockChartProps.at(-1)!.isAnimated).toBe(false);
 });
