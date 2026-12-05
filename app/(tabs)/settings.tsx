@@ -31,9 +31,11 @@ import { consumePurchaseForTesting } from '@/src/features/monetization/iapServic
 import { listForBackup } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useCalendarExport } from '@/src/features/calendar/useCalendarExport';
 import { useAppLock } from '@/src/features/appLock/AppLockProvider';
+import { digestSummary } from '@/src/features/digest/digestLabels';
 import {
   ArrowRight01Icon,
   Calendar03Icon,
+  CalendarCheckIn01Icon,
   CoinsIcon,
   CrownIcon,
   CubeIcon,
@@ -527,6 +529,16 @@ export default function SettingsScreen() {
               label="Billing Reminders"
               showWarning={showNotificationWarning}
               onPress={() => router.push('/reminders')}
+            />
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <SettingRow
+              colors={colors}
+              icon={<AppIcon icon={CalendarCheckIn01Icon} />}
+              iconColor="#A855F7"
+              iconBg="#F3E8FF"
+              label="Weekly summary"
+              value={digestSummary(settings.weeklyDigest)}
+              onPress={() => router.push('/weekly-digest')}
             />
           </View>
         </View>
