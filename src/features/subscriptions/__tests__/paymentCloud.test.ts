@@ -177,6 +177,34 @@ it('keeps undos from either copy and the committed reminder when retrying a land
   });
 });
 
+it('keeps a remote undo after a retry whose cache write also failed', async () => {
+  mockOnline = true;
+  mockRecords.clear();
+  await AsyncStorage.clear();
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const failFinalCacheWrite = () =>
+    setItem
+      .mockImplementationOnce(setItem.getMockImplementation()!)
+      .mockRejectedValueOnce(Error('disk full'));
+  const sub = makeSubscription({ id: 'local_twice', startDate: localDate(2024, 1, 1) });
+  failFinalCacheWrite();
+  const saved = await upsertSubscription(sub.userId, sub);
+  await savePaymentDecision(sub.userId, sub.id, {
+    due: '2024-02-01',
+    expected: null,
+    next: { status: 'skipped', recordedAt: 4 },
+  });
+  const read = async () => JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
+  failFinalCacheWrite();
+  await retryPendingSyncs(sub.userId, await read());
+  const server = mockRecords.get(`users/user-1/subscriptions/${saved.id}`)!;
+  expect(server.paymentLogs).toEqual({ '2024-02-01': { status: 'skipped', recordedAt: 4 } });
+  delete server.paymentLogs!['2024-02-01']; // undone on another device
+  const [retry] = await retryPendingSyncs(sub.userId, await read());
+  expect(retry.subscription.paymentLogs).toEqual({});
+  expect(server.paymentLogs).toEqual({});
+});
+
 it('revalidates a queued metadata retry after a foreground schedule edit commits', async () => {
   mockOnline = true;
   const sub = makeSubscription({ id: 'race', billingDay: 1, startDate: localDate(2024, 1, 1) });

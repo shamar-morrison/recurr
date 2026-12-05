@@ -316,7 +316,11 @@ async function refreshList(userId: string): Promise<Subscription[]> {
       for (const s of local)
         if (s.pendingSync || damaged.has(s.id) || before.get(s.id) !== JSON.stringify(s))
           byId.set(s.id, s);
-      for (const s of out) if (s.localOriginId) byId.delete(s.localOriginId);
+      // A pending staged row may hold edits made after its create landed. Show
+      // it instead of the cloud copy until retryPendingSyncs merges the two.
+      for (const s of out)
+        if (s.localOriginId)
+          byId.delete(byId.get(s.localOriginId)?.pendingSync ? s.id : s.localOriginId);
       return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt);
     };
     const merged = await mutateLocal(userId, reconcile).catch(() =>
@@ -687,8 +691,8 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
       };
       const prior = await runTransaction(firestore, async (tx) => {
         const snap = await tx.get(docRef);
-        // The logs this create started from, so a retry can tell an undo on
-        // either copy from a log the other copy never had.
+        // The staged row's logs as last written to the cloud, so a retry can tell
+        // an undo on either copy from a log the other copy never had.
         const stagedLogs = sub.paymentLogs ?? {};
         if (!snap.exists()) {
           tx.set(docRef, { ...fields, stagedLogs });
@@ -708,7 +712,8 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         if (displaced)
           throw new PromotionConflict(`Schedule conflicts with the logged charge on ${displaced}.`);
         const notificationId = fresh.notificationId ?? null;
-        tx.set(docRef, { ...fields, stagedLogs: base, paymentLogs, notificationId });
+        // If this cache write fails too, the staged row still holds these logs.
+        tx.set(docRef, { ...fields, stagedLogs, paymentLogs, notificationId });
         return {
           ...sub,
           localOriginId: sub.id,

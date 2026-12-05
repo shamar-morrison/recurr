@@ -46,3 +46,17 @@ it('applies both server refreshes in order instead of treating the first as a us
   expect([b[0].notes, c[0].notes]).toEqual(['B', 'C']);
   expect(JSON.parse((await AsyncStorage.getItem(key))!)[0].notes).toBe('C');
 });
+it('shows a pending staged row instead of its cloud copy until the retry merges them', async () => {
+  const staged = makeSubscription({ id: 'local_s', pendingSync: true });
+  const cloud = {
+    ...staged,
+    id: 'synced_local_s',
+    localOriginId: 'local_s',
+    pendingSync: undefined,
+  };
+  (getDocs as jest.Mock).mockResolvedValue({ docs: [remote(cloud)] });
+  await AsyncStorage.setItem(key, JSON.stringify([staged]));
+  expect((await listSubscriptions(uid)).map((s) => s.id)).toEqual(['local_s']);
+  await AsyncStorage.setItem(key, JSON.stringify([{ ...staged, pendingSync: false }]));
+  expect((await listSubscriptions(uid)).map((s) => s.id)).toEqual(['synced_local_s']);
+});
