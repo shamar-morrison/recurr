@@ -5,6 +5,7 @@ import {
   AddCircleIcon,
   ArrowDown01Icon,
   ArrowUp01Icon,
+  Calendar03Icon,
   CancelCircleIcon,
   CrownIcon,
   GridViewIcon,
@@ -54,6 +55,8 @@ import { listItemEndState } from '@/src/features/subscriptions/cancellation';
 import { TRIAL_URGENT_DAYS } from '@/src/features/subscriptions/subscriptionsUtils';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
+import { remainingThisMonth } from '@/src/features/calendar/calendarData';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
@@ -139,32 +142,20 @@ export default function SubscriptionsHomeScreen() {
     return items.length >= freeTierLimit;
   }, [isPremium, items.length, freeTierLimit, configLoading]);
 
-  // Calculate subscriptions due this month and total spend
+  // Every charge still to come this month (weekly ones count each week), so
+  // this matches the Calendar's remaining charges.
+  const today = useDayKey();
   const { subscriptionsDueThisMonth, totalMonthlySpend } = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
-    const dueThisMonth = items.filter((item) => {
-      // Only charges that will actually happen (not paused, cancelled or ended)
-      if (!item.hasUpcomingCharge) return false;
-
-      const billingDate = new Date(item.nextBillingDateISO);
-      return billingDate.getMonth() === currentMonth && billingDate.getFullYear() === currentYear;
-    });
-
-    // Convert each amount into the display currency before summing, so
-    // subscriptions billed in other currencies don't get added at face value.
-    const total = dueThisMonth.reduce(
-      (sum, item) => sum + convertCurrency(item.amount, item.currency, settings.currency),
-      0
-    );
-
+    const charges = remainingThisMonth(subscriptionsQuery.data ?? [], new Date(today));
     return {
-      subscriptionsDueThisMonth: dueThisMonth,
-      totalMonthlySpend: total,
+      subscriptionsDueThisMonth: [...new Set(charges.map((c) => c.subscriptionId))],
+      // Convert before summing so other currencies aren't added at face value.
+      totalMonthlySpend: charges.reduce(
+        (sum, c) => sum + convertCurrency(c.amount, c.currency, settings.currency),
+        0
+      ),
     };
-  }, [items, settings.currency]);
+  }, [subscriptionsQuery.data, today, settings.currency]);
 
   // Monthly budget (overall). Measures monthly cost, not "due this month".
   const budgets = settings.budgets ?? NO_BUDGETS;
@@ -198,9 +189,24 @@ export default function SubscriptionsHomeScreen() {
 
   const headerRight = useCallback(() => {
     return (
-      <Pressable onPress={handleAdd} style={styles.headerButton} testID="subscriptionsHeaderAdd">
-        <AppIcon icon={Add01Icon} color={colors.tint} size={20} />
-      </Pressable>
+      <View style={styles.headerActions}>
+        <Pressable
+          onPress={() => router.push('/(tabs)/(home)/calendar')}
+          style={styles.headerButton}
+          accessibilityLabel="Calendar"
+          testID="subscriptionsHeaderCalendar"
+        >
+          <AppIcon icon={Calendar03Icon} color={colors.tint} size={20} />
+        </Pressable>
+        <Pressable
+          onPress={handleAdd}
+          style={styles.headerButton}
+          accessibilityLabel="Add subscription"
+          testID="subscriptionsHeaderAdd"
+        >
+          <AppIcon icon={Add01Icon} color={colors.tint} size={20} />
+        </Pressable>
+      </View>
     );
   }, [handleAdd, colors]);
 
@@ -575,7 +581,9 @@ export default function SubscriptionsHomeScreen() {
                 >
                   Highest Cost
                 </Text>
-                {sortBy === 'CostDesc' && <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />}
+                {sortBy === 'CostDesc' && (
+                  <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />
+                )}
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -592,7 +600,9 @@ export default function SubscriptionsHomeScreen() {
                 >
                   Lowest Cost
                 </Text>
-                {sortBy === 'CostAsc' && <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />}
+                {sortBy === 'CostAsc' && (
+                  <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />
+                )}
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -783,6 +793,10 @@ function formatShortDate(iso: string): string {
 const shadowColor = 'rgba(15,23,42,0.12)';
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
   headerButton: {
     width: 40,
     height: 40,

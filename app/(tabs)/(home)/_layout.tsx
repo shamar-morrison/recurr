@@ -21,9 +21,11 @@ function HomeHeader({ options }: NativeStackHeaderProps) {
 function createSimpleHeader(defaultTitle: string) {
   return function SimpleHeader({ options, navigation }: NativeStackHeaderProps) {
     const title = typeof options.title === 'string' ? options.title : defaultTitle;
-    const headerLeft = options.headerLeft?.({ canGoBack: navigation.canGoBack() });
+    const canGoBack = navigation.canGoBack();
+    const headerLeft = options.headerLeft?.({ canGoBack });
+    const headerRight = options.headerRight?.({ canGoBack });
 
-    return <StackHeader title={title} headerLeft={headerLeft} />;
+    return <StackHeader title={title} headerLeft={headerLeft} headerRight={headerRight} />;
   };
 }
 
@@ -31,6 +33,7 @@ const EditorHeader = createSimpleHeader('Subscription');
 const DetailsHeader = createSimpleHeader('Details');
 const HistoryHeader = createSimpleHeader('Payment History');
 const SpendingHistoryHeader = createSimpleHeader('Spending History');
+const CalendarHeader = createSimpleHeader('Calendar');
 
 export default function HomeStackLayout() {
   const { colors } = useTheme();
@@ -87,6 +90,12 @@ export default function HomeStackLayout() {
         name="spending-history"
         options={{
           header: (props) => <SpendingHistoryHeader {...props} />,
+        }}
+      />
+      <Stack.Screen
+        name="calendar"
+        options={{
+          header: (props) => <CalendarHeader {...props} />,
         }}
       />
     </Stack>

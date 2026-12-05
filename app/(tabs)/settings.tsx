@@ -29,6 +29,7 @@ import { exportData, ExportFormat } from '@/src/features/export/exportService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { consumePurchaseForTesting } from '@/src/features/monetization/iapService';
 import { listForBackup } from '@/src/features/subscriptions/subscriptionsRepo';
+import { useCalendarExport } from '@/src/features/calendar/useCalendarExport';
 import {
   ArrowRight01Icon,
   Calendar03Icon,
@@ -377,6 +378,8 @@ export default function SettingsScreen() {
     );
   };
 
+  const exportCalendar = useCalendarExport();
+
   const handleExportData = () => {
     // Check if user is premium
     if (!isPremium) {
@@ -609,6 +612,15 @@ export default function SettingsScreen() {
               iconBg="#D1FAE5"
               label="Export data"
               onPress={handleExportData}
+            />
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <SettingRow
+              colors={colors}
+              icon={<AppIcon icon={Calendar03Icon} />}
+              iconColor="#059669"
+              iconBg="#D1FAE5"
+              label="Add charges to calendar"
+              onPress={exportCalendar}
             />
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             <SettingRow
