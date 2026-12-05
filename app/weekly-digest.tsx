@@ -1,6 +1,15 @@
 import { Stack } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ReminderTimeSelectorModal } from '@/src/components/ReminderTimeSelectorModal';
@@ -44,9 +53,11 @@ export default function WeeklyDigestScreen() {
 
   const toggle = async (on: boolean) => {
     if (busy) return;
+    // Busy only while the permission prompt is up: the save itself applies at
+    // once and can stay pending offline, which mustn't lock the switch.
     setBusy(true);
     try {
-      if (on && !(await requestNotificationPermissions())) {
+      if (on && !(await requestNotificationPermissions({ silent: true }))) {
         Alert.alert(
           'Notifications are off',
           'Allow notifications for Recurr to get a weekly summary.',
@@ -57,11 +68,19 @@ export default function WeeklyDigestScreen() {
         );
         return;
       }
-      await save({ ...digest, enabled: on });
     } finally {
       setBusy(false);
     }
+    void save({ ...digest, enabled: on });
   };
+
+  // "Next summary" must move on once that time passes while the screen is
+  // open, and when the app comes back to it.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTick((t) => t + 1));
+    return () => sub.remove();
+  }, []);
 
   // What the next summary will say, from the same code that schedules it.
   const next = useMemo(() => {
@@ -71,8 +90,16 @@ export default function WeeklyDigestScreen() {
       fireAt,
       content: buildDigest(subs ?? [], fireAt, settings.currency, { hidden: false }),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- today refreshes "now"
-  }, [digest, subs, settings.currency, today]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today and tick refresh "now"
+  }, [digest, subs, settings.currency, today, tick]);
+  useEffect(() => {
+    if (!next) return;
+    const wait = +next.fireAt - Date.now() + 1000;
+    // setTimeout can't wait longer than about 24.8 days.
+    if (wait > 2 ** 31 - 1) return;
+    const timer = setTimeout(() => setTick((t) => t + 1), Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [next]);
 
   return (
     <>

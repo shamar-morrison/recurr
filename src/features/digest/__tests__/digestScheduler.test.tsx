@@ -8,7 +8,7 @@ import { setupNotificationHandler } from '@/src/features/notifications/notificat
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { cancelDigests, DIGEST_CHANNEL_ID, digestId, scheduleDigests } from '../digestScheduler';
 import { DEFAULT_DIGEST, normalizeDigest, type DigestSettings } from '../digestSettings';
-import { useDigestSchedule } from '../useDigestSchedule';
+import { useDigestSchedule, useOpenLaunchDigest } from '../useDigestSchedule';
 
 let mockAuth: {
   user: { uid: string } | null;
@@ -82,6 +82,28 @@ describe('scheduleDigests', () => {
   });
 });
 
+describe('scheduleDigests resilience', () => {
+  const gym = makeSubscription({ billingCycle: 'Weekly', startDate: localDate(2026, 6, 1) });
+
+  it('keeps scheduling the other weeks when one fails', async () => {
+    schedule.mockRejectedValueOnce(new Error('busy'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await scheduleDigests([gym], ON, 'USD', { hidden: false, now: NOW })).toBe(3);
+    expect(schedule.mock.calls.map((c) => c[0].identifier)).toEqual([0, 1, 2, 3].map(digestId));
+  });
+
+  it('stops, and undoes its last write, when cancelled mid-pass (sign-out)', async () => {
+    schedule.mockImplementationOnce(async () => {
+      await cancelDigests(); // sign-out lands while week 0 is being written
+      return 'x';
+    });
+    cancel.mockClear();
+    expect(await scheduleDigests([gym], ON, 'USD', { hidden: false, now: NOW })).toBe(0);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.calls.at(-1)![0]).toBe(digestId(0));
+  });
+});
+
 it('reads only valid stored settings', () => {
   expect(normalizeDigest(undefined)).toEqual(DEFAULT_DIGEST);
   expect(normalizeDigest({ enabled: true, weekday: 1, hour: 8, minute: 30 })).toEqual({
@@ -106,8 +128,9 @@ it('opens the Calendar on the week a digest describes', async () => {
   });
   expect(router.navigate).toHaveBeenCalledWith({
     pathname: '/(tabs)/(home)/calendar',
-    params: { date: '2026-06-23' },
+    params: { date: '2026-06-23', at: expect.any(String) },
   });
+  expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalled();
   stop();
 });
 
@@ -127,6 +150,34 @@ describe('useDigestSchedule', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('hides names and amounts until the App lock setting is known', async () => {
+    mockLocked = null;
+    await renderHook(() => useDigestSchedule());
+    await act(async () => {});
+    expect(schedule.mock.calls.at(-1)![0].content.title).toBe('Your week ahead');
+  });
+
+  it('opens the week of a digest that launched the app, once', async () => {
+    const last = Notifications.getLastNotificationResponseAsync as jest.Mock;
+    last.mockResolvedValueOnce({
+      notification: {
+        request: { content: { data: { type: 'weekly_digest', day: '2026-06-23' } } },
+      },
+    });
+    (router.navigate as jest.Mock).mockClear();
+    await renderHook(() => useOpenLaunchDigest());
+    await act(async () => {});
+    expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith({
+      pathname: '/(tabs)/(home)/calendar',
+      params: { date: '2026-06-23', at: expect.any(String) },
+    });
+    (router.navigate as jest.Mock).mockClear();
+    await renderHook(() => useOpenLaunchDigest());
+    await act(async () => {});
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('schedules on mount, on changes and on return to the app, and cancels when signed out', async () => {

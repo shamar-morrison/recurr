@@ -10,7 +10,12 @@ export const DIGEST_TYPE = 'weekly_digest';
 /** Fixed ids: scheduling again replaces each week's digest in place. */
 export const digestId = (week: number) => `weekly-digest-${week}`;
 
+// Bumped by every cancel and every new pass: an older pass still awaiting
+// stops before (or undoes) its next write, so sign-out can't be outrun.
+let generation = 0;
+
 export async function cancelDigests(): Promise<void> {
+  generation++;
   await Promise.all(
     Array.from({ length: DIGESTS_AHEAD }, (_, week) =>
       Notifications.cancelScheduledNotificationAsync(digestId(week)).catch(() => {})
@@ -31,28 +36,49 @@ export async function scheduleDigests(
   options: { hidden: boolean; now?: Date }
 ): Promise<number> {
   await cancelDigests();
+  const pass = generation;
   if (!settings.enabled || !(await hasNotificationPermissions())) return 0;
   const now = options.now ?? new Date();
   let scheduled = 0;
   for (const [week, fireAt] of digestFireTimes(settings, now).entries()) {
+    if (pass !== generation) break;
     const digest = buildDigest(subs, fireAt, currency, { hidden: options.hidden, now });
     if (!digest) continue;
-    await Notifications.scheduleNotificationAsync({
-      identifier: digestId(week),
-      content: {
-        title: digest.title,
-        body: digest.body,
-        data: { type: DIGEST_TYPE, day: digest.firstDay },
-        sound: 'default',
-      },
-      // Android takes the channel from the trigger.
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: fireAt,
-        channelId: DIGEST_CHANNEL_ID,
-      },
-    });
+    try {
+      await scheduleOne(week, fireAt, digest);
+    } catch (error) {
+      // One week failing mustn't drop the others; the next pass retries.
+      console.warn('[digest] could not schedule week', week, error);
+      continue;
+    }
+    if (pass !== generation) {
+      // Cancelled (signed out, or a newer pass) while this was being written.
+      await Notifications.cancelScheduledNotificationAsync(digestId(week)).catch(() => {});
+      break;
+    }
     scheduled++;
   }
   return scheduled;
+}
+
+function scheduleOne(
+  week: number,
+  fireAt: Date,
+  digest: { title: string; body: string; firstDay: string }
+) {
+  return Notifications.scheduleNotificationAsync({
+    identifier: digestId(week),
+    content: {
+      title: digest.title,
+      body: digest.body,
+      data: { type: DIGEST_TYPE, day: digest.firstDay },
+      sound: 'default',
+    },
+    // Android takes the channel from the trigger.
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: fireAt,
+      channelId: DIGEST_CHANNEL_ID,
+    },
+  });
 }

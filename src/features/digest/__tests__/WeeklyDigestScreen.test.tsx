@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { Alert } from 'react-native';
 
@@ -78,12 +78,32 @@ it('turns on after asking for notification permission', async () => {
   expect(mockSetDigest).toHaveBeenCalledWith(ON);
 });
 
-it('stays off and explains when notifications are refused', async () => {
+it('stays off and explains a refusal with a single alert', async () => {
   permission.mockResolvedValue(false);
   await render(<WeeklyDigestScreen />);
   await flip(true);
+  expect(permission).toHaveBeenCalledWith({ silent: true });
   expect(mockSetDigest).not.toHaveBeenCalled();
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
   expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Notifications are off');
+});
+
+it('keeps the switch usable while a save is still pending offline', async () => {
+  mockSetDigest.mockImplementation(() => new Promise(() => {}));
+  await render(<WeeklyDigestScreen />);
+  await flip(true);
+  expect(screen.getByTestId('digestSwitch').props.disabled).toBe(false);
+});
+
+it('moves the preview on once the summary time passes', async () => {
+  mockDigest = ON;
+  await render(<WeeklyDigestScreen />);
+  expect(screen.getByTestId('digestPreview')).toHaveTextContent(/Sunday, June 21/);
+  await act(async () => {
+    jest.setSystemTime(localDate(2026, 6, 21, 18, 1));
+    jest.advanceTimersByTime(6 * 24 * 3600 * 1000 + 9 * 3600 * 1000);
+  });
+  expect(screen.getByTestId('digestPreview')).toHaveTextContent(/Sunday, June 28/);
 });
 
 it('changes the day and the time', async () => {

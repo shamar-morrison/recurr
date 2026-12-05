@@ -37,6 +37,7 @@ import {
   type DigestSettings,
 } from '@/src/features/digest/digestSettings';
 import { cancelAllNotifications } from '@/src/features/notifications/notificationService';
+import { cancelDigests } from '@/src/features/digest/digestScheduler';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
 
 // Web Client ID from google-services.json (client_type: 3)
@@ -545,6 +546,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       // Scheduled notifications carry this account's subscriptions and amounts:
       // don't leave them to appear on the next user's lock screen. Renewal
       // reminders are scheduled again on the next sign-in.
+      await cancelDigests().catch(() => {}); // also stops a pass still running
       await cancelAllNotifications().catch(() => {});
 
       // Sign out from Firebase

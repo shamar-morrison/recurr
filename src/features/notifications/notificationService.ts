@@ -115,7 +115,9 @@ export function openAppNotificationSettings(): void {
  * and never throws — returns false on any failure.
  * @returns true if permissions were granted
  */
-export async function requestNotificationPermissions(): Promise<boolean> {
+export async function requestNotificationPermissions(
+  options: { silent?: boolean } = {}
+): Promise<boolean> {
   try {
     const {
       status: existingStatus,
@@ -130,6 +132,8 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     // Permanently denied — the OS won't show a prompt, so offer Settings instead.
     // Caller decides whether/how to proceed; we don't block.
     if (canAskAgain === false) {
+      // `silent`: the caller explains a refusal itself (one alert, not two).
+      if (options.silent) return false;
       Alert.alert(
         'Notifications are off',
         'To get payment reminders, please enable notifications in Settings.',
@@ -818,6 +822,17 @@ export async function getScheduledNotifications(): Promise<Notifications.Notific
  * Set up the notification response handler
  * This should be called once on app mount
  */
+/**
+ * Open the Calendar on a weekly digest's first charge. `at` marks each tap,
+ * so a repeated tap still moves an already-open Calendar back to that week.
+ */
+export function openDigestWeek(day: unknown) {
+  router.navigate({
+    pathname: '/(tabs)/(home)/calendar',
+    params: typeof day === 'string' ? { date: day, at: String(Date.now()) } : {},
+  });
+}
+
 export function setupNotificationHandler(): () => void {
   // Ensure the snooze action buttons exist before any reminder fires
   void registerBillingReminderActions();
@@ -835,10 +850,9 @@ export function setupNotificationHandler(): () => void {
     // The weekly digest (DIGEST_TYPE in features/digest; not imported here,
     // which would be circular) opens the Calendar on that week.
     if (data?.type === 'weekly_digest') {
-      router.navigate({
-        pathname: '/(tabs)/(home)/calendar',
-        params: typeof data.day === 'string' ? { date: data.day } : {},
-      });
+      openDigestWeek(data.day);
+      // Handled: don't let a later cold start replay it.
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
       return;
     }
 

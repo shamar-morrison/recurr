@@ -6,7 +6,7 @@ import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '@/src/features/subscriptions/types';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-let mockParams: { date?: string } = {};
+let mockParams: { date?: string; at?: string } = {};
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
@@ -131,4 +131,14 @@ it('ignores a date it cannot read', async () => {
   mockParams = { date: 'soon' };
   await render(<CalendarScreen />);
   expect(screen.getByTestId('calendarMonth')).toHaveTextContent('June 2026');
+});
+
+it('returns to the digest week on a repeated tap after moving away', async () => {
+  mockParams = { date: '2026-07-03', at: '1' };
+  const ui = await render(<CalendarScreen />);
+  await fireEvent.press(screen.getByTestId('calendarNext'));
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('August 2026');
+  mockParams = { date: '2026-07-03', at: '2' };
+  await ui.rerender(<CalendarScreen />);
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('July 2026');
 });
