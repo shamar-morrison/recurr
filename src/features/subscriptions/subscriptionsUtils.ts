@@ -726,3 +726,83 @@ export function getLastPaymentDate(sub: Subscription, now: Date = new Date()): D
   }
   return last < 0 ? null : nthBillingDate(anchor, sub.billingCycle, last);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Calendar
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * - upcoming: a future charge that will happen.
+ * - due: today's charge, not logged yet.
+ * - estimated: a past charge with no log, assumed paid at the price then.
+ * - paid / skipped: logged by the user.
+ */
+export type ChargeStatus = 'upcoming' | 'due' | 'estimated' | 'paid' | 'skipped';
+
+export interface ScheduledCharge {
+  /** Local midnight of the due day. */
+  date: Date;
+  /** The due day as YYYY-MM-DD. */
+  day: string;
+  /** The logged amount for paid charges, else the price on that day. */
+  amount: number;
+  currency: string;
+  status: ChargeStatus;
+  /** Set when a paid charge was logged with its paid day. */
+  paidOn?: string;
+  /** The first charge after a free trial. */
+  trialEnd: boolean;
+}
+
+/**
+ * Every charge due between two calendar days (inclusive), on its due date,
+ * from the same schedule as Payment History and the home cards. Paused and
+ * archived subscriptions have no future charges and, like Spending History,
+ * no estimated past ones: only charges the user logged.
+ */
+export function chargesBetween(
+  sub: Subscription,
+  from: Date,
+  to: Date,
+  now: Date = new Date()
+): ScheduledCharge[] {
+  const cycle = sub.billingCycle;
+  const anchor = billingAnchor(sub);
+  const start = midnight(from);
+  const today = midnight(now).getTime();
+  const status = sub.status ?? (sub.isArchived ? 'Archived' : 'Active');
+  const active = status === 'Active';
+  // Cancelling today treats today's charge as already taken (see toListItem).
+  const cancelledToday =
+    typeof sub.cancelledAt === 'number' && diffDays(now, new Date(sub.cancelledAt)) === 0;
+  const first = chargesOnOrBefore(
+    anchor,
+    cycle,
+    new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)
+  );
+  const limit = chargesOnOrBefore(anchor, cycle, to);
+  const trial = typeof sub.trialEndsAt === 'number' && cycle !== 'One-Time';
+  const out: ScheduledCharge[] = [];
+  for (const [lo, hi] of billableRanges(sub, anchor, limit)) {
+    for (let n = Math.max(lo, first); n < hi; n++) {
+      const date = nthBillingDate(anchor, cycle, n);
+      const day = paymentDay(date);
+      const log = sub.paymentLogs?.[day];
+      const base = { date, day, trialEnd: trial && n === 0, ...priceAt(sub, date) };
+      if (log?.status === 'paid')
+        out.push({
+          ...base,
+          status: 'paid',
+          amount: log.amount,
+          currency: log.currency,
+          paidOn: log.paidOn,
+        });
+      else if (log) out.push({ ...base, status: 'skipped' });
+      else if (!active) continue;
+      else if (date.getTime() > today) out.push({ ...base, status: 'upcoming' });
+      else if (date.getTime() === today && !cancelledToday) out.push({ ...base, status: 'due' });
+      else out.push({ ...base, status: 'estimated' });
+    }
+  }
+  return out;
+}
