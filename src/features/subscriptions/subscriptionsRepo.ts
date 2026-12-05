@@ -23,6 +23,7 @@ import { firestore, getFirebaseAuth, isFirebaseConfigured } from '@/src/lib/fire
 import {
   applyPaymentEdit,
   calendarDay,
+  mergePaymentLogs,
   paymentDay,
   readPaymentLogs,
   type PaymentEdit,
@@ -686,23 +687,36 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
       };
       const prior = await runTransaction(firestore, async (tx) => {
         const snap = await tx.get(docRef);
+        // The logs this create started from, so a retry can tell an undo on
+        // either copy from a log the other copy never had.
+        const stagedLogs = sub.paymentLogs ?? {};
         if (!snap.exists()) {
-          tx.set(docRef, fields);
+          tx.set(docRef, { ...fields, stagedLogs });
           return null;
         }
-        if (snap.data().localOriginId !== sub.id)
+        const data = snap.data();
+        if (data.localOriginId !== sub.id)
           throw new PromotionConflict('Subscription identity conflict.');
         // An earlier create landed but its cache write did not, so this row may
-        // have changed since. Apply it, keeping the newest log for each charge.
-        const fresh = mapDocToSubscription(docRef.id, userId, snap.data());
-        const paymentLogs = { ...fresh.paymentLogs };
-        for (const [due, log] of Object.entries(sub.paymentLogs ?? {}))
-          if (log.recordedAt >= (paymentLogs[due]?.recordedAt ?? -1)) paymentLogs[due] = log;
+        // have changed since. Apply it, merging logs changed on either copy.
+        // The committed reminder handle is the live one: the staged row may
+        // still hold the handle that create replaced.
+        const fresh = mapDocToSubscription(docRef.id, userId, data);
+        const base = data.stagedLogs ? readPaymentLogs(data.stagedLogs) : {};
+        const paymentLogs = mergePaymentLogs(base, stagedLogs, fresh.paymentLogs ?? {});
         const displaced = displacedPayment({ ...sub, paymentLogs });
         if (displaced)
           throw new PromotionConflict(`Schedule conflicts with the logged charge on ${displaced}.`);
-        tx.set(docRef, { ...fields, paymentLogs });
-        return { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now, paymentLogs };
+        const notificationId = fresh.notificationId ?? null;
+        tx.set(docRef, { ...fields, stagedLogs: base, paymentLogs, notificationId });
+        return {
+          ...sub,
+          localOriginId: sub.id,
+          id: docRef.id,
+          updatedAt: now,
+          paymentLogs,
+          notificationId,
+        };
       });
 
       const saved: Subscription = { ...sub, localOriginId: sub.id, id: docRef.id, updatedAt: now };

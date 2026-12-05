@@ -9,7 +9,7 @@ import {
 } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from './paymentDecisions';
-import { displayEndDay, displayTrialStart } from './billingCalendar';
+import { displayEndDay, displayStartDay, displayTrialStart } from './billingCalendar';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -668,7 +668,8 @@ export function calculateSubscriptionDuration(
   sub: Subscription,
   now: Date = new Date()
 ): { years: number; months: number; days: number; formatted: string } {
-  const anchor = sub.startDate ? new Date(sub.startDate) : new Date(sub.createdAt);
+  // The calendar start day the details screen shows, not the instant's local day.
+  const anchor = displayStartDay(sub) ?? new Date(sub.createdAt);
   anchor.setHours(0, 0, 0, 0);
 
   const today = new Date(now);

@@ -35,7 +35,11 @@ jest.mock('firebase/firestore', () => ({
         data: () => mockRecords.get(key),
       }),
       set: ({ path: key }: { path: string }, fields: Partial<Subscription>) =>
-        mockRecords.set(key, { ...mockRecords.get(key), ...fields } as Subscription),
+        // Firestore stores a copy, never the caller's objects.
+        mockRecords.set(key, {
+          ...mockRecords.get(key),
+          ...JSON.parse(JSON.stringify(fields)),
+        } as Subscription),
       update: ({ path: key }: { path: string }, fields: Record<string, unknown>) => {
         const row = mockRecords.get(key)!;
         for (const [field, value] of Object.entries(fields)) {
@@ -129,6 +133,48 @@ it('applies a payment logged on the staged row when its earlier create already l
   expect(mockRecords.size).toBe(1);
   const cached = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
   expect(cached).toEqual([expect.objectContaining({ id: saved.id, paymentLogs: logs })]);
+});
+
+it('keeps undos from either copy and the committed reminder when retrying a landed create', async () => {
+  mockOnline = true;
+  mockRecords.clear();
+  await AsyncStorage.clear();
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  setItem
+    .mockImplementationOnce(setItem.getMockImplementation()!)
+    .mockRejectedValueOnce(Error('disk full'));
+  const paid = (paidOn: string) =>
+    ({ status: 'paid', amount: 3, currency: 'USD', paidOn, recordedAt: 1 }) as const;
+  const sub = makeSubscription({
+    id: 'local_undo',
+    startDate: localDate(2024, 1, 1),
+    notificationId: 'n1',
+    paymentLogs: { '2024-02-01': paid('2024-02-01'), '2024-03-01': paid('2024-03-01') },
+  });
+  const saved = await upsertSubscription(sub.userId, sub);
+  const server = mockRecords.get(`users/user-1/subscriptions/${saved.id}`)!;
+  // Another device undoes March, logs January and holds the replacement reminder.
+  delete server.paymentLogs!['2024-03-01'];
+  server.paymentLogs!['2024-01-01'] = { status: 'skipped', recordedAt: 9 };
+  server.notificationId = 'n2';
+  // This device undoes February on the staged row.
+  await savePaymentDecision(sub.userId, sub.id, {
+    due: '2024-02-01',
+    expected: paid('2024-02-01'),
+    next: null,
+  });
+  const pending = JSON.parse((await AsyncStorage.getItem('subscriptions:v1:user-1'))!);
+  const [retry] = await retryPendingSyncs(sub.userId, pending);
+  const logs = { '2024-01-01': { status: 'skipped', recordedAt: 9 } };
+  expect(retry.subscription).toMatchObject({
+    id: saved.id,
+    paymentLogs: logs,
+    notificationId: 'n2',
+  });
+  expect(mockRecords.get(`users/user-1/subscriptions/${saved.id}`)).toMatchObject({
+    paymentLogs: logs,
+    notificationId: 'n2',
+  });
 });
 
 it('revalidates a queued metadata retry after a foreground schedule edit commits', async () => {

@@ -155,6 +155,16 @@ describe('calculateSubscriptionDuration', () => {
     );
   });
 
+  it('counts from the pinned start day when the instant falls on another day here', () => {
+    // Midnight April 1 in Tokyo is still March 31 in the suite's New York zone.
+    const sub = makeSubscription({
+      startDate: Date.parse('2024-04-01T00:00:00+09:00'),
+      billingStartDay: '2024-04-01',
+    });
+    const onStartDay = new Date(localDate(2024, 4, 1, 12));
+    expect(calculateSubscriptionDuration(sub, onStartDay).formatted).toBe('0 days');
+  });
+
   it('reports "Not started" for a future start date', () => {
     const future = makeSubscription({ startDate: localDate(2026, 4, 1) });
     expect(calculateSubscriptionDuration(future, NOW).formatted).toBe('Not started');

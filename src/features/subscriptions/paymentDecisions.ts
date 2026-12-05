@@ -63,3 +63,28 @@ export function applyPaymentEdit(
   else delete result[edit.due];
   return result;
 }
+
+/** Three-way merge of logs edited on two copies since `base`. An undo (a
+ * missing key) counts as an edit; if both copies changed a charge, the newer
+ * record wins, and a record beats an undo. */
+export function mergePaymentLogs(
+  base: PaymentLogs,
+  mine: PaymentLogs,
+  theirs: PaymentLogs
+): PaymentLogs {
+  const same = (a?: PaymentDecision, b?: PaymentDecision) =>
+    JSON.stringify(a ? readDecision(a) : null) === JSON.stringify(b ? readDecision(b) : null);
+  const merged: PaymentLogs = {};
+  for (const due of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
+    const [b, m, t] = [base[due], mine[due], theirs[due]];
+    const pick = same(m, b)
+      ? t
+      : same(t, b)
+        ? m
+        : (m?.recordedAt ?? -1) >= (t?.recordedAt ?? -1)
+          ? m
+          : t;
+    if (pick) merged[due] = pick;
+  }
+  return merged;
+}
