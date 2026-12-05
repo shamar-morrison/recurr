@@ -30,6 +30,7 @@ import { useNotificationStatus } from '@/src/features/notifications/useNotificat
 import { consumePurchaseForTesting } from '@/src/features/monetization/iapService';
 import { listForBackup } from '@/src/features/subscriptions/subscriptionsRepo';
 import { useCalendarExport } from '@/src/features/calendar/useCalendarExport';
+import { useAppLock } from '@/src/features/appLock/AppLockProvider';
 import {
   ArrowRight01Icon,
   Calendar03Icon,
@@ -40,6 +41,7 @@ import {
   Download01Icon,
   GridIcon,
   InformationCircleIcon,
+  LockIcon,
   Invoice01Icon,
   Logout01Icon,
   MessageCircleMoreIcon,
@@ -379,6 +381,7 @@ export default function SettingsScreen() {
   };
 
   const exportCalendar = useCalendarExport();
+  const appLock = useAppLock();
 
   const handleExportData = () => {
     // Check if user is premium
@@ -597,6 +600,22 @@ export default function SettingsScreen() {
               iconBg="#CCFBF1"
               label="Manage Services"
               onPress={() => router.push('/services')}
+            />
+          </View>
+        </View>
+
+        {/* Security Section */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>SECURITY</Text>
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            <SettingRow
+              colors={colors}
+              icon={<AppIcon icon={LockIcon} />}
+              iconColor="#4F46E5"
+              iconBg="#E0E7FF"
+              label="App lock"
+              value={appLock.settings?.enabled ? 'On' : 'Off'}
+              onPress={() => router.push('/app-lock')}
             />
           </View>
         </View>
