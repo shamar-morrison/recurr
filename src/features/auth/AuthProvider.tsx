@@ -73,7 +73,8 @@ export type AuthState = {
   setDateFormat: (format: DateFormatId) => Promise<void>;
   setBudgets: (budgets: Budgets) => Promise<void>;
   setWeeklyDigest: (digest: DigestSettings) => Promise<void>;
-  setPremiumMock: (value: boolean) => Promise<void>;
+  /** Development only: turns Premium off so the purchase can be tested again. */
+  resetPremiumForTesting: () => Promise<void>;
   markOnboardingComplete: () => Promise<void>;
   hasCompletedOnboarding: boolean;
 };
@@ -691,24 +692,14 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     [isFirebaseReady, user]
   );
 
-  const setPremiumMock = useCallback(
-    async (value: boolean) => {
-      console.log('[auth] setPremiumMock', { value });
-      setIsPremium(value);
-      if (!isFirebaseReady || !user) return;
-
-      try {
-        const userRef = doc(firestore, 'users', user.uid);
-        await updateDoc(userRef, {
-          isPremium: value,
-          premiumUpdatedAt: serverTimestamp(),
-        });
-      } catch (e) {
-        console.log('[auth] setPremiumMock update failed', e);
-      }
-    },
-    [isFirebaseReady, user]
-  );
+  // Only switching Premium off: the rules let a user's own client do that, but
+  // never switch it on, which only the purchase check on the server does.
+  const resetPremiumForTesting = useCallback(async () => {
+    setIsPremium(false);
+    if (!isFirebaseReady || !user) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    await updateDoc(userRef, { isPremium: false, premiumUpdatedAt: serverTimestamp() });
+  }, [isFirebaseReady, user]);
 
   const markOnboardingComplete = useCallback(async () => {
     setHasCompletedOnboarding(true);
@@ -734,7 +725,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setDateFormat,
       setBudgets,
       setWeeklyDigest,
-      setPremiumMock,
+      resetPremiumForTesting,
       markOnboardingComplete,
       hasCompletedOnboarding,
     }),
@@ -752,7 +743,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setDateFormat,
       setBudgets,
       setWeeklyDigest,
-      setPremiumMock,
+      resetPremiumForTesting,
       markOnboardingComplete,
       hasCompletedOnboarding,
     ]

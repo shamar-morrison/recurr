@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "format": "prettier --write .",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-recurr-rules 'node --test scripts/rules.test.mjs'"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -71,6 +72,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "29.5.14",
     "@types/react": "~19.1.10",

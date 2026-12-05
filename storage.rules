@@ -6,8 +6,11 @@ service firebase.storage {
   match /b/{bucket}/o {
     match /users/{userId}/attachments/{fileName} {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
+      // "create" covers every write of a file's contents; resource == null
+      // keeps it to new files.
       allow create: if request.auth != null
         && request.auth.uid == userId
+        && resource == null
         && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType in ['image/jpeg', 'application/pdf'];
     }
