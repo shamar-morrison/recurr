@@ -6,6 +6,7 @@
  */
 
 import {
+  Calendar03Icon,
   ChartBarLineIcon,
   Notification01Icon,
   Upload01Icon,
@@ -46,6 +47,13 @@ export function getPremiumFeatures(freeTierLimit: number): PremiumFeature[] {
       shortTitle: 'Export to CSV & Markdown',
       description: 'Export to CSV or Markdown anytime. Keep your data portable and backed up.',
       icon: Upload01Icon,
+    },
+    {
+      id: 'calendar-export',
+      title: 'Calendar Export',
+      shortTitle: 'Charges in your calendar',
+      description: 'Add your upcoming charges to Apple, Google or Outlook Calendar.',
+      icon: Calendar03Icon,
     },
     {
       id: 'unlimited-reminders',

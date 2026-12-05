@@ -5,6 +5,7 @@ import {
   ArrowRight01Icon,
   Calendar03Icon,
   Cancel01Icon,
+  Share08Icon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -26,6 +27,7 @@ import {
   type CalendarCharge,
 } from '@/src/features/calendar/calendarData';
 import { MonthGrid } from '@/src/features/calendar/components/MonthGrid';
+import { useCalendarExport } from '@/src/features/calendar/useCalendarExport';
 import { calendarDay, paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { useDayKey } from '@/src/hooks/useDayKey';
@@ -46,7 +48,8 @@ const monthIndex = (m: { year: number; month: number }) => m.year * 12 + m.month
 
 export default function CalendarScreen() {
   const { colors } = useTheme();
-  const { settings } = useAuth();
+  const { settings, isPremium } = useAuth();
+  const exportCalendar = useCalendarExport();
   const { data: subscriptions, isLoading } = useSubscriptionsQuery();
   const todayKey = useDayKey();
   const now = useMemo(() => new Date(todayKey), [todayKey]);
@@ -109,6 +112,22 @@ export default function CalendarScreen() {
     [colors]
   );
 
+  const headerRight = useCallback(
+    () => (
+      <Pressable
+        onPress={exportCalendar}
+        style={[styles.headerButton, { backgroundColor: colors.badgeBackground }]}
+        accessibilityLabel={
+          isPremium ? 'Add charges to calendar' : 'Add charges to calendar (Premium)'
+        }
+        testID="calendarExport"
+      >
+        <AppIcon icon={Share08Icon} color={colors.tint} size={20} />
+      </Pressable>
+    ),
+    [colors, exportCalendar, isPremium]
+  );
+
   if (isLoading) {
     return (
       <>
@@ -151,7 +170,7 @@ export default function CalendarScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Calendar', headerLeft }} />
+      <Stack.Screen options={{ title: 'Calendar', headerLeft, headerRight }} />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={['bottom']}
