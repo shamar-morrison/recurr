@@ -6,10 +6,12 @@ import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '@/src/features/subscriptions/types';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
+let mockParams: { date?: string; at?: string } = {};
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
+  useLocalSearchParams: () => mockParams,
 }));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ firstWeekday: 2 }] }));
 jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
@@ -47,6 +49,7 @@ const subs = [
 beforeEach(() => {
   jest.useFakeTimers({ now: localDate(2026, 6, 15, 10) });
   mockRouter.push.mockClear();
+  mockParams = {};
   mockQuery = { data: subs, isLoading: false };
 });
 afterEach(() => jest.useRealTimers());
@@ -113,4 +116,29 @@ it('offers to add a subscription when there are none', async () => {
   mockQuery = { data: [], isLoading: false };
   await render(<CalendarScreen />);
   expect(screen.getByTestId('calendarEmpty')).toBeTruthy();
+});
+
+it('opens on the day a weekly digest points to', async () => {
+  mockParams = { date: '2026-07-03' };
+  await render(<CalendarScreen />);
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('July 2026');
+  const list = within(screen.getByTestId('calendarDayList'));
+  expect(list.getByText(/07\/03\/2026/)).toBeTruthy();
+  expect(list.getByText('Spotify')).toBeTruthy();
+});
+
+it('ignores a date it cannot read', async () => {
+  mockParams = { date: 'soon' };
+  await render(<CalendarScreen />);
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('June 2026');
+});
+
+it('returns to the digest week on a repeated tap after moving away', async () => {
+  mockParams = { date: '2026-07-03', at: '1' };
+  const ui = await render(<CalendarScreen />);
+  await fireEvent.press(screen.getByTestId('calendarNext'));
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('August 2026');
+  mockParams = { date: '2026-07-03', at: '2' };
+  await ui.rerender(<CalendarScreen />);
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('July 2026');
 });

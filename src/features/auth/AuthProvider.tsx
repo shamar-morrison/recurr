@@ -31,6 +31,13 @@ import {
   restoreBudgetsAfterFailedSave,
 } from '@/src/features/budgets/budgets';
 import { firestore, getFirebaseAuth, isFirebaseConfigured } from '@/src/lib/firebase';
+import {
+  DEFAULT_DIGEST,
+  normalizeDigest,
+  type DigestSettings,
+} from '@/src/features/digest/digestSettings';
+import { cancelAllNotifications } from '@/src/features/notifications/notificationService';
+import { cancelDigests } from '@/src/features/digest/digestScheduler';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
 
 // Web Client ID from google-services.json (client_type: 3)
@@ -42,6 +49,8 @@ export type UserSettings = {
   dateFormat: DateFormatId;
   /** Monthly budgets in `currency` (see features/budgets). */
   budgets: Budgets;
+  /** The weekly summary notification (see features/digest). */
+  weeklyDigest: DigestSettings;
 };
 
 export type PlanStatus = {
@@ -62,6 +71,7 @@ export type AuthState = {
   setCurrency: (currency: string) => Promise<void>;
   setDateFormat: (format: DateFormatId) => Promise<void>;
   setBudgets: (budgets: Budgets) => Promise<void>;
+  setWeeklyDigest: (digest: DigestSettings) => Promise<void>;
   setPremiumMock: (value: boolean) => Promise<void>;
   markOnboardingComplete: () => Promise<void>;
   hasCompletedOnboarding: boolean;
@@ -72,6 +82,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   currency: 'USD',
   dateFormat: DEFAULT_DATE_FORMAT,
   budgets: NO_BUDGETS,
+  weeklyDigest: DEFAULT_DIGEST,
 };
 
 const ONBOARDING_KEY = 'onboardingComplete:v1';
@@ -295,6 +306,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
             currency: data.settings?.currency ?? DEFAULT_SETTINGS.currency,
             dateFormat: validatedDateFormat,
             budgets: normalizeBudgets(data.settings?.budgets),
+            weeklyDigest: normalizeDigest(data.settings?.weeklyDigest),
           });
 
           setIsReady(true);
@@ -458,7 +470,10 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
           } else if (passwordPolicyMessage) {
             Alert.alert(GENERIC_AUTH_ERROR_TITLE, passwordPolicyMessage);
           } else {
-            Alert.alert(GENERIC_AUTH_ERROR_TITLE, 'Failed to continue with email. Please try again.');
+            Alert.alert(
+              GENERIC_AUTH_ERROR_TITLE,
+              'Failed to continue with email. Please try again.'
+            );
           }
 
           throw createError;
@@ -527,6 +542,12 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
           console.log('[auth] GoogleAuth.signOut failed (may not be signed in):', e);
         }
       }
+
+      // Scheduled notifications carry this account's subscriptions and amounts:
+      // don't leave them to appear on the next user's lock screen. Renewal
+      // reminders are scheduled again on the next sign-in.
+      await cancelDigests().catch(() => {}); // also stops a pass still running
+      await cancelAllNotifications().catch(() => {});
 
       // Sign out from Firebase
       await signOut(auth);
@@ -642,6 +663,29 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     [isFirebaseReady, user]
   );
 
+  /** Save the weekly digest setting; restored if the write is rejected. */
+  const setWeeklyDigest = useCallback(
+    async (next: DigestSettings) => {
+      const weeklyDigest = normalizeDigest(next);
+      const previous = settingsRef.current.weeklyDigest;
+      setSettings((prev) => ({ ...prev, weeklyDigest }));
+
+      if (!isFirebaseReady || !user) return;
+
+      try {
+        const userRef = doc(firestore, 'users', user.uid);
+        await updateDoc(userRef, { 'settings.weeklyDigest': weeklyDigest });
+      } catch (e) {
+        console.log('[auth] setWeeklyDigest update failed', e);
+        setSettings((prev) =>
+          prev.weeklyDigest === weeklyDigest ? { ...prev, weeklyDigest: previous } : prev
+        );
+        throw e;
+      }
+    },
+    [isFirebaseReady, user]
+  );
+
   const setPremiumMock = useCallback(
     async (value: boolean) => {
       console.log('[auth] setPremiumMock', { value });
@@ -684,6 +728,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setCurrency,
       setDateFormat,
       setBudgets,
+      setWeeklyDigest,
       setPremiumMock,
       markOnboardingComplete,
       hasCompletedOnboarding,
@@ -701,6 +746,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       setCurrency,
       setDateFormat,
       setBudgets,
+      setWeeklyDigest,
       setPremiumMock,
       markOnboardingComplete,
       hasCompletedOnboarding,
