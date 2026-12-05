@@ -804,5 +804,23 @@ export function chargesBetween(
       else out.push({ ...base, status: 'estimated' });
     }
   }
-  return out;
+  // Logs whose day left the schedule still record money (see Payment History).
+  const last = paymentDay(to);
+  for (const [day, log] of Object.entries(sub.paymentLogs ?? {})) {
+    const date = calendarDay(day);
+    if (day < paymentDay(start) || day > last || isScheduledCharge(sub, date)) continue;
+    const base = { date, day, trialEnd: false, ...priceAt(sub, date) };
+    out.push(
+      log.status === 'paid'
+        ? {
+            ...base,
+            status: 'paid',
+            amount: log.amount,
+            currency: log.currency,
+            paidOn: log.paidOn,
+          }
+        : { ...base, status: 'skipped' }
+    );
+  }
+  return out.sort((a, b) => +a.date - +b.date);
 }

@@ -31,6 +31,7 @@ const EditorHeader = createSimpleHeader('Subscription');
 const DetailsHeader = createSimpleHeader('Details');
 const HistoryHeader = createSimpleHeader('Payment History');
 const SpendingHistoryHeader = createSimpleHeader('Spending History');
+const CalendarHeader = createSimpleHeader('Calendar');
 
 export default function HomeStackLayout() {
   const { colors } = useTheme();
@@ -87,6 +88,12 @@ export default function HomeStackLayout() {
         name="spending-history"
         options={{
           header: (props) => <SpendingHistoryHeader {...props} />,
+        }}
+      />
+      <Stack.Screen
+        name="calendar"
+        options={{
+          header: (props) => <CalendarHeader {...props} />,
         }}
       />
     </Stack>

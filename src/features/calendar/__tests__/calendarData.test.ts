@@ -111,6 +111,25 @@ describe('chargesBetween statuses', () => {
     expect(paid).toMatchObject({ amount: 9, currency: 'EUR', paidOn: '2026-03-17' });
   });
 
+  it('keeps a log whose day is no longer on the schedule', () => {
+    const sub = makeSubscription({
+      startDate: localDate(2026, 3, 15),
+      paymentLogs: {
+        '2026-04-02': {
+          status: 'paid',
+          amount: 7,
+          currency: 'USD',
+          paidOn: '2026-04-02',
+          recordedAt: 1,
+        },
+      },
+    });
+    expect(statuses(sub, d(2026, 4, 1), d(2026, 4, 30))).toEqual([
+      '2026-04-02 paid',
+      '2026-04-15 estimated',
+    ]);
+  });
+
   it('treats a logged charge today as settled, not due', () => {
     const sub = makeSubscription({
       startDate: localDate(2026, 3, 15),
