@@ -15,19 +15,14 @@ export async function shareCalendar(
   const ics = buildIcs(subs, now);
   if (!ics.includes('BEGIN:VEVENT')) return 'empty';
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available');
-  const file = new File(Paths.cache, `recurr-charges-${now.toISOString().slice(0, 10)}.ics`);
+  // One file, replaced by each export and never deleted: on Android the
+  // receiving app may read it after the share sheet has already closed.
+  const file = new File(Paths.cache, 'recurr-charges.ics');
+  file.create({ overwrite: true });
   await file.write(ics);
-  try {
-    await Sharing.shareAsync(file.uri, {
-      mimeType: 'text/calendar',
-      dialogTitle: 'Add charges to calendar',
-    });
-  } finally {
-    try {
-      await file.delete();
-    } catch {
-      // The OS clears the cache eventually.
-    }
-  }
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'text/calendar',
+    dialogTitle: 'Add charges to calendar',
+  });
   return 'shared';
 }

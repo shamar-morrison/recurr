@@ -58,7 +58,7 @@ it('exports the next 12 months of charges as all-day events, today included', ()
     CATEGORIES: 'Streaming',
   });
   expect(list[0].DESCRIPTION).toBe(
-    'Monthly charge.\\nExported from Recurr. Re-export after changing subscriptions.'
+    'Monthly charge.\\nExported from Recurr. After changing subscriptions\\, export again and delete events that no longer apply.'
   );
 });
 
@@ -76,6 +76,14 @@ it('uses the same UIDs on a later export so calendars can update events', () => 
   const uids = (now: Date) => events(buildIcs([sub], now)).map((e) => e.UID);
   const later = uids(new Date(localDate(2026, 6, 20, 9)));
   expect(uids(NOW).slice(1)).toEqual(later.slice(0, -1));
+});
+
+it('keeps UIDs when an offline-created subscription syncs', () => {
+  const offline = makeSubscription({ id: 'local_a', startDate: localDate(2026, 1, 15) });
+  const synced = { ...offline, id: 'synced_local_a', localOriginId: 'local_a' };
+  const uids = (sub: typeof offline) => events(buildIcs([sub], NOW)).map((e) => e.UID);
+  expect(uids(synced)).toEqual(uids(offline));
+  expect(uids(offline)[0]).toBe('local_a-20260615@recurr');
 });
 
 it('leaves out settled, past, paused and ended charges and marks the trial end', () => {

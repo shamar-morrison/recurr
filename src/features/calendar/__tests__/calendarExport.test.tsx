@@ -13,6 +13,7 @@ jest.mock('expo-file-system', () => ({
     mockFiles.push(record);
     return {
       uri: `file:///cache/${name}`,
+      create: () => {},
       write: async (content: string) => {
         record.content = content;
       },
@@ -61,16 +62,16 @@ const press = async (label: string) => {
   await act(async () => buttons.find((b) => b.text === label)!.onPress!());
 };
 
-it('writes an .ics file, shares it as a calendar and cleans up', async () => {
+it('writes an .ics file and shares it as a calendar, keeping it for the receiving app', async () => {
   expect(await shareCalendar([sub], NOW)).toBe('shared');
   expect(mockFiles).toEqual([
     {
-      name: 'recurr-charges-2026-06-15.ics',
+      name: 'recurr-charges.ics',
       content: expect.stringContaining('BEGIN:VEVENT'),
-      deleted: true,
+      deleted: false,
     },
   ]);
-  expect(mockShare).toHaveBeenCalledWith('file:///cache/recurr-charges-2026-06-15.ics', {
+  expect(mockShare).toHaveBeenCalledWith('file:///cache/recurr-charges.ics', {
     mimeType: 'text/calendar',
     dialogTitle: 'Add charges to calendar',
   });
@@ -93,7 +94,9 @@ it('sends free users to the paywall', async () => {
 it('explains the snapshot, then exports on confirm', async () => {
   const { result } = await renderHook(() => useCalendarExport());
   result.current();
-  expect((Alert.alert as jest.Mock).mock.calls[0][1]).toMatch(/export again after changing/);
+  expect((Alert.alert as jest.Mock).mock.calls[0][1]).toMatch(
+    /delete any events that no longer apply/
+  );
   expect(mockList).not.toHaveBeenCalled();
   await press('Export');
   expect(mockList).toHaveBeenCalledWith('u');

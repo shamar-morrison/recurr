@@ -36,7 +36,8 @@ export function useCalendarExport() {
     Alert.alert(
       'Add charges to your calendar',
       `Exports your charges for the next ${EXPORT_MONTHS} months as calendar events. ` +
-        "Your calendar won't update on its own: export again after changing subscriptions.",
+        "Your calendar won't update on its own. After changing subscriptions, export again " +
+        'and delete any events that no longer apply.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Export', onPress: () => void run() },

@@ -52,7 +52,8 @@ const icsStamp = (d: Date) =>
 /**
  * Upcoming charges (today's unlogged one included) for the next
  * EXPORT_MONTHS months, as all-day events. Each event's UID is the
- * subscription and due day, so calendars that match UIDs update events on
+ * subscription (its offline-created ID once synced, which stays the same)
+ * and due day, so calendars that match UIDs update events on
  * re-import instead of duplicating them.
  */
 export function buildIcs(subs: Subscription[], now: Date = new Date()): string {
@@ -75,11 +76,11 @@ export function buildIcs(subs: Subscription[], now: Date = new Date()): string {
         charge.trialEnd
           ? 'Free trial ends: first charge.'
           : `${getBillingCycleLabel(sub.billingCycle)} charge.`,
-        'Exported from Recurr. Re-export after changing subscriptions.',
+        'Exported from Recurr. After changing subscriptions, export again and delete events that no longer apply.',
       ];
       lines.push(
         'BEGIN:VEVENT',
-        `UID:${escapeText(`${sub.id}-${icsDate(charge.date)}`)}@recurr`,
+        `UID:${escapeText(`${sub.localOriginId ?? sub.id}-${icsDate(charge.date)}`)}@recurr`,
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${icsDate(charge.date)}`,
         `DTEND;VALUE=DATE:${icsDate(end)}`,
