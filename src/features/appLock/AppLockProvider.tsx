@@ -72,6 +72,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
     if (!isReady || user || !settings?.enabled) return;
     setSettings(APP_LOCK_OFF);
     setLocked(false);
+    setCovered(false);
     void clearAppLock();
   }, [isReady, user, settings]);
 
@@ -88,9 +89,11 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       const current = settingsRef.current;
+      // Always uncover on return: the lock may have been dropped while away
+      // (signed out), and a leftover cover would block the whole app.
+      if (state === 'active') setCovered(false);
       if (!current?.enabled) return;
       if (state === 'active') {
-        setCovered(false);
         if (shouldLockOnReturn(backgroundedAt.current, Date.now(), current.graceMs))
           setLocked(true);
         backgroundedAt.current = null;
@@ -106,6 +109,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const turnOff = useCallback(async () => {
     setSettings(APP_LOCK_OFF);
     setLocked(false);
+    setCovered(false);
     await clearAppLock();
   }, []);
 
@@ -131,6 +135,11 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const setEnabled = useCallback(
     async (enabled: boolean) => {
       const outcome = await runAuth(enabled ? 'Turn on App lock' : 'Turn off App lock');
+      // A device that can't verify anyone can't be protected: let the lock go.
+      if (!enabled && outcome === 'unavailable') {
+        await turnOff();
+        return 'success';
+      }
       if (outcome !== 'success') return outcome;
       if (enabled) {
         const next = { ...(settingsRef.current ?? APP_LOCK_OFF), enabled: true };

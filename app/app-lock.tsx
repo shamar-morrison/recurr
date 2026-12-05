@@ -1,7 +1,16 @@
 import { Stack } from 'expo-router';
 import { Tick02Icon } from '@hugeicons/core-free-icons';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Alert,
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -20,9 +29,15 @@ export default function AppLockScreen() {
   const [method, setMethod] = useState('Passcode');
   const [busy, setBusy] = useState(false);
 
+  // Re-check on return: the user may have just added a passcode in device settings.
   useEffect(() => {
-    void deviceCanLock().then(setCanLock);
-    void unlockMethodName().then(setMethod);
+    const refresh = () => {
+      void deviceCanLock().then(setCanLock);
+      void unlockMethodName().then(setMethod);
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
+    return () => sub.remove();
   }, []);
 
   const toggle = async (next: boolean) => {
@@ -38,6 +53,9 @@ export default function AppLockScreen() {
       } else if (outcome === 'failed') {
         Alert.alert('Could not verify', 'Please try again.');
       }
+    } catch (e) {
+      console.error('App lock setting failed to save:', e);
+      Alert.alert('Could not save', 'App lock was not changed. Please try again.');
     } finally {
       setBusy(false);
     }

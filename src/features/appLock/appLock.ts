@@ -46,10 +46,14 @@ export async function preloadAppLock() {
 }
 export const preloadedAppLock = () => preloaded;
 
-export function saveAppLock(settings: AppLockSettings) {
-  return AsyncStorage.setItem(APP_LOCK_KEY, JSON.stringify(settings));
+// Writes keep the preloaded copy current: the provider remounts after an
+// error-screen reset and starts from it again.
+export async function saveAppLock(settings: AppLockSettings) {
+  await AsyncStorage.setItem(APP_LOCK_KEY, JSON.stringify(settings));
+  preloaded = settings;
 }
 
-export function clearAppLock() {
-  return AsyncStorage.removeItem(APP_LOCK_KEY);
+export async function clearAppLock() {
+  await AsyncStorage.removeItem(APP_LOCK_KEY);
+  preloaded = APP_LOCK_OFF;
 }

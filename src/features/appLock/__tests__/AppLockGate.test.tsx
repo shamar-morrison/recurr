@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { Alert, AppState, type AppStateStatus } from 'react-native';
 
-import { APP_LOCK_KEY, preloadAppLock } from '../appLock';
+import { APP_LOCK_KEY, preloadAppLock, preloadedAppLock } from '../appLock';
 import { AppLockGate } from '../AppLockGate';
 import { AppLockProvider, useAppLock } from '../AppLockProvider';
 import { authenticate, type AuthOutcome } from '../deviceAuth';
@@ -187,4 +187,43 @@ it('needs an unlock to turn the lock on or off', async () => {
   expect(await AsyncStorage.getItem(APP_LOCK_KEY)).toBeNull();
   // Turning it on doesn't lock the app that was just unlocked.
   expect(screen.queryByTestId('appLockScreen')).toBeNull();
+});
+
+it('does not leave a blank cover after signing out while in the background', async () => {
+  auth.mockResolvedValue('success');
+  await mount({ enabled: true, graceMs: 60_000 });
+  await setAppState('background');
+  expect(screen.getByTestId('appLockCover')).toBeTruthy();
+  mockAuth = { user: null, isReady: true };
+  await act(async () =>
+    screen.rerender(
+      <AppLockProvider>
+        <Probe />
+        <AppLockGate />
+      </AppLockProvider>
+    )
+  );
+  await setAppState('active');
+  expect(screen.queryByTestId('appLockCover')).toBeNull();
+  expect(screen.queryByTestId('appLockScreen')).toBeNull();
+});
+
+it('turns off without a prompt result when the device lost its passcode', async () => {
+  auth.mockResolvedValue('success');
+  await mount({ enabled: true, graceMs: 60_000 });
+  auth.mockResolvedValue('unavailable');
+  let outcome;
+  await act(async () => void (outcome = await api.setEnabled(false)));
+  expect(outcome).toBe('success');
+  expect(api.settings?.enabled).toBe(false);
+  expect(await AsyncStorage.getItem(APP_LOCK_KEY)).toBeNull();
+});
+
+it('keeps the preloaded copy current for a remount after an error reset', async () => {
+  await mount();
+  auth.mockResolvedValue('success');
+  await act(async () => void (await api.setEnabled(true)));
+  expect(preloadedAppLock()).toEqual({ enabled: true, graceMs: 60_000 });
+  await act(async () => void (await api.setEnabled(false)));
+  expect(preloadedAppLock()?.enabled).toBe(false);
 });

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState, type AppStateStatus } from 'react-native';
 
 import AppLockScreen from '@/app/app-lock';
 import type { AppLockSettings } from '../appLock';
@@ -82,4 +82,26 @@ it('offers the grace periods once on, with the current one ticked', async () => 
   });
   await fireEvent.press(screen.getByTestId('appLockGrace_0'));
   expect(mockSetGrace).toHaveBeenCalledWith(0);
+});
+
+it('re-checks the device when the user comes back from adding a passcode', async () => {
+  let listener: (s: AppStateStatus) => void = () => {};
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, l) => {
+    listener = l as (s: AppStateStatus) => void;
+    return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+  });
+  canLock.mockResolvedValue(false);
+  await render(<AppLockScreen />);
+  expect(screen.getByTestId('appLockSwitch').props.disabled).toBe(true);
+  canLock.mockResolvedValue(true);
+  await act(async () => listener('active'));
+  expect(screen.getByTestId('appLockSwitch').props.disabled).toBe(false);
+});
+
+it('says when the setting could not be saved', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  mockSetEnabled.mockRejectedValue(new Error('disk full'));
+  await render(<AppLockScreen />);
+  await flip(true);
+  expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Could not save');
 });
