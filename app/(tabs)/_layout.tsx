@@ -8,6 +8,7 @@ import { FONT_FAMILY } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useReminderTopUp } from '@/src/features/notifications/useReminderTopUp';
+import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/useDigestSchedule';
 import { CreditCardIcon, ChartBarLineIcon, Settings01Icon } from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -19,6 +20,9 @@ export default function TabLayout() {
   const showNotificationWarning = notificationsEnabled === false;
   // Reminders are one-shot: schedule each subscription's next one after it fires.
   useReminderTopUp();
+  // The weekly summary is scheduled a few weeks ahead with current figures.
+  useDigestSchedule();
+  useOpenLaunchDigest();
 
   return (
     <Tabs
