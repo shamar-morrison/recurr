@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowTurnBackwardIcon, ChartLineData02Icon } from '@hugeicons/core-free-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -44,14 +45,19 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   const [flipped, setFlipped] = useState(false);
   // The chart is built on the first flip, so the home screen opens faster.
   const [backMounted, setBackMounted] = useState(false);
+  // The hint keeps its space once dismissed, so the card doesn't shrink
+  // under the back face; it's gone from the next launch.
   const [showHint, setShowHint] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const flippedOnce = useRef(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const progress = useSharedValue(0); // 0 = front, 1 = back
 
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(TREND_HINT_KEY)
-      .then((seen) => !cancelled && setShowHint(seen !== '1'))
+      // A flip before this read finishes has already dismissed the hint.
+      .then((seen) => !cancelled && !flippedOnce.current && setShowHint(seen !== '1'))
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -63,13 +69,19 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
     setFlipped(next);
     setBackMounted(true);
     // A tap mid-flip just turns the animation around.
-    progress.value = withTiming(next ? 1 : 0, { duration: reduceMotion ? FADE_MS : FLIP_MS });
+    // ReduceMotion.Never: with reduce motion on, this is already a plain
+    // cross-fade, which the system setting would otherwise skip outright.
+    progress.value = withTiming(next ? 1 : 0, {
+      duration: reduceMotion ? FADE_MS : FLIP_MS,
+      reduceMotion: ReduceMotion.Never,
+    });
     Haptics.selectionAsync().catch(() => {});
-    if (showHint) {
-      setShowHint(false);
+    if (!flippedOnce.current) {
+      flippedOnce.current = true;
+      setHintDismissed(true);
       AsyncStorage.setItem(TREND_HINT_KEY, '1').catch(() => {});
     }
-  }, [flipped, progress, reduceMotion, showHint]);
+  }, [flipped, progress, reduceMotion]);
 
   // Each face also fades out at the halfway point: some Android devices
   // ignore backfaceVisibility, which would show the other face mirrored.
@@ -143,7 +155,12 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
         </View>
         {budget}
         {showHint && (
-          <Text style={styles.hint} testID="spendingCardHint">
+          <Text
+            style={[styles.hint, hintDismissed && styles.hintGone]}
+            accessibilityElementsHidden={hintDismissed}
+            importantForAccessibility={hintDismissed ? 'no-hide-descendants' : 'auto'}
+            testID="spendingCardHint"
+          >
             Tap to see your trend
           </Text>
         )}
@@ -166,6 +183,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
             currency={currency}
             width={Math.max(0, size.width - SPACING.xxl * 2)}
             height={size.height - BACK_CHROME}
+            animate={!reduceMotion}
           />
         </Animated.View>
       )}
@@ -264,4 +282,5 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.medium,
     textAlign: 'center',
   },
+  hintGone: { opacity: 0 },
 });

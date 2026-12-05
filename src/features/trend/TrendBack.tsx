@@ -32,7 +32,7 @@ export function trendSummary(trend: MonthlyTrend, currency: string): string {
   return (
     `Spending over ${points.length} months, from ${money(first.total)} in ` +
     `${monthName(first.year, first.month, 'long')} to ${money(last.total)} in ` +
-    `${monthName(last.year, last.month, 'long')} so far${tail}.`
+    `${monthName(last.year, last.month, 'long')}${tail}.`
   );
 }
 
@@ -42,10 +42,12 @@ type Props = {
   /** Room for the chart, from the card's measured size. */
   width: number;
   height: number;
+  /** Off with reduce motion: no draw-in animation. */
+  animate: boolean;
 };
 
 /** The back of the home card: the monthly trend, white on the card colour. */
-export function TrendBack({ trend, currency, width, height }: Props) {
+export function TrendBack({ trend, currency, width, height, animate }: Props) {
   const { points } = trend;
   const change = changeText(trend.change);
 
@@ -54,7 +56,7 @@ export function TrendBack({ trend, currency, width, height }: Props) {
       <View style={styles.empty} testID="trendEmpty">
         <Text style={styles.emptyTitle}>Your trend appears after your second month</Text>
         <Text style={styles.emptyBody}>
-          This month so far: {trend.converted ? '≈ ' : ''}
+          This month: {trend.converted ? '≈ ' : ''}
           {formatMoney(trend.thisMonth, currency)}
         </Text>
       </View>
@@ -119,7 +121,7 @@ export function TrendBack({ trend, currency, width, height }: Props) {
           yAxisThickness={0}
           xAxisThickness={0}
           xAxisLabelTextStyle={styles.axisLabel}
-          isAnimated
+          isAnimated={animate}
           animationDuration={600}
         />
       </View>

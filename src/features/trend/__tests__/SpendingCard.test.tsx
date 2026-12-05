@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
 
@@ -14,6 +14,16 @@ jest.mock('react-native-gifted-charts', () => ({
   },
 }));
 jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(async () => {}) }));
+let mockReduceMotion = false;
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return {
+    ...actual,
+    __esModule: true,
+    default: actual.default,
+    useReducedMotion: () => mockReduceMotion,
+  };
+});
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -38,6 +48,7 @@ const hidden = { includeHiddenElements: true };
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockChartProps.length = 0;
+  mockReduceMotion = false;
 });
 
 it("shows this month's total and what is still to come", async () => {
@@ -74,13 +85,27 @@ it('turns over on a tap and back again, always starting on the front', async () 
   expect(screen.getByTestId('spendingCardTotal')).toBeTruthy();
 });
 
-it('shows the hint until the first flip, then never again', async () => {
+it('shows the hint until the first flip, keeping its space this session', async () => {
   await show();
   expect(screen.getByTestId('spendingCardHint')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('spendingCard'));
   expect(await AsyncStorage.getItem(TREND_HINT_KEY)).toBe('1');
+  // Still laid out (so the card keeps its height), just invisible.
+  expect(screen.getByTestId('spendingCardHint', hidden)).toHaveStyle({ opacity: 0 });
   await show();
-  expect(screen.queryByTestId('spendingCardHint')).toBeNull();
+  expect(screen.queryByTestId('spendingCardHint', hidden)).toBeNull();
+});
+
+it('remembers a flip made before the saved hint setting loaded', async () => {
+  let finish!: (v: string | null) => void;
+  jest
+    .spyOn(AsyncStorage, 'getItem')
+    .mockImplementationOnce(() => new Promise((r) => (finish = r)));
+  await show();
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  await act(async () => finish(null));
+  expect(screen.queryByTestId('spendingCardHint', hidden)).toBeNull();
+  expect(await AsyncStorage.getItem(TREND_HINT_KEY)).toBe('1');
 });
 
 it('lets the budget keep its own tap', async () => {
@@ -131,7 +156,7 @@ it('draws the months with this month dashed and describes the trend', async () =
   expect(props.lineSegments).toEqual([{ startIndex: 0, endIndex: 1, strokeDashArray: [6, 5] }]);
   expect(screen.getByTestId('trendChange')).toHaveTextContent('▲ 12% vs last month');
   expect(screen.getByTestId('trendChart').props.accessibilityLabel).toBe(
-    'Spending over 2 months, from $75.00 in May to $84.20 in June so far, up 12% on last month.'
+    'Spending over 2 months, from $75.00 in May to $84.20 in June, up 12% on last month.'
   );
 });
 
@@ -146,4 +171,15 @@ it('explains when there is not enough history yet', async () => {
   await fireEvent.press(screen.getByTestId('spendingCard'));
   expect(screen.getByTestId('trendEmpty')).toHaveTextContent(/after your second month/);
   expect(mockChartProps).toHaveLength(0);
+});
+
+it('draws the chart without animation when reduce motion is on', async () => {
+  mockReduceMotion = true;
+  await show();
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(mockChartProps.at(-1)!.isAnimated).toBe(false);
+  mockReduceMotion = false;
+  await show();
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(mockChartProps.at(-1)!.isAnimated).toBe(true);
 });
