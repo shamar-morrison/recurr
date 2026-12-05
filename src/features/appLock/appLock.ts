@@ -37,6 +37,15 @@ export async function loadAppLock(): Promise<AppLockSettings> {
   }
 }
 
+let preloaded: AppLockSettings | null = null;
+
+/** Read the setting while the splash screen is up, so the first frame knows it. */
+export async function preloadAppLock() {
+  preloaded = await loadAppLock();
+  return preloaded;
+}
+export const preloadedAppLock = () => preloaded;
+
 export function saveAppLock(settings: AppLockSettings) {
   return AsyncStorage.setItem(APP_LOCK_KEY, JSON.stringify(settings));
 }

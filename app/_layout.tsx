@@ -15,6 +15,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppErrorBoundary } from '@/src/components/AppErrorBoundary';
 import { FONT_FAMILY } from '@/src/constants/theme';
 import { ThemeProvider, useTheme } from '@/src/context/ThemeContext';
+import { AppLockGate } from '@/src/features/appLock/AppLockGate';
+import { AppLockProvider } from '@/src/features/appLock/AppLockProvider';
+import { preloadAppLock } from '@/src/features/appLock/appLock';
 import { AuthProvider } from '@/src/features/auth/AuthProvider';
 import { RemoteConfigProvider } from '@/src/features/config/RemoteConfigContext';
 import { IAPProvider } from '@/src/features/monetization/IAPProvider';
@@ -60,6 +63,7 @@ function RootLayoutNav() {
           options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }}
         />
       </Stack>
+      <AppLockGate />
     </>
   );
 }
@@ -73,16 +77,22 @@ export default function RootLayout() {
   });
 
   const [ratesLoaded, setRatesLoaded] = React.useState(false);
+  const [lockLoaded, setLockLoaded] = React.useState(false);
 
   useEffect(() => {
     if (error) throw error;
   }, [error]);
 
   useEffect(() => {
-    if (loaded && ratesLoaded) {
+    if (loaded && ratesLoaded && lockLoaded) {
       SplashScreen.hideAsync();
     }
-  }, [loaded, ratesLoaded]);
+  }, [loaded, ratesLoaded, lockLoaded]);
+
+  // Know whether the app is locked before anything is shown.
+  useEffect(() => {
+    preloadAppLock().finally(() => setLockLoaded(true));
+  }, []);
 
   // Initialize currency rates early in app lifecycle
   useEffect(() => {
@@ -95,7 +105,7 @@ export default function RootLayout() {
       });
   }, []);
 
-  if (!loaded || !ratesLoaded) {
+  if (!loaded || !ratesLoaded || !lockLoaded) {
     return null;
   }
 
@@ -107,7 +117,9 @@ export default function RootLayout() {
             <RemoteConfigProvider>
               <AuthProvider>
                 <IAPProvider>
-                  <RootLayoutNav />
+                  <AppLockProvider>
+                    <RootLayoutNav />
+                  </AppLockProvider>
                 </IAPProvider>
               </AuthProvider>
             </RemoteConfigProvider>
