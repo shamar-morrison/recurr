@@ -60,6 +60,8 @@ import { monthlyTrend } from '@/src/features/trend/trend';
 import { DuplicateGroupsNotice } from '@/src/features/duplicates/DuplicateGroupsNotice';
 import { useDuplicateGroups } from '@/src/features/duplicates/useDuplicateGroups';
 import { matchesSearch } from '@/src/features/duplicates/duplicates';
+import { StillUsingCard } from '@/src/features/stillUsing/StillUsingCard';
+import { useStillUsing } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
 
@@ -185,6 +187,18 @@ export default function SubscriptionsHomeScreen() {
 
   // Possible duplicates: Review narrows the list to that service.
   const { visible: duplicateGroups, keepBoth } = useDuplicateGroups(subscriptionsQuery.data, today);
+  const { checks: stillUsing, answer: answerStillUsing } = useStillUsing(
+    subscriptionsQuery.data,
+    today
+  );
+  const stillUsingNo = useCallback(
+    (id: string) => {
+      answerStillUsing(id, 'no');
+      // Its details hold How to cancel and "I cancelled this subscription".
+      router.push({ pathname: '/(tabs)/(home)/subscription-details', params: { id } });
+    },
+    [answerStillUsing]
+  );
   const reviewDuplicate = useCallback((name: string) => {
     setFilter('All');
     setSearchQuery(name);
@@ -471,6 +485,13 @@ export default function SubscriptionsHomeScreen() {
           </View>
         ) : null}
 
+        <StillUsingCard
+          checks={stillUsing}
+          onKeep={(id) => answerStillUsing(id, 'keep')}
+          onNotAnymore={stillUsingNo}
+          onLater={(id) => answerStillUsing(id, 'later')}
+        />
+
         <DuplicateGroupsNotice
           groups={duplicateGroups}
           onReview={reviewDuplicate}
@@ -734,6 +755,9 @@ export default function SubscriptionsHomeScreen() {
     duplicateGroups,
     keepBoth,
     reviewDuplicate,
+    stillUsing,
+    answerStillUsing,
+    stillUsingNo,
   ]);
 
   return (
