@@ -2,6 +2,7 @@ import type { Translation } from '../en';
 import type { Strings } from '../types';
 import about from './about';
 import appLock from './appLock';
+import auth from './auth';
 import budgets from './budgets';
 import calendar from './calendar';
 import categories from './categories';
@@ -11,6 +12,7 @@ import details from './details';
 import digest from './digest';
 import duplicates from './duplicates';
 import editor from './editor';
+import errors from './errors';
 import files from './files';
 import firestoreErrors from './firestoreErrors';
 import history from './history';
@@ -18,8 +20,10 @@ import home from './home';
 import insights from './insights';
 import labels from './labels';
 import notifications from './notifications';
+import onboarding from './onboarding';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
+import premium from './premium';
 import priceChange from './priceChange';
 import reminders from './reminders';
 import restore from './restore';
@@ -33,6 +37,7 @@ import subs from './subs';
 const es: Strings<Translation> = {
   about,
   appLock,
+  auth,
   budgets,
   calendar,
   categories,
@@ -42,6 +47,7 @@ const es: Strings<Translation> = {
   digest,
   duplicates,
   editor,
+  errors,
   files,
   firestoreErrors,
   history,
@@ -49,8 +55,10 @@ const es: Strings<Translation> = {
   insights,
   labels,
   notifications,
+  onboarding,
   paymentErrors,
   paymentLog,
+  premium,
   priceChange,
   reminders,
   restore,

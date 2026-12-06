@@ -23,6 +23,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { useIAP } from '@/src/features/monetization/IAPProvider';
 import { PREMIUM_PRODUCT_ID } from '@/src/features/monetization/iapService';
 import { getPremiumFeatures } from '@/src/features/monetization/premiumFeatures';
+import { t } from '@/src/i18n';
 
 export default function PaywallScreen() {
   const { isPremium, user } = useAuth();
@@ -38,7 +39,7 @@ export default function PaywallScreen() {
 
   const handlePurchase = async () => {
     if (!canPurchase) {
-      Alert.alert('Sign In Required', 'Please sign in to unlock Premium features.');
+      Alert.alert(t('premium.signInRequired'), t('premium.signInToUnlock'));
       return;
     }
 
@@ -57,12 +58,10 @@ export default function PaywallScreen() {
   if (configError) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>Unable to load configuration.</Text>
-        <Text style={styles.errorSubtext}>
-          Please check your internet connection and try again.
-        </Text>
+        <Text style={styles.errorText}>{t('premium.configFailed')}</Text>
+        <Text style={styles.errorSubtext}>{t('premium.checkConnection')}</Text>
         <Pressable onPress={() => router.back()} style={styles.errorButton}>
-          <Text style={styles.errorButtonText}>Go Back</Text>
+          <Text style={styles.errorButtonText}>{t('details.goBack')}</Text>
         </Pressable>
       </View>
     );
@@ -70,7 +69,7 @@ export default function PaywallScreen() {
 
   const handleRestore = async () => {
     if (!canPurchase) {
-      Alert.alert('Sign In Required', 'Please sign in to restore purchases.');
+      Alert.alert(t('premium.signInRequired'), t('premium.signInToRestore'));
       return;
     }
 
@@ -84,7 +83,7 @@ export default function PaywallScreen() {
   if (isPremium) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Premium', headerShown: false }} />
+        <Stack.Screen options={{ title: t('insights.premium'), headerShown: false }} />
         <LinearGradient
           colors={[...GRADIENTS.premium]}
           start={{ x: 0, y: 0 }}
@@ -102,17 +101,15 @@ export default function PaywallScreen() {
                 <AppIcon icon={CrownIcon} size={64} color="#FFD700" fill="#FFD700" />
               </Motion.View>
 
-              <Text style={styles.premiumActiveTitle}>You're Premium!</Text>
-              <Text style={styles.premiumActiveSubtitle}>
-                Enjoy unlimited access to all features
-              </Text>
+              <Text style={styles.premiumActiveTitle}>{t('premium.youArePremium')}</Text>
+              <Text style={styles.premiumActiveSubtitle}>{t('premium.enjoy')}</Text>
 
               <Pressable
                 onPress={() => router.back()}
                 style={styles.doneButton}
                 testID="paywallDone"
               >
-                <Text style={styles.doneButtonText}>Done</Text>
+                <Text style={styles.doneButtonText}>{t('common.done')}</Text>
               </Pressable>
             </View>
           </SafeAreaView>
@@ -123,7 +120,7 @@ export default function PaywallScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Premium', headerShown: false }} />
+      <Stack.Screen options={{ title: t('insights.premium'), headerShown: false }} />
       <LinearGradient
         colors={[...GRADIENTS.premium]}
         start={{ x: 0, y: 0 }}
@@ -154,11 +151,9 @@ export default function PaywallScreen() {
                 transition={{ type: 'timing', duration: 500, delay: 200 }}
               >
                 <Text style={styles.heroTitle} testID="paywallTitle">
-                  Go Premium
+                  {t('premium.goPremium')}
                 </Text>
-                <Text style={styles.heroSubtitle}>
-                  Unlock the full power of subscription tracking
-                </Text>
+                <Text style={styles.heroSubtitle}>{t('premium.tagline')}</Text>
               </Motion.View>
             </View>
 
@@ -170,7 +165,12 @@ export default function PaywallScreen() {
               style={styles.pricingCard}
             >
               <View style={styles.pricingHeader}>
-                <AppIcon icon={SparklesIcon} size={20} color={AppColors.tint} fill={AppColors.tint} />
+                <AppIcon
+                  icon={SparklesIcon}
+                  size={20}
+                  color={AppColors.tint}
+                  fill={AppColors.tint}
+                />
                 <Text style={styles.pricingLabel}>LIFETIME ACCESS</Text>
               </View>
 
@@ -237,8 +237,15 @@ export default function PaywallScreen() {
                 <ActivityIndicator color={AppColors.tint} />
               ) : (
                 <>
-                  <AppIcon icon={CrownIcon} size={20} color={AppColors.tint} fill={AppColors.tint} />
-                  <Text style={styles.purchaseButtonText}>Unlock Premium • {formattedPrice}</Text>
+                  <AppIcon
+                    icon={CrownIcon}
+                    size={20}
+                    color={AppColors.tint}
+                    fill={AppColors.tint}
+                  />
+                  <Text style={styles.purchaseButtonText}>
+                    {t('premium.unlockFor', { price: formattedPrice })}
+                  </Text>
                 </>
               )}
             </Pressable>
@@ -249,10 +256,10 @@ export default function PaywallScreen() {
               style={styles.restoreButton}
               testID="paywallRestore"
             >
-              <Text style={styles.restoreButtonText}>Restore Purchase</Text>
+              <Text style={styles.restoreButtonText}>{t('premium.restore')}</Text>
             </Pressable>
 
-            {!canPurchase && <Text style={styles.helperText}>Sign in first to unlock Premium</Text>}
+            {!canPurchase && <Text style={styles.helperText}>{t('premium.signInFirst')}</Text>}
           </View>
         </SafeAreaView>
       </LinearGradient>
