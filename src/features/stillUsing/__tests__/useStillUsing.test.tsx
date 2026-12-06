@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import { loadAnswers, STILL_USING_ENABLED_KEY } from '../stillUsing';
-import { saveStillUsingEnabled, useStillUsing } from '../useStillUsing';
+import { saveStillUsingEnabled, useStillUsing, useStillUsingAnswer } from '../useStillUsing';
 
 let mockUid = 'u1';
 jest.mock('@/src/features/auth/AuthProvider', () => ({
@@ -64,4 +64,17 @@ it('keeps each account’s answers apart', async () => {
   mockUid = 'u2';
   await rerender({ list: [netflix, gone] });
   await waitFor(() => expect(result.current.checks.map((c) => c.sub.id)).toEqual(['m']));
+});
+
+it('reads one subscription’s latest answer for its details screen', async () => {
+  await AsyncStorage.setItem(
+    'stillUsing:answers:v1:u1',
+    JSON.stringify({ m: { answer: 'keep', at: 7 } })
+  );
+  const { result } = await renderHook(() => useStillUsingAnswer('m'));
+  await act(async () => {});
+  expect(result.current).toEqual({ answer: 'keep', at: 7 });
+  const other = await renderHook(() => useStillUsingAnswer('x'));
+  await act(async () => {});
+  expect(other.result.current).toBeNull();
 });

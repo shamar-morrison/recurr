@@ -82,3 +82,21 @@ export function useStillUsing(subs: Subscription[] | undefined, dayKey: number) 
 
   return { checks, answer, answers: current };
 }
+
+/** The latest answer about one subscription, read again whenever its screen comes back. */
+export function useStillUsingAnswer(subscriptionId: string): StillUsingAnswer | null {
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const [answer, setAnswer] = useState<StillUsingAnswer | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!uid) return;
+      let cancelled = false;
+      void loadAnswers(uid).then((all) => !cancelled && setAnswer(all[subscriptionId] ?? null));
+      return () => {
+        cancelled = true;
+      };
+    }, [uid, subscriptionId])
+  );
+  return answer;
+}
