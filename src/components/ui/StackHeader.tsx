@@ -69,7 +69,13 @@ export function StackHeader({
           style={[styles.titleContainer, !(showBack || headerLeft) && styles.titleContainerNoLeft]}
         >
           {title && (
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            <Text
+              style={[styles.title, { color: colors.text }]}
+              numberOfLines={1}
+              // Longer translations (e.g. Spanish) shrink a little before cutting off.
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {title}
             </Text>
           )}

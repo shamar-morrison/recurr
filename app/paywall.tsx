@@ -419,6 +419,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   comparisonText: {
+    flexShrink: 1,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
     color: '#FFFFFF',
@@ -446,6 +447,8 @@ const styles = StyleSheet.create({
     ...SHADOWS.lg,
   },
   purchaseButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.bold,
     color: AppColors.tint,

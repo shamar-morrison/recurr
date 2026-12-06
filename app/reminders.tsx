@@ -912,6 +912,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   headerCount: {
+    flexShrink: 1,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },

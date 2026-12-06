@@ -855,6 +855,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
   },
   budgetHintText: {
+    flexShrink: 1,
     color: '#fff',
     fontSize: FONT_SIZE.sm,
     fontFamily: FONT_FAMILY.semiBold,
@@ -890,6 +891,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.surface,
   },
   limitText: {
+    flexShrink: 1,
     color: '#fff',
     fontSize: 13,
     fontFamily: FONT_FAMILY.semiBold,

@@ -20,7 +20,7 @@ const settings: Strings<typeof en> = {
   weeklySummary: 'Resumen semanal',
   defaultCurrency: 'Moneda predeterminada',
   dateFormat: 'Formato de fecha',
-  systemDefault: 'Predeterminado del sistema',
+  systemDefault: 'Del sistema',
   stillUsing: 'Preguntas “¿Sigues usándola?”',
   language: 'Idioma',
   languageName: 'Español',

@@ -100,6 +100,8 @@ const styles = StyleSheet.create({
   count: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium },
   body: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, lineHeight: 18 },
   actions: {
+    flexWrap: 'wrap',
+    rowGap: SPACING.sm,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: SPACING.xl,

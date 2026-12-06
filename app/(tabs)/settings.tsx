@@ -110,7 +110,7 @@ function SettingRow({
         })}
       </View>
 
-      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
+      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
         {label}
       </Text>
 

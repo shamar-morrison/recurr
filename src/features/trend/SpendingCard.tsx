@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.bold },
-  pillLabel: { color: '#fff', fontSize: 14, fontFamily: FONT_FAMILY.semiBold },
+  pillLabel: { flexShrink: 1, color: '#fff', fontSize: 14, fontFamily: FONT_FAMILY.semiBold },
   hint: {
     color: 'rgba(255,255,255,0.8)',
     fontSize: FONT_SIZE.sm,

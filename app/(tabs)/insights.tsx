@@ -776,6 +776,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   detailedReportTitle: {
+    flexShrink: 1,
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.bold,
   },

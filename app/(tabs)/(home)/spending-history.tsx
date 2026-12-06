@@ -320,6 +320,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.surface,
   },
   toggleLabel: {
+    flex: 1,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },

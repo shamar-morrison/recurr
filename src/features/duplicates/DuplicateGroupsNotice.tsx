@@ -65,6 +65,8 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.semiBold },
   body: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, lineHeight: 18 },
   actions: {
+    flexWrap: 'wrap',
+    rowGap: SPACING.sm,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: SPACING.xl,
