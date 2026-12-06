@@ -6,6 +6,7 @@ export default {
   close: 'Close',
   continue: 'Continue',
   create: 'Create',
+  createOne: 'Create One',
   delete: 'Delete',
   done: 'Done',
   edit: 'Edit',

@@ -33,6 +33,7 @@ import {
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
 
 /**
  * Monthly budgets: an overall budget (free) and per-category budgets
@@ -53,9 +54,9 @@ export default function BudgetsScreen() {
   const costText = (amount: number) =>
     costPending
       ? subscriptionsQuery.isError
-        ? 'Current cost unavailable'
-        : 'Loading current cost…'
-      : `Currently ${formatMoney(amount, currency)}/mo`;
+        ? t('budgets.costUnavailable')
+        : t('budgets.costLoading')
+      : t('budgets.currently', { amount: formatMoney(amount, currency) });
 
   // The form starts from ALL saved budgets, including keys with no input
   // shown (a custom category not loaded yet, or one that was deleted), so
@@ -99,16 +100,13 @@ export default function BudgetsScreen() {
    */
   const handleSave = useCallback(() => {
     if ('error' in parsed) {
-      Alert.alert('Check your budgets', parsed.error);
+      Alert.alert(t('budgets.check'), parsed.error);
       return;
     }
     // Non-premium users keep any category budgets they had (just hidden).
     const next = isPremium ? parsed.budgets : { ...parsed.budgets, categories: saved.categories };
     setBudgets(next).catch(() => {
-      Alert.alert(
-        "Couldn't save budgets",
-        "Your budget changes couldn't be saved, so your previous budgets were restored. Please try again."
-      );
+      Alert.alert(t('budgets.saveFailed'), t('budgets.saveFailedBody'));
     });
     router.back();
   }, [isPremium, parsed, saved.categories, setBudgets]);
@@ -118,25 +116,29 @@ export default function BudgetsScreen() {
   return (
     <>
       <Stack.Screen
-        options={{ headerShown: true, header: () => <StackHeader title="Budgets" showBack /> }}
+        options={{
+          headerShown: true,
+          header: () => <StackHeader title={t('settings.budgets')} showBack />,
+        }}
       />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={['bottom']}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.intro, { color: colors.secondaryText }]}>
-            Budgets track the monthly cost of your active subscriptions. A yearly plan counts as a
-            twelfth of its price each month. Leave a field empty for no budget.
-          </Text>
+          <Text style={[styles.intro, { color: colors.secondaryText }]}>{t('budgets.intro')}</Text>
 
           {/* Overall */}
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>OVERALL</Text>
+            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+              {t('budgets.overall')}
+            </Text>
             <View style={[styles.card, { backgroundColor: colors.card }]}>
               <View style={styles.row}>
                 <View style={styles.rowText}>
-                  <Text style={[styles.rowLabel, { color: colors.text }]}>Monthly budget</Text>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>
+                    {t('budgets.monthlyBudget')}
+                  </Text>
                   <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
                     {costText(totalSpent)}
                   </Text>
@@ -155,7 +157,7 @@ export default function BudgetsScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-                BY CATEGORY
+                {t('budgets.byCategory')}
               </Text>
               {!isPremium && <PremiumBadge size="sm" />}
             </View>
@@ -202,19 +204,20 @@ export default function BudgetsScreen() {
                 testID="budgetCategoryUpsell"
               >
                 <Text style={[styles.rowLabel, { color: colors.text }]}>
-                  Set a budget for each category
+                  {t('budgets.premiumTitle')}
                 </Text>
                 <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
-                  See which categories are over budget and get warned before adding to them.
-                  Available with Premium.
+                  {t('budgets.premiumBody')}
                 </Text>
               </Pressable>
             )}
 
             {isPremium && overallLimit !== null && categoryTotal > overallLimit && (
               <Text style={[styles.note, { color: colors.secondaryText }]} testID="budgetSumHint">
-                Your category budgets add up to {formatMoney(categoryTotal, currency)}, more than
-                your overall budget of {formatMoney(overallLimit, currency)}.
+                {t('budgets.sumHint', {
+                  total: formatMoney(categoryTotal, currency),
+                  overall: formatMoney(overallLimit, currency),
+                })}
               </Text>
             )}
           </View>
@@ -224,7 +227,7 @@ export default function BudgetsScreen() {
           )}
 
           <Button
-            title="Save budgets"
+            title={t('budgets.save')}
             onPress={handleSave}
             disabled={!changed}
             testID="budgetSave"
@@ -258,7 +261,7 @@ function AmountInput({
       <TextInput
         value={value}
         onChangeText={onChange}
-        placeholder="None"
+        placeholder={t('labels.reminder.none')}
         placeholderTextColor={colors.secondaryText}
         keyboardType={Platform.OS === 'web' ? 'default' : 'decimal-pad'}
         style={[styles.amountText, { color: colors.text }]}

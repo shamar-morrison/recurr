@@ -23,6 +23,8 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { CustomCategory, CustomCategoryInput } from '@/src/features/subscriptions/categoriesRepo';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { DEFAULT_CATEGORIES } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 export default function CategoriesScreen() {
   const { colors } = useTheme();
@@ -79,21 +81,25 @@ export default function CategoriesScreen() {
 
       const message =
         count > 0
-          ? `This will delete "${category.name}" and move ${count} subscription${count === 1 ? '' : 's'} to "Other".`
-          : `Delete the category "${category.name}"?`;
+          ? t('categories.deleteMove', {
+              name: category.name,
+              count,
+              other: categoryLabel('Other'),
+            })
+          : t('categories.deleteBody', { name: category.name });
 
-      Alert.alert('Delete Category', message, [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('categories.deleteTitle'), message, [
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             setDeletingId(category.id);
             try {
               await deleteCategory({ categoryId: category.id, categoryName: category.name });
             } catch (e) {
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert('Error', msg);
+              const msg = e instanceof Error ? e.message : t('common.unknownError');
+              Alert.alert(t('common.error'), msg);
             } finally {
               setDeletingId(null);
             }
@@ -123,7 +129,11 @@ export default function CategoriesScreen() {
         options={{
           headerShown: true,
           header: () => (
-            <StackHeader title="Manage Categories" showBack headerRight={headerRight} />
+            <StackHeader
+              title={t('settings.manageCategories')}
+              showBack
+              headerRight={headerRight}
+            />
           ),
         }}
       />
@@ -136,7 +146,7 @@ export default function CategoriesScreen() {
           {/* Default Categories */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              DEFAULT CATEGORIES
+              {t('categories.defaultSection')}
             </Text>
             <View style={[styles.card, { backgroundColor: colors.card }]}>
               {DEFAULT_CATEGORIES.map((cat, index) => {
@@ -148,9 +158,11 @@ export default function CategoriesScreen() {
                     )}
                     <View style={styles.row}>
                       <View style={[styles.colorDot, { backgroundColor: categoryColors.text }]} />
-                      <Text style={[styles.categoryName, { color: colors.text }]}>{cat}</Text>
+                      <Text style={[styles.categoryName, { color: colors.text }]}>
+                        {categoryLabel(cat)}
+                      </Text>
                       <Text style={[styles.defaultLabel, { color: colors.secondaryText }]}>
-                        Default
+                        {t('categories.default')}
                       </Text>
                     </View>
                   </View>
@@ -162,7 +174,7 @@ export default function CategoriesScreen() {
           {/* Custom Categories */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              CUSTOM CATEGORIES
+              {t('categories.customSection')}
             </Text>
             {isLoading ? (
               <View style={[styles.card, styles.loadingCard, { backgroundColor: colors.card }]}>
@@ -171,13 +183,13 @@ export default function CategoriesScreen() {
             ) : customCategories.length === 0 ? (
               <EmptyState
                 icon={<AppIcon icon={Tag01Icon} color={colors.secondaryText} size={40} />}
-                title="No custom categories yet"
-                description="Create custom categories to better organize your subscriptions."
+                title={t('categories.emptyTitle')}
+                description={t('categories.emptyHint')}
                 size="md"
                 action={
                   <Button
                     size="sm"
-                    title="Create One"
+                    title={t('common.createOne')}
                     onPress={handleOpenCreate}
                     icon={<AppIcon icon={Add01Icon} color="#fff" size={18} />}
                   />

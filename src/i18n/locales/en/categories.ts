@@ -10,4 +10,13 @@ export default {
   edit: 'Edit Category',
   new: 'New Category',
   nameExample: 'e.g., Gaming, Travel, Pet Care',
+  deleteTitle: 'Delete Category',
+  deleteBody: 'Delete the category “{{name}}”?',
+  deleteMove_one: 'This will delete “{{name}}” and move {{count}} subscription to “{{other}}”.',
+  deleteMove_other: 'This will delete “{{name}}” and move {{count}} subscriptions to “{{other}}”.',
+  defaultSection: 'DEFAULT CATEGORIES',
+  default: 'Default',
+  customSection: 'CUSTOM CATEGORIES',
+  emptyTitle: 'No custom categories yet',
+  emptyHint: 'Create custom categories to better organize your subscriptions.',
 };

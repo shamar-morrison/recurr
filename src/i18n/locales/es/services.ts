@@ -32,5 +32,11 @@ const services: Strings<typeof en> = {
   websiteExample: 'p. ej., netflix.com',
   colorLabel: 'COLOR',
   categoryLabel: 'CATEGORÍA',
+  deleteTitle: 'Eliminar servicio',
+  deleteBody: '¿Eliminar “{{name}}”?',
+  customSection: 'SERVICIOS PERSONALIZADOS',
+  emptyTitle: 'Todavía no hay servicios personalizados',
+  emptyHint: 'Aquí aparecerán los servicios personalizados que crees al agregar suscripciones.',
+  info: 'Los servicios personalizados son los que creas al agregar una suscripción que no está en nuestra base de datos. Aquí puedes editarlos o eliminarlos.',
 };
 export default services;

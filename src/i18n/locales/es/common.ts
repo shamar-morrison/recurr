@@ -9,6 +9,7 @@ const common: Strings<typeof en> = {
   close: 'Cerrar',
   continue: 'Continuar',
   create: 'Crear',
+  createOne: 'Crear una',
   delete: 'Eliminar',
   done: 'Listo',
   edit: 'Editar',

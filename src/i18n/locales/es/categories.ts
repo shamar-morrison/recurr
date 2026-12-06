@@ -13,5 +13,14 @@ const categories: Strings<typeof en> = {
   edit: 'Editar categoría',
   new: 'Nueva categoría',
   nameExample: 'p. ej., Videojuegos, Viajes, Mascotas',
+  deleteTitle: 'Eliminar categoría',
+  deleteBody: '¿Eliminar la categoría “{{name}}”?',
+  deleteMove_one: 'Se eliminará “{{name}}” y {{count}} suscripción pasará a “{{other}}”.',
+  deleteMove_other: 'Se eliminará “{{name}}” y {{count}} suscripciones pasarán a “{{other}}”.',
+  defaultSection: 'CATEGORÍAS PREDETERMINADAS',
+  default: 'Predeterminada',
+  customSection: 'CATEGORÍAS PERSONALIZADAS',
+  emptyTitle: 'Todavía no hay categorías personalizadas',
+  emptyHint: 'Crea categorías personalizadas para organizar mejor tus suscripciones.',
 };
 export default categories;

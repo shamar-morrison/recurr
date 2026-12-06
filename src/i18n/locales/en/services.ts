@@ -30,4 +30,10 @@ export default {
   websiteExample: 'e.g., netflix.com',
   colorLabel: 'COLOR',
   categoryLabel: 'CATEGORY',
+  deleteTitle: 'Delete Service',
+  deleteBody: 'Delete “{{name}}”?',
+  customSection: 'CUSTOM SERVICES',
+  emptyTitle: 'No custom services yet',
+  emptyHint: 'Custom services you create when adding subscriptions will appear here.',
+  info: 'Custom services are ones you create when adding a subscription that isn’t in our database. You can edit or delete them here.',
 };

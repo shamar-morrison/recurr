@@ -22,6 +22,7 @@ import { CustomService, CustomServiceInput } from '@/src/constants/customService
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
+import { t } from '@/src/i18n';
 
 export default function ServicesScreen() {
   const { colors } = useTheme();
@@ -65,18 +66,18 @@ export default function ServicesScreen() {
 
   const handleDeleteService = useCallback(
     async (service: CustomService) => {
-      Alert.alert('Delete Service', `Delete "${service.name}"?`, [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('services.deleteTitle'), t('services.deleteBody', { name: service.name }), [
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             setDeletingId(service.id);
             try {
               await deleteService(service.id);
             } catch (e) {
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert('Error', msg);
+              const msg = e instanceof Error ? e.message : t('common.unknownError');
+              Alert.alert(t('common.error'), msg);
             } finally {
               setDeletingId(null);
             }
@@ -107,7 +108,9 @@ export default function ServicesScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
-          header: () => <StackHeader title="Manage Services" showBack headerRight={headerRight} />,
+          header: () => (
+            <StackHeader title={t('settings.manageServices')} showBack headerRight={headerRight} />
+          ),
         }}
       />
 
@@ -130,7 +133,7 @@ export default function ServicesScreen() {
           >
             {customServices.length > 0 && (
               <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-                CUSTOM SERVICES
+                {t('services.customSection')}
               </Text>
             )}
             {isLoading ? (
@@ -140,12 +143,12 @@ export default function ServicesScreen() {
             ) : customServices.length === 0 ? (
               <EmptyState
                 icon={<AppIcon icon={CubeIcon} color={colors.secondaryText} size={48} />}
-                title="No custom services yet"
-                description="Custom services you create when adding subscriptions will appear here."
+                title={t('services.emptyTitle')}
+                description={t('services.emptyHint')}
                 size="lg"
                 action={
                   <Button
-                    title="Create One"
+                    title={t('common.createOne')}
                     onPress={handleOpenCreate}
                     icon={<AppIcon icon={Add01Icon} color="#fff" size={18} />}
                   />
@@ -204,8 +207,7 @@ export default function ServicesScreen() {
           {/* Info */}
           <View style={styles.infoSection}>
             <Text style={[styles.infoText, { color: colors.secondaryText }]}>
-              Custom services are ones you create when adding a subscription that isn't in our
-              database. You can edit or delete them here.
+              {t('services.info')}
             </Text>
           </View>
         </ScrollView>
