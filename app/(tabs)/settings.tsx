@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -23,6 +23,10 @@ import { DateFormatId, getDateFormatLabel } from '@/src/constants/dateFormats';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { ThemeMode, useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
+import {
+  loadStillUsingEnabled,
+  saveStillUsingEnabled,
+} from '@/src/features/stillUsing/useStillUsing';
 import { accountDeletionService } from '@/src/features/auth/accountDeletionService';
 import { clearLocalAccountData } from '@/src/features/auth/clearLocalAccountData';
 import { exportData, ExportFormat } from '@/src/features/export/exportService';
@@ -53,6 +57,7 @@ import {
   StarIcon,
   Tag01Icon,
   Wallet01Icon,
+  HelpCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { WarningDot } from '@/src/components/ui/WarningDot';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -151,6 +156,30 @@ export default function SettingsScreen() {
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [isResettingPurchase, setIsResettingPurchase] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  // Null until read, so the switch doesn't flick from on to off.
+  const [stillUsingOn, setStillUsingOn] = useState<boolean | null>(null);
+  // Read whenever Settings comes into view, so it always shows what home uses.
+  // A tap while that read is pending wins over the value it returns.
+  const stillUsingTaps = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      const taps = stillUsingTaps.current;
+      void loadStillUsingEnabled().then(
+        (on) => !cancelled && taps === stillUsingTaps.current && setStillUsingOn(on)
+      );
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
+  const toggleStillUsing = (on: boolean) => {
+    stillUsingTaps.current++;
+    setStillUsingOn(on);
+    // No rollback: a failed save just isn't remembered, and the stored value is
+    // read again when Settings comes back (a rollback could undo a later tap).
+    saveStillUsingEnabled(on).catch(() => {});
+  };
   const queryClient = useQueryClient();
 
   const notificationsEnabled = useNotificationStatus();
@@ -568,6 +597,22 @@ export default function SettingsScreen() {
               value={getDateFormatLabel(settings.dateFormat)}
               onPress={() => setDateFormatModalVisible(true)}
             />
+
+            {stillUsingOn !== null && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={HelpCircleIcon} />}
+                  iconColor="#0EA5E9"
+                  iconBg="#E0F2FE"
+                  label="“Still using?” check-ins"
+                  isSwitch
+                  switchValue={stillUsingOn}
+                  onSwitchChange={toggleStillUsing}
+                />
+              </>
+            )}
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
 

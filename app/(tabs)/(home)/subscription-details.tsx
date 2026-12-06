@@ -5,6 +5,7 @@ import {
   ArrowUpRightIcon,
   Calendar03Icon,
   CancelCircleIcon,
+  CheckmarkCircle02Icon,
   Clock01Icon,
   Delete02Icon,
   DollarCircleIcon,
@@ -57,6 +58,7 @@ import { useCustomServices } from '@/src/features/services/useCustomServices';
 import { AttachmentsPanel } from '@/src/features/attachments/components/AttachmentsPanel';
 import { PriceHistorySection } from '@/src/features/subscriptions/components/PriceHistorySection';
 import { undoLastPriceChange } from '@/src/features/subscriptions/priceHistory';
+import { useStillUsingAnswer } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import {
   useDeleteSubscriptionMutation,
@@ -156,6 +158,7 @@ export default function SubscriptionDetailsScreen() {
   const insets = useSafeAreaInsets();
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
+  const stillUsing = useStillUsingAnswer(subscriptionId, subscription?.localOriginId);
   const deleteMutation = useDeleteSubscriptionMutation();
   const upsertMutation = useUpsertSubscriptionMutation();
   const { customServices } = useCustomServices();
@@ -591,6 +594,20 @@ export default function SubscriptionDetailsScreen() {
               label={activeTrial ? 'First charge' : 'Next payment'}
               value={derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'}
             />
+
+            {stillUsing?.answer === 'keep' && cancel.kind === 'active' && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={CheckmarkCircle02Icon} />}
+                  iconColor="#0EA5E9"
+                  iconBg="#E0F2FE"
+                  label="Still using"
+                  value={`Confirmed ${formatDate(new Date(stillUsing.at))}`}
+                />
+              </>
+            )}
           </View>
         </View>
 
