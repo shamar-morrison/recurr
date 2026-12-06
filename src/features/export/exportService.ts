@@ -8,6 +8,7 @@ import {
   displayEndDay,
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
+import { appLocale } from '@/src/i18n';
 
 /**
  * Formats a timestamp to a date string using the user's preferred format.
@@ -27,7 +28,7 @@ function formatTimestamp(
   }
 
   // Append time in user's locale format
-  const time = date.toLocaleTimeString(undefined, {
+  const time = date.toLocaleTimeString(appLocale(), {
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -187,7 +188,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
   // Title
   lines.push('# Subscription Export');
   lines.push('');
-  lines.push(`Exported on: ${new Date().toLocaleDateString()}`);
+  lines.push(`Exported on: ${new Date().toLocaleDateString(appLocale())}`);
   lines.push('');
 
   if (subscriptions.length === 0) {
@@ -215,7 +216,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
       escapeCell(sub.billingCycle),
       escapeCell(sub.billingDay),
       escapeCell(sub.paymentMethod ?? '-'),
-      escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString() : '-'),
+      escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString(appLocale()) : '-'),
     ];
     lines.push(`| ${row.join(' | ')} |`);
   }

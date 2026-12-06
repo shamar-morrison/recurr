@@ -1,0 +1,42 @@
+import type { Strings } from '../types';
+import type en from '../en/labels';
+
+const labels: Strings<typeof en> = {
+  cycle: {
+    weekly: 'Semanal',
+    biweekly: 'Quincenal',
+    monthly: 'Mensual',
+    quarterly: 'Trimestral',
+    semiannual: 'Semestral',
+    yearly: 'Anual',
+    oneTime: 'Pago único',
+  },
+  category: {
+    streaming: 'Streaming',
+    music: 'Música',
+    software: 'Software',
+    utilities: 'Servicios',
+    health: 'Salud',
+    food: 'Comida',
+    education: 'Educación',
+    shopping: 'Compras',
+    ai: 'IA',
+    other: 'Otros',
+  },
+  paymentMethod: {
+    creditCard: 'Tarjeta de crédito',
+    debitCard: 'Tarjeta de débito',
+    payPal: 'PayPal',
+    applePay: 'Apple Pay',
+    googlePay: 'Google Pay',
+    bankTransfer: 'Transferencia bancaria',
+    cash: 'Efectivo',
+    other: 'Otro',
+  },
+  status: {
+    active: 'Activa',
+    paused: 'En pausa',
+    archived: 'Archivada',
+  },
+};
+export default labels;

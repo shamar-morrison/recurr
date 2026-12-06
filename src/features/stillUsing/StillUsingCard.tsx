@@ -7,6 +7,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { StillUsingCheck } from './stillUsing';
+import { appLocale } from '@/src/i18n';
 
 type Props = {
   checks: StillUsingCheck[];
@@ -16,7 +17,7 @@ type Props = {
 };
 
 const day = (date: Date) =>
-  date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  date.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** What's at stake: the charge the answer can still save. */
 export function describeCheck({ sub, reason, charge }: StillUsingCheck): string {

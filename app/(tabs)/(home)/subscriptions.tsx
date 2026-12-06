@@ -64,6 +64,7 @@ import { StillUsingCard } from '@/src/features/stillUsing/StillUsingCard';
 import { useStillUsing } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { appLocale } from '@/src/i18n';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
 const BUDGET_HINT_DISMISSED_KEY = '@recurr/budget_hint_dismissed';
@@ -806,7 +807,7 @@ export default function SubscriptionsHomeScreen() {
 function formatShortDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
   } catch (e) {
     console.log('[subscriptions] formatShortDate failed', e);
     return '—';

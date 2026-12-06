@@ -1,0 +1,15 @@
+export default {
+  back: 'Back',
+  cancel: 'Cancel',
+  close: 'Close',
+  delete: 'Delete',
+  done: 'Done',
+  edit: 'Edit',
+  error: 'Error',
+  ok: 'OK',
+  remove: 'Remove',
+  retry: 'Retry',
+  save: 'Save',
+  saving: 'Saving…',
+  tryAgain: 'Try again',
+};

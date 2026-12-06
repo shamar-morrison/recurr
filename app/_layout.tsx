@@ -10,7 +10,10 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { syncLocale, useTranslation } from '@/src/i18n';
 
 import { AppErrorBoundary } from '@/src/components/AppErrorBoundary';
 import { FONT_FAMILY } from '@/src/constants/theme';
@@ -37,6 +40,15 @@ const queryClient = new QueryClient({
 
 function RootLayoutNav() {
   const { isDark } = useTheme();
+  const { t } = useTranslation();
+
+  // The phone's (or Recurr's own) language can change while in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncLocale();
+    });
+    return () => sub.remove();
+  }, []);
 
   // Set up notification response handler on app mount
   useEffect(() => {
@@ -49,7 +61,7 @@ function RootLayoutNav() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerBackTitle: 'Back',
+          headerBackTitle: t('common.back'),
           headerTitleStyle: { fontFamily: FONT_FAMILY.bold },
         }}
       >

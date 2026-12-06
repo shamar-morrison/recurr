@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Localization from 'expo-localization';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Alert, Linking, Platform } from 'react-native';
@@ -18,6 +17,7 @@ import { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
+import { appLocale } from '@/src/i18n';
 
 // Configure notification handling behavior
 Notifications.setNotificationHandler({
@@ -470,18 +470,10 @@ export async function hasUpcomingReminder(
 }
 
 /**
- * Get the user's preferred locale for date formatting
- */
-function getDeviceLocale(): string {
-  const locales = Localization.getLocales();
-  return locales[0]?.languageTag ?? 'en-US';
-}
-
-/**
  * Format a date for display in notifications
  */
 function formatNotificationDate(date: Date): string {
-  return date.toLocaleDateString(getDeviceLocale(), {
+  return date.toLocaleDateString(appLocale(), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',

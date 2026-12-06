@@ -9,6 +9,7 @@ import { ReminderTimeSelectorModal } from '@/src/components/ReminderTimeSelector
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { REMINDER_OPTIONS, ReminderDays, ReminderHour } from '@/src/features/subscriptions/types';
+import { appLocale } from '@/src/i18n';
 
 interface ReminderSectionProps {
   reminderDays: ReminderDays;
@@ -46,7 +47,7 @@ export function ReminderSection({
   const reminderTimeLabel = useMemo(() => {
     const date = new Date();
     date.setHours(reminderHour ?? 12, 0, 0, 0);
-    return date.toLocaleTimeString(undefined, {
+    return date.toLocaleTimeString(appLocale(), {
       hour: 'numeric',
       minute: '2-digit',
     });

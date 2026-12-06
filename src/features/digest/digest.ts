@@ -4,6 +4,7 @@ import type { Subscription } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { DigestSettings } from './digestSettings';
+import { appLocale } from '@/src/i18n';
 
 export type { DigestSettings } from './digestSettings';
 export { DEFAULT_DIGEST } from './digestSettings';
@@ -108,7 +109,7 @@ export function buildDigest(
     };
 
   const describe = (item: Item) =>
-    `${item.name} ${item.date.toLocaleDateString(undefined, { weekday: 'short' })} ` +
+    `${item.name} ${item.date.toLocaleDateString(appLocale(), { weekday: 'short' })} ` +
     `${formatMoney(item.amount, item.currency)}${item.trialEnd ? ' (trial ends)' : ''}`;
   const listed = items.slice(0, LISTED).map(describe);
   if (items.length > LISTED) listed.push(`+${items.length - LISTED} more`);

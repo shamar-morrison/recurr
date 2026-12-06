@@ -33,6 +33,7 @@ import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscription
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { appLocale } from '@/src/i18n';
 
 /** The locale's first weekday as a JS day index (0 = Sunday). */
 function localeFirstWeekday(): number {
@@ -190,7 +191,7 @@ export default function CalendarScreen() {
     );
   }
 
-  const monthTitle = new Date(shown.year, shown.month, 1).toLocaleDateString(undefined, {
+  const monthTitle = new Date(shown.year, shown.month, 1).toLocaleDateString(appLocale(), {
     month: 'long',
     year: 'numeric',
   });
@@ -275,7 +276,7 @@ export default function CalendarScreen() {
           <View style={[styles.card, { backgroundColor: colors.card }]} testID="calendarDayList">
             <View style={styles.dayHeader}>
               <Text style={[styles.dayTitle, { color: colors.text }]}>
-                {selectedDate.toLocaleDateString(undefined, { weekday: 'long' })},{' '}
+                {selectedDate.toLocaleDateString(appLocale(), { weekday: 'long' })},{' '}
                 {formatDate(selectedDate)}
               </Text>
               {dayCharges.length > 0 && (

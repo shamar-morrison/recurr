@@ -83,5 +83,5 @@ jest.mock('expo-notifications', () => {
 });
 
 jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageTag: 'en-US' }],
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en' }],
 }));

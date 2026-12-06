@@ -28,6 +28,7 @@ import {
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { useDayKey } from '@/src/hooks/useDayKey';
+import { appLocale } from '@/src/i18n';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 export default function WeeklyDigestScreen() {
@@ -206,7 +207,7 @@ export default function WeeklyDigestScreen() {
                 >
                   <Text style={[styles.hint, { color: colors.secondaryText }]}>
                     Next summary:{' '}
-                    {next.fireAt.toLocaleDateString(undefined, {
+                    {next.fireAt.toLocaleDateString(appLocale(), {
                       weekday: 'long',
                       month: 'long',
                       day: 'numeric',

@@ -1,4 +1,7 @@
+import { appLocale } from '@/src/i18n';
+
 /**
+import { appLocale } from '@/src/i18n';
  * Date format options for the app.
  * Users can select their preferred date display format in Settings.
  */
@@ -70,7 +73,7 @@ export function getDateFormatLabel(formatId: DateFormatId): string {
 export function formatDate(date: Date, formatId: DateFormatId = DEFAULT_DATE_FORMAT): string {
   // System default uses the device locale
   if (formatId === 'system') {
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(appLocale(), {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

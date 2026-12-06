@@ -42,6 +42,7 @@ import {
 
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { appLocale } from '@/src/i18n';
 
 const INITIAL_CATEGORIES_SHOWN = 5;
 
@@ -492,7 +493,7 @@ export default function InsightsScreen() {
 
 function formatMoney(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: currency || 'USD',
       maximumFractionDigits: 2,
@@ -513,7 +514,7 @@ function startOfToday(): number {
 function formatShortDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
   } catch (e) {
     console.log('[insights] formatShortDate failed', e);
     return '—';

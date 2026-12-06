@@ -7,6 +7,7 @@ import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import type { ChargeStatus } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { CalendarCharge } from '../calendarData';
 import { monthGrid, weekdayOrder } from '../calendarData';
+import { appLocale } from '@/src/i18n';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MAX_DOTS = 3;
@@ -59,7 +60,7 @@ export const MonthGrid = memo(function MonthGrid({
             const charges = inMonth ? (byDay.get(day) ?? []) : [];
             const isSelected = inMonth && day === selected;
             const isToday = day === today;
-            const label = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+            const label = date.toLocaleDateString(appLocale(), { month: 'long', day: 'numeric' });
             return (
               <Pressable
                 key={day}

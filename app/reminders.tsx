@@ -1,5 +1,10 @@
 import { router, Stack } from 'expo-router';
-import { FilterIcon, FlaskConicalIcon, Notification01Icon, NotificationOff01Icon } from '@hugeicons/core-free-icons';
+import {
+  FilterIcon,
+  FlaskConicalIcon,
+  Notification01Icon,
+  NotificationOff01Icon,
+} from '@hugeicons/core-free-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -56,6 +61,7 @@ import {
   SubscriptionCategory,
 } from '@/src/features/subscriptions/types';
 import { scheduleTestNotification } from '@/src/utils/devUtils';
+import { appLocale } from '@/src/i18n';
 
 type FilterCategory = SubscriptionCategory | 'All';
 
@@ -94,9 +100,10 @@ export default function RemindersScreen() {
   }, [subscriptionsQuery.data, dayKey]);
 
   const subscriptionsWithReminders = useMemo(
-    () => selectedCategory === 'All'
-      ? activeReminders
-      : activeReminders.filter((s) => s.category === selectedCategory),
+    () =>
+      selectedCategory === 'All'
+        ? activeReminders
+        : activeReminders.filter((s) => s.category === selectedCategory),
     [activeReminders, selectedCategory]
   );
 
@@ -846,7 +853,7 @@ const SNOOZE_PRESETS = [
 
 function formatSnoozedUntil(snoozedUntil: number): string {
   try {
-    return new Date(snoozedUntil).toLocaleDateString(undefined, {
+    return new Date(snoozedUntil).toLocaleDateString(appLocale(), {
       month: 'short',
       day: 'numeric',
     });
@@ -857,7 +864,7 @@ function formatSnoozedUntil(snoozedUntil: number): string {
 
 function formatMoney(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: currency || 'USD',
       maximumFractionDigits: 2,

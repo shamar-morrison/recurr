@@ -5,9 +5,10 @@ import { LineChart } from 'react-native-gifted-charts';
 import { FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { MonthlyTrend, TrendChange } from './trend';
+import { appLocale } from '@/src/i18n';
 
 const monthName = (year: number, month: number, style: 'short' | 'long') =>
-  new Date(year, month, 1).toLocaleDateString(undefined, { month: style });
+  new Date(year, month, 1).toLocaleDateString(appLocale(), { month: style });
 
 export function changeText(change: TrendChange | null): string | null {
   if (!change) return null;

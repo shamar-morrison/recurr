@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { IMAGE_MAX_EDGE, IMAGE_QUALITY, MAX_FILE_BYTES, type PickedFile } from './types';
+import { appLocale } from '@/src/i18n';
 
 export type PickSource = 'camera' | 'photo' | 'pdf';
 
@@ -29,7 +30,7 @@ export function discardTemp(uri: string) {
 }
 
 const photoName = (now: Date) =>
-  `Receipt ${now.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  `Receipt ${now.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
 const sizeOf = (uri: string, known?: number | null) => {
   if (typeof known === 'number' && known > 0) return known;

@@ -35,6 +35,7 @@ import {
   displayTrialStart,
   editedInstant,
 } from '../billingCalendar';
+import { appLocale } from '@/src/i18n';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -72,7 +73,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   // Default currency
   const defaultCurrency = useMemo(() => {
     try {
-      const resolved = new Intl.NumberFormat(undefined, {
+      const resolved = new Intl.NumberFormat(appLocale(), {
         style: 'currency',
         currency: 'USD',
       }).resolvedOptions().currency;
@@ -141,9 +142,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     setBillingDayText(existing.billingDay != null ? String(existing.billingDay) : '1');
     setNotes(existing.notes ?? '');
     setCurrency(existing.currency ?? defaultCurrency);
-    setStartDate(
-      existing.startDate ? displayStartDay(existing)! : normalizeToMidnight(new Date())
-    );
+    setStartDate(existing.startDate ? displayStartDay(existing)! : normalizeToMidnight(new Date()));
     setEndDate(displayEndDay(existing) ?? null);
     setPaymentMethod(existing.paymentMethod);
 
