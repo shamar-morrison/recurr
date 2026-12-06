@@ -20,5 +20,6 @@ export default {
   premiumBadge: 'PREMIUM',
   undo: 'Undo',
   unknownError: 'Unknown error',
+  sharingUnavailable: 'Sharing is not available',
   tryAgain: 'Try again',
 };

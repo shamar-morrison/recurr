@@ -1,5 +1,8 @@
 export default {
   title: 'Subscriptions',
+  headerTitle: 'My Subscriptions',
+  headerSubtitle: 'Manage your recurring payments',
+  subscription: 'Subscription',
   calendar: 'Calendar',
   addSubscription: 'Add subscription',
   addSubscriptionButton: 'Add Subscription',

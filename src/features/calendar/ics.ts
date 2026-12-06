@@ -2,6 +2,8 @@ import { chargesBetween } from '@/src/features/subscriptions/subscriptionsUtils'
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 /** How far ahead an export reaches. */
 export const EXPORT_MONTHS = 12;
@@ -74,9 +76,9 @@ export function buildIcs(subs: Subscription[], now: Date = new Date()): string {
       end.setDate(end.getDate() + 1);
       const notes = [
         charge.trialEnd
-          ? 'Free trial ends: first charge.'
-          : `${getBillingCycleLabel(sub.billingCycle)} charge.`,
-        'Exported from Recurr. After changing subscriptions, export again and delete events that no longer apply.',
+          ? t('calendar.icsTrial')
+          : t('calendar.icsCharge', { cycle: getBillingCycleLabel(sub.billingCycle) }),
+        t('calendar.icsNote'),
       ];
       lines.push(
         'BEGIN:VEVENT',
@@ -86,7 +88,7 @@ export function buildIcs(subs: Subscription[], now: Date = new Date()): string {
         `DTEND;VALUE=DATE:${icsDate(end)}`,
         `SUMMARY:${escapeText(`${sub.serviceName} · ${formatMoney(charge.amount, charge.currency)}`)}`,
         `DESCRIPTION:${escapeText(notes.join('\n'))}`,
-        `CATEGORIES:${escapeText(sub.category)}`,
+        `CATEGORIES:${escapeText(categoryLabel(sub.category))}`,
         'TRANSP:TRANSPARENT',
         'END:VEVENT'
       );

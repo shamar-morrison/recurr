@@ -33,7 +33,7 @@ import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscription
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
-import { appLocale } from '@/src/i18n';
+import { appLocale, t } from '@/src/i18n';
 
 /** The locale's first weekday as a JS day index (0 = Sunday). */
 function localeFirstWeekday(): number {
@@ -112,10 +112,10 @@ export default function CalendarScreen() {
   );
   const describeDay = useCallback(
     (charges: CalendarCharge[]) =>
-      `${charges.length} ${charges.length === 1 ? 'charge' : 'charges'}, ${formatMoney(
-        total(charges),
-        settings.currency
-      )}`,
+      t('calendar.dayA11y', {
+        count: charges.length,
+        total: formatMoney(total(charges), settings.currency),
+      }),
     [settings.currency, total]
   );
 
@@ -133,7 +133,7 @@ export default function CalendarScreen() {
       <Pressable
         onPress={() => router.back()}
         style={[styles.headerButton, { backgroundColor: colors.tertiaryBackground }]}
-        accessibilityLabel="Back"
+        accessibilityLabel={t('common.back')}
         testID="calendarBack"
       >
         <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={22} />
@@ -147,9 +147,7 @@ export default function CalendarScreen() {
       <Pressable
         onPress={exportCalendar}
         style={[styles.headerButton, { backgroundColor: colors.badgeBackground }]}
-        accessibilityLabel={
-          isPremium ? 'Add charges to calendar' : 'Add charges to calendar (Premium)'
-        }
+        accessibilityLabel={isPremium ? t('calendar.export') : t('calendar.exportPremium')}
         testID="calendarExport"
       >
         <AppIcon icon={Share08Icon} color={colors.tint} size={20} />
@@ -161,7 +159,7 @@ export default function CalendarScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Calendar', headerLeft }} />
+        <Stack.Screen options={{ title: t('calendar.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
           <ActivityIndicator color={colors.tint} size="large" />
         </View>
@@ -172,15 +170,15 @@ export default function CalendarScreen() {
   if (subs.length === 0) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Calendar', headerLeft }} />
+        <Stack.Screen options={{ title: t('calendar.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
           <EmptyState
             icon={<AppIcon icon={Calendar03Icon} color={colors.secondaryText} size={40} />}
-            title="No charges to show"
-            description="Add a subscription to see when you'll be charged."
+            title={t('calendar.emptyTitle')}
+            description={t('calendar.emptyHint')}
             action={
               <Button
-                title="Add subscription"
+                title={t('home.addSubscription')}
                 onPress={() => router.push('/(tabs)/(home)/subscription-editor')}
               />
             }
@@ -200,7 +198,7 @@ export default function CalendarScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Calendar', headerLeft, headerRight }} />
+      <Stack.Screen options={{ title: t('calendar.title'), headerLeft, headerRight }} />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={['bottom']}
@@ -212,7 +210,7 @@ export default function CalendarScreen() {
                 onPress={() => step(-1)}
                 disabled={atFirst}
                 style={[styles.navButton, atFirst && styles.disabled]}
-                accessibilityLabel="Previous month"
+                accessibilityLabel={t('calendar.previousMonth')}
                 testID="calendarPrev"
               >
                 <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={20} />
@@ -224,7 +222,7 @@ export default function CalendarScreen() {
                 onPress={() => step(1)}
                 disabled={atLast}
                 style={[styles.navButton, atLast && styles.disabled]}
-                accessibilityLabel="Next month"
+                accessibilityLabel={t('calendar.nextMonth')}
                 testID="calendarNext"
               >
                 <AppIcon icon={ArrowRight01Icon} color={colors.text} size={20} />
@@ -256,7 +254,7 @@ export default function CalendarScreen() {
             testID="calendarSummary"
           >
             <Text style={[styles.summaryLabel, { color: colors.secondaryText }]}>
-              Charges this month
+              {t('calendar.chargesThisMonth')}
             </Text>
             <Text style={[styles.summaryValue, { color: colors.text }]}>
               {summary.converted ? '≈ ' : ''}
@@ -264,12 +262,14 @@ export default function CalendarScreen() {
             </Text>
             <Text style={[styles.summaryMeta, { color: colors.secondaryText }]}>
               {summary.count === 0
-                ? 'No charges this month'
-                : `${summary.count} ${summary.count === 1 ? 'charge' : 'charges'}` +
+                ? t('spending.noCharges')
+                : t('calendar.charges', { count: summary.count }) +
                   (summary.busiestDay && summary.count > 1
-                    ? ` · Busiest: ${formatDate(calendarDay(summary.busiestDay.day))}`
+                    ? t('calendar.busiest', {
+                        date: formatDate(calendarDay(summary.busiestDay.day)),
+                      })
                     : '')}
-              {summary.converted ? ` · converted to ${settings.currency}` : ''}
+              {summary.converted ? t('calendar.convertedTo', { currency: settings.currency }) : ''}
             </Text>
           </View>
 
@@ -287,7 +287,7 @@ export default function CalendarScreen() {
             </View>
             {dayCharges.length === 0 ? (
               <Text style={[styles.noCharges, { color: colors.secondaryText }]}>
-                No charges on this day
+                {t('calendar.noChargesOnDay')}
               </Text>
             ) : (
               dayCharges.map((c) => (
@@ -307,13 +307,16 @@ export default function CalendarScreen() {
 
 function statusText(c: CalendarCharge, formatDate: (d: Date) => string) {
   const base = {
-    upcoming: 'Upcoming',
-    due: 'Due today',
-    estimated: 'Not logged · estimated',
-    paid: c.paidOn && c.paidOn !== c.day ? `Paid ${formatDate(calendarDay(c.paidOn))}` : 'Paid',
-    skipped: 'Skipped',
+    upcoming: t('history.upcoming'),
+    due: t('calendar.dueToday'),
+    estimated: t('calendar.estimated'),
+    paid:
+      c.paidOn && c.paidOn !== c.day
+        ? t('calendar.paidOn', { date: formatDate(calendarDay(c.paidOn)) })
+        : t('calendar.paid'),
+    skipped: t('history.skipped'),
   }[c.status];
-  return c.trialEnd ? `Trial ends · first charge · ${base}` : base;
+  return c.trialEnd ? t('calendar.trialEnds', { status: base }) : base;
 }
 
 function ChargeRow({

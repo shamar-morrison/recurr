@@ -6,6 +6,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { SpendingDataPoint } from '@/src/utils/spendingCalculations';
+import { t } from '@/src/i18n';
 
 interface SpendingTrendChartProps {
   data: SpendingDataPoint[];
@@ -45,9 +46,9 @@ export function SpendingTrendChart({ data, currency }: SpendingTrendChartProps) 
   if (data.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: colors.card }]}>
-        <Text style={[styles.title, { color: colors.text }]}>Spending Trend</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('charts.spendingTrend')}</Text>
         <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-          No trend data available
+          {t('charts.noTrendData')}
         </Text>
       </View>
     );
@@ -56,16 +57,20 @@ export function SpendingTrendChart({ data, currency }: SpendingTrendChartProps) 
   return (
     <View style={[styles.container, { backgroundColor: colors.card }]}>
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: colors.text }]}>Spending Trend</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('charts.spendingTrend')}</Text>
         <View style={styles.statsRow}>
           <View style={styles.stat}>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Total</Text>
+            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
+              {t('charts.total')}
+            </Text>
             <Text style={[styles.statValue, { color: colors.text }]}>
               {formatMoney(totalSpending, currency, true)}
             </Text>
           </View>
           <View style={styles.stat}>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Avg/mo</Text>
+            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
+              {t('charts.avgPerMonth')}
+            </Text>
             <Text style={[styles.statValue, { color: colors.text }]}>
               {formatMoney(averageSpending, currency, true)}
             </Text>

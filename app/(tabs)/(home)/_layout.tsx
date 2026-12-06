@@ -4,12 +4,13 @@ import React from 'react';
 
 import { StackHeader } from '@/src/components/ui/StackHeader';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 function HomeHeader({ options }: NativeStackHeaderProps) {
   return (
     <StackHeader
-      title="My Subscriptions"
-      subtitle="Manage your recurring payments"
+      title={t('home.headerTitle')}
+      subtitle={t('home.headerSubtitle')}
       headerRight={options.headerRight?.({ canGoBack: false })}
     />
   );
@@ -18,9 +19,9 @@ function HomeHeader({ options }: NativeStackHeaderProps) {
 /**
  * Factory to create a simple header component with a configurable default title.
  */
-function createSimpleHeader(defaultTitle: string) {
+function createSimpleHeader(defaultTitle: () => string) {
   return function SimpleHeader({ options, navigation }: NativeStackHeaderProps) {
-    const title = typeof options.title === 'string' ? options.title : defaultTitle;
+    const title = typeof options.title === 'string' ? options.title : defaultTitle();
     const canGoBack = navigation.canGoBack();
     const headerLeft = options.headerLeft?.({ canGoBack });
     const headerRight = options.headerRight?.({ canGoBack });
@@ -29,11 +30,11 @@ function createSimpleHeader(defaultTitle: string) {
   };
 }
 
-const EditorHeader = createSimpleHeader('Subscription');
-const DetailsHeader = createSimpleHeader('Details');
-const HistoryHeader = createSimpleHeader('Payment History');
-const SpendingHistoryHeader = createSimpleHeader('Spending History');
-const CalendarHeader = createSimpleHeader('Calendar');
+const EditorHeader = createSimpleHeader(() => t('home.subscription'));
+const DetailsHeader = createSimpleHeader(() => t('details.title'));
+const HistoryHeader = createSimpleHeader(() => t('history.title'));
+const SpendingHistoryHeader = createSimpleHeader(() => t('spendingHistory.title'));
+const CalendarHeader = createSimpleHeader(() => t('calendar.title'));
 
 export default function HomeStackLayout() {
   const { colors } = useTheme();

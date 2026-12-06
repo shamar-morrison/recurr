@@ -23,6 +23,7 @@ const common: Strings<typeof en> = {
   premiumBadge: 'PREMIUM',
   undo: 'Deshacer',
   unknownError: 'Error desconocido',
+  sharingUnavailable: 'No se puede compartir en este dispositivo',
   tryAgain: 'Intentar de nuevo',
 };
 export default common;

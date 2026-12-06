@@ -3,6 +3,9 @@ import type { Strings } from '../types';
 
 const home: Strings<typeof en> = {
   title: 'Suscripciones',
+  headerTitle: 'Mis suscripciones',
+  headerSubtitle: 'Gestiona tus pagos recurrentes',
+  subscription: 'Suscripción',
   calendar: 'Calendario',
   addSubscription: 'Agregar suscripción',
   addSubscriptionButton: 'Agregar suscripción',

@@ -6,6 +6,7 @@ import { useAuth } from '@/src/features/auth/AuthProvider';
 import { listSubscriptions } from '@/src/features/subscriptions/subscriptionsRepo';
 import { shareCalendar } from './exportCalendar';
 import { EXPORT_MONTHS } from './ics';
+import { t } from '@/src/i18n';
 
 /** Premium: explain the snapshot, then share upcoming charges as an .ics file. */
 export function useCalendarExport() {
@@ -19,10 +20,13 @@ export function useCalendarExport() {
       // Falls back to this device's copy when offline.
       const subs = await listSubscriptions(user.uid);
       if ((await shareCalendar(subs)) === 'empty')
-        Alert.alert('Nothing to export', `No charges are due in the next ${EXPORT_MONTHS} months.`);
+        Alert.alert(
+          t('calendar.nothingToExport'),
+          t('calendar.nothingDue', { count: EXPORT_MONTHS })
+        );
     } catch (e) {
       console.error('Calendar export failed:', e);
-      Alert.alert('Export failed', 'Unable to export your calendar. Please try again.');
+      Alert.alert(t('calendar.exportFailed'), t('calendar.exportFailedBody'));
     } finally {
       busy.current = false;
     }
@@ -33,15 +37,9 @@ export function useCalendarExport() {
       router.push('/paywall');
       return;
     }
-    Alert.alert(
-      'Add charges to your calendar',
-      `Exports your charges for the next ${EXPORT_MONTHS} months as calendar events. ` +
-        "Your calendar won't update on its own. After changing subscriptions, export again " +
-        'and delete any events that no longer apply.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Export', onPress: () => void run() },
-      ]
-    );
+    Alert.alert(t('calendar.exportTitle'), t('calendar.exportBody', { count: EXPORT_MONTHS }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('calendar.exportButton'), onPress: () => void run() },
+    ]);
   }, [isPremium, run]);
 }

@@ -1,31 +1,39 @@
 import budgets from './budgets';
+import calendar from './calendar';
 import categories from './categories';
+import charts from './charts';
 import common from './common';
 import details from './details';
 import duplicates from './duplicates';
 import editor from './editor';
+import history from './history';
 import home from './home';
 import labels from './labels';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
 import spending from './spending';
+import spendingHistory from './spendingHistory';
 import stillUsing from './stillUsing';
 import subs from './subs';
 
 const en = {
   budgets,
+  calendar,
   categories,
+  charts,
   common,
   details,
   duplicates,
   editor,
+  history,
   home,
   labels,
   paymentErrors,
   paymentLog,
   priceChange,
   spending,
+  spendingHistory,
   stillUsing,
   subs,
 };
