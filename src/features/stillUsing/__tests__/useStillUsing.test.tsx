@@ -1,0 +1,67 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+
+import type { Subscription } from '@/src/features/subscriptions/types';
+import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
+import { loadAnswers, STILL_USING_ENABLED_KEY } from '../stillUsing';
+import { saveStillUsingEnabled, useStillUsing } from '../useStillUsing';
+
+let mockUid = 'u1';
+jest.mock('@/src/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: { uid: mockUid } }),
+}));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return { useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]) };
+});
+
+const NOW = localDate(2026, 6, 15, 10);
+const netflix = makeSubscription({
+  id: 'm',
+  startDate: localDate(2025, 1, 20),
+  createdAt: localDate(2025, 1, 20),
+});
+const gone = makeSubscription({ id: 'gone' });
+
+beforeEach(async () => {
+  jest.useFakeTimers({ now: NOW });
+  mockUid = 'u1';
+  await AsyncStorage.clear();
+});
+afterEach(() => jest.useRealTimers());
+
+async function setup(subs = [netflix]) {
+  const hook = await renderHook(({ list }: { list: Subscription[] }) => useStillUsing(list, NOW), {
+    initialProps: { list: subs },
+  });
+  await act(async () => {});
+  return hook;
+}
+
+it('asks about a due subscription, and stops once answered, remembering it', async () => {
+  await AsyncStorage.setItem(
+    'stillUsing:answers:v1:u1',
+    JSON.stringify({ gone: { answer: 'keep', at: 1 } })
+  );
+  const { result } = await setup();
+  expect(result.current.checks.map((c) => c.sub.id)).toEqual(['m']);
+  await act(async () => result.current.answer('m', 'keep'));
+  expect(result.current.checks).toEqual([]);
+  // Saved for next time, without the deleted subscription's answer.
+  expect(await loadAnswers('u1')).toEqual({ m: { answer: 'keep', at: NOW } });
+});
+
+it('shows nothing when turned off in Settings', async () => {
+  await saveStillUsingEnabled(false);
+  expect(await AsyncStorage.getItem(STILL_USING_ENABLED_KEY)).toBe('0');
+  const { result } = await setup();
+  expect(result.current.checks).toEqual([]);
+});
+
+it('keeps each account’s answers apart', async () => {
+  const { result, rerender } = await setup();
+  await act(async () => result.current.answer('m', 'keep'));
+  mockUid = 'u2';
+  await rerender({ list: [netflix, gone] });
+  await waitFor(() => expect(result.current.checks.map((c) => c.sub.id)).toEqual(['m']));
+});
