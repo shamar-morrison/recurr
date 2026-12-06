@@ -12,6 +12,7 @@ import digest from './digest';
 import duplicates from './duplicates';
 import editor from './editor';
 import errors from './errors';
+import exportReport from './exportReport';
 import files from './files';
 import firestoreErrors from './firestoreErrors';
 import history from './history';
@@ -33,6 +34,7 @@ import spending from './spending';
 import spendingHistory from './spendingHistory';
 import stillUsing from './stillUsing';
 import subs from './subs';
+import subsErrors from './subsErrors';
 
 const en = {
   about,
@@ -49,6 +51,7 @@ const en = {
   duplicates,
   editor,
   errors,
+  exportReport,
   files,
   firestoreErrors,
   history,
@@ -70,6 +73,7 @@ const en = {
   spendingHistory,
   stillUsing,
   subs,
+  subsErrors,
 };
 
 export default en;

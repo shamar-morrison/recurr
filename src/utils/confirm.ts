@@ -1,4 +1,5 @@
 import { Alert, Platform } from 'react-native';
+import { t } from '@/src/i18n';
 
 /**
  * Ask the user to confirm, resolving true (confirm) or false (cancel or
@@ -20,7 +21,7 @@ export function confirmAsync(
       title,
       message,
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
         { text: confirmText, onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) }

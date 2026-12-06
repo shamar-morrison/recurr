@@ -1,0 +1,15 @@
+export default {
+  invalidCache: 'Invalid subscription cache.',
+  damagedCache: 'Cannot replace a damaged cached subscription.',
+  signInFirst: 'Sign in first.',
+  verifyLocal: 'Unable to verify local subscriptions.',
+  sameAccount: 'Sign in to the same account.',
+  chargeGone: 'This charge is no longer on the schedule.',
+  gone: 'Subscription no longer exists.',
+  syncFirst: 'Sync the subscription edits before logging this payment.',
+  identityConflict: 'Subscription identity conflict.',
+  deleted: 'This subscription was deleted.',
+  connectToVerify: 'Connect to verify this schedule change against payment history.',
+  reminderChanged: 'Reminder settings changed.',
+  scheduleConflict: 'Schedule conflicts with the logged charge on {{date}}.',
+};
