@@ -16,6 +16,7 @@ const mockStep = (step: string) => {
 const mockDocs = new Map<string, Record<string, unknown>>();
 let mockSetDocError: Error | null = null;
 let mockDeleteObjectError: { code: string } | null = null;
+let mockDeleteDocError: Error | null = null;
 let mockUploadError: { code: string } | null = null;
 const mockTask = { cancel: jest.fn() };
 
@@ -40,6 +41,7 @@ jest.mock('firebase/firestore', () => ({
   },
   deleteDoc: async (ref: { id: string }) => {
     mockStep(`deleteDoc ${ref.id}`);
+    if (mockDeleteDocError) throw mockDeleteDocError;
     mockDocs.delete(ref.id);
   },
 }));
@@ -89,6 +91,7 @@ beforeEach(() => {
   mockDocs.clear();
   mockSetDocError = null;
   mockDeleteObjectError = null;
+  mockDeleteDocError = null;
   mockUploadError = null;
   global.fetch = jest.fn(async () => ({ blob: async () => ({}) })) as unknown as typeof fetch;
 });
@@ -165,10 +168,21 @@ describe('a cancel after the transfer finished', () => {
       uploadAttachment('u', { subscriptionId: 's1' }, file, { signal: controller.signal })
     ).rejects.toEqual({ code: 'storage/canceled' });
     expect(mockSteps.slice(-2)).toEqual([
-      'deleteObject users/u/attachments/new-id.jpg',
       'deleteDoc new-id',
+      'deleteObject users/u/attachments/new-id.jpg',
     ]);
     expect(mockDocs.has('new-id')).toBe(false);
+  });
+
+  it('keeps the upload if its record can’t be removed, so no record loses its file', async () => {
+    const controller = new AbortController();
+    mockStepHook = (step) => step.startsWith('setDoc') && controller.abort();
+    mockDeleteDocError = new Error('offline');
+    const saved = await uploadAttachment('u', { subscriptionId: 's1' }, file, {
+      signal: controller.signal,
+    });
+    expect(saved.id).toBe('new-id');
+    expect(mockSteps).not.toContain('deleteObject users/u/attachments/new-id.jpg');
   });
 });
 

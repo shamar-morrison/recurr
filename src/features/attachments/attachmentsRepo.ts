@@ -102,7 +102,14 @@ export async function uploadAttachment(
     throw error;
   }
   if (signal?.aborted) {
-    await deleteAttachment(uid, attachment).catch(() => {});
+    // Record first: if that fails, the file stays with it and the upload is
+    // simply kept, rather than leaving a record whose file is gone.
+    try {
+      await deleteDoc(record);
+    } catch {
+      return attachment;
+    }
+    await deleteObject(object).catch(() => {});
     throw cancelled();
   }
   return attachment;

@@ -111,7 +111,9 @@ export function useAttachments(subscriptionId: string) {
           ...(list ?? []).filter((a) => a.id !== saved.id),
         ]);
       } catch (error) {
-        if (!isCanceled(error)) {
+        // A refresh during the cancel may have listed the record it removed.
+        if (isCanceled(error)) void qc.invalidateQueries({ queryKey: key });
+        else {
           console.warn('[attachments] upload failed', error);
           Alert.alert('Upload failed', 'Check your connection and try again.');
         }

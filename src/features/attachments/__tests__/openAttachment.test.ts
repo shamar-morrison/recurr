@@ -20,11 +20,16 @@ jest.mock('expo-file-system', () => {
     }
   }
   class MockFile {
-    readonly uri: string;
-    readonly contentUri: string;
+    uri: string;
+    contentUri: string;
     constructor(_dir: unknown, mockName: string) {
       this.uri = `file:///cache/attachments/${mockName}`;
       this.contentUri = `content://cache/${mockName}`;
+    }
+    move(to: { uri: string }) {
+      mockFiles.delete(this.uri);
+      mockFiles.add(to.uri);
+      this.uri = to.uri;
     }
     get exists() {
       return mockFiles.has(this.uri);
@@ -64,7 +69,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockFiles.clear();
   mockDeleted.length = 0;
-  download.mockImplementation(async () => mockFiles.add(URI));
+  // Writes wherever it's told to.
+  download.mockImplementation(async (_url: string, to: { uri: string }) => mockFiles.add(to.uri));
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -81,23 +87,43 @@ it('downloads once and opens the PDF in a viewer', async () => {
 });
 
 it('removes a partly downloaded file so the next open downloads again', async () => {
-  download.mockImplementationOnce(async () => {
-    mockFiles.add(URI); // written in part
+  download.mockImplementationOnce(async (_url: string, to: { uri: string }) => {
+    mockFiles.add(to.uri); // written in part
     throw new Error('connection lost');
   });
   await expect(openPdf(pdf)).rejects.toThrow('connection lost');
-  expect(mockFiles.has(URI)).toBe(false);
+  expect([...mockFiles]).toEqual([]);
   await openPdf(pdf);
   expect(download).toHaveBeenCalledTimes(2);
+  expect([...mockFiles]).toEqual([URI]);
+});
+
+it('never removes a file another open finished when its own download fails', async () => {
+  let fail!: () => void;
+  download.mockImplementationOnce(
+    (_url: string, to: { uri: string }) =>
+      new Promise((_r, reject) => {
+        fail = () => {
+          mockFiles.add(to.uri);
+          reject(new Error('connection lost'));
+        };
+      })
+  );
+  const first = openPdf(pdf);
+  await flush();
+  await openPdf(pdf); // a second open, e.g. from a remounted screen, succeeds
+  fail();
+  await expect(first).rejects.toThrow('connection lost');
+  expect([...mockFiles]).toEqual([URI]);
 });
 
 it('never opens a PDF that finished downloading after sign-out', async () => {
   let finish!: () => void;
   download.mockImplementationOnce(
-    () =>
+    (_url: string, to: { uri: string }) =>
       new Promise<void>((r) => {
         finish = () => {
-          mockFiles.add(URI);
+          mockFiles.add(to.uri);
           r();
         };
       })
@@ -108,7 +134,7 @@ it('never opens a PDF that finished downloading after sign-out', async () => {
   finish();
   await opening;
   expect(launch).not.toHaveBeenCalled();
-  expect(mockFiles.has(URI)).toBe(false);
+  expect([...mockFiles]).toEqual([]);
 });
 
 it('falls back to the share sheet, and says so when nothing can open it', async () => {

@@ -31,10 +31,19 @@ export async function openPdf(attachment: Attachment): Promise<void> {
     }
   };
   if (!file.exists) {
+    // Each open downloads to its own name, so a failed one never removes a
+    // file another open finished, and a partial file is never reused.
+    const part = new File(folder, `${attachment.id}.${Date.now()}.${Math.random()}.part`);
     try {
-      await File.downloadFileAsync(await attachmentUrl(attachment), file);
+      await File.downloadFileAsync(await attachmentUrl(attachment), part);
+      if (file.exists) part.delete();
+      else part.move(file);
     } catch (error) {
-      discard(); // a partial file would be reused next time
+      try {
+        if (part.exists) part.delete();
+      } catch {
+        // Cleared with the cache in time anyway.
+      }
       throw error;
     }
   }

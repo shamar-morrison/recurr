@@ -93,6 +93,8 @@ it('shows the upload while it runs, and a cancel says nothing', async () => {
   });
   expect(result.current.pending).toEqual([]);
   expect(Alert.alert).not.toHaveBeenCalled();
+  // Refreshed, in case a refresh listed the record the cancel removed.
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
 });
 
 it('explains a failed upload', async () => {
