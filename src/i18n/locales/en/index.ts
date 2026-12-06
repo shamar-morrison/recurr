@@ -10,6 +10,7 @@ import digest from './digest';
 import duplicates from './duplicates';
 import editor from './editor';
 import files from './files';
+import firestoreErrors from './firestoreErrors';
 import history from './history';
 import home from './home';
 import insights from './insights';
@@ -18,6 +19,7 @@ import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
 import reminders from './reminders';
+import restore from './restore';
 import services from './services';
 import settings from './settings';
 import spending from './spending';
@@ -38,6 +40,7 @@ const en = {
   duplicates,
   editor,
   files,
+  firestoreErrors,
   history,
   home,
   insights,
@@ -46,6 +49,7 @@ const en = {
   paymentLog,
   priceChange,
   reminders,
+  restore,
   services,
   settings,
   spending,

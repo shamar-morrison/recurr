@@ -1,29 +1,30 @@
 import { FirebaseError } from 'firebase/app';
+import { t } from '@/src/i18n';
 
 // Error message mapping for user-friendly feedback
 export const getFirestoreErrorMessage = (error: unknown): string => {
   if (error instanceof FirebaseError) {
     switch (error.code) {
       case 'permission-denied':
-        return 'You do not have permission to perform this action';
+        return t('firestoreErrors.permission');
       case 'unavailable':
-        return 'Network error. Please check your connection';
+        return t('firestoreErrors.network');
       case 'not-found':
-        return 'The requested item was not found';
+        return t('firestoreErrors.notFound');
       case 'deadline-exceeded':
-        return 'Request timed out. Please try again';
+        return t('firestoreErrors.timeout');
       case 'resource-exhausted':
-        return 'Too many requests. Please wait a moment';
+        return t('firestoreErrors.tooMany');
       case 'invalid-argument':
-        return 'Unable to save. Please try again';
+        return t('firestoreErrors.unableToSave');
       case 'unauthenticated':
-        return 'Please sign in to continue';
+        return t('firestoreErrors.signIn');
       default:
-        return 'Something went wrong. Please try again';
+        return t('firestoreErrors.generic');
     }
   }
   if (error instanceof Error) {
     return error.message;
   }
-  return 'An unexpected error occurred';
+  return t('firestoreErrors.unexpected');
 };

@@ -8,6 +8,7 @@ import {
 import { readCSV } from './csv';
 import { readPaymentLogs, paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { displacedPayment } from '@/src/features/subscriptions/subscriptionsUtils';
+import { t } from '@/src/i18n';
 
 export type DateOrder = 'DMY' | 'MDY';
 export type ImportRow = { row: number; sourceId: string; sub: Subscription; legacy: boolean };
@@ -18,6 +19,9 @@ export type ParsedBackup = {
   needsDateOrder: boolean;
 };
 const currencies = new Set(CURRENCIES.map((c) => c.code));
+/** A day/month order the file can't settle: the user picks DMY or MDY. */
+class DateOrderNeeded extends Error {}
+
 const fail = (message: string): never => {
   throw new Error(message);
 };
@@ -31,7 +35,8 @@ function date(raw: string, order?: DateOrder): number {
     const a = +local[1],
       b = +local[3];
     y = +local[4];
-    if (!order && a <= 12 && b <= 12 && a !== b) fail('Choose the date order for this file.');
+    if (!order && a <= 12 && b <= 12 && a !== b)
+      throw new DateOrderNeeded(t('restore.needDateOrder'));
     [d, m] = (order ?? (a > 12 ? 'DMY' : 'MDY')) === 'DMY' ? [a, b] : [b, a];
   } else {
     // Older system-format exports may contain a localized short month.
@@ -52,33 +57,33 @@ function date(raw: string, order?: DateOrder): number {
         }
       }
     }
-    return fail(`Unrecognized date “${raw}”. Use YYYY-MM-DD.`);
+    return fail(t('restore.unrecognizedDate', { value: raw }));
   }
-  const t = new Date(y, m - 1, d);
-  if (y < 1000 || t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d)
-    fail(`Invalid date “${raw}”.`);
-  return +t;
+  const date = new Date(y, m - 1, d);
+  if (y < 1000 || date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d)
+    fail(t('restore.invalidDate', { value: raw }));
+  return +date;
 }
 function amount(raw: string) {
   if (!/^(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) || !Number.isFinite(+raw) || +raw <= 0)
-    fail('Amount must be a positive number.');
+    fail(t('restore.amountPositive'));
   return +raw;
 }
 function currency(raw: string) {
   const code = raw.toUpperCase();
-  if (!currencies.has(code)) fail(`Unsupported currency “${raw}”.`);
+  if (!currencies.has(code)) fail(t('restore.unsupportedCurrency', { value: raw }));
   return code;
 }
 function integer(raw: string, min: number, max: number, label: string) {
   if (!/^\d+$/.test(raw) || +raw < min || +raw > max)
-    fail(`${label} must be between ${min} and ${max}.`);
+    fail(t('restore.between', { label, min, max }));
   return +raw;
 }
 function instant(raw: string) {
-  const t = Date.parse(raw);
-  if (!Number.isFinite(t) || new Date(t).toISOString() !== raw)
-    fail(`Invalid ISO timestamp “${raw}”.`);
-  return t;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== raw)
+    fail(t('restore.badTimestamp', { value: raw }));
+  return ms;
 }
 function list(raw: string): Record<string, unknown>[] {
   const parsed: unknown = JSON.parse(raw);
@@ -86,7 +91,7 @@ function list(raw: string): Record<string, unknown>[] {
     !Array.isArray(parsed) ||
     !parsed.every((e) => e && typeof e === 'object' && !Array.isArray(e))
   )
-    return fail('Invalid history list.');
+    return fail(t('restore.invalidHistory'));
   return parsed;
 }
 function legacyInstant(raw: string, order?: DateOrder) {
@@ -97,10 +102,10 @@ function legacyInstant(raw: string, order?: DateOrder) {
 
 export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
   const [header, ...records] = readCSV(text);
-  if (!header || !records.length) throw new Error('This file has no subscription rows.');
+  if (!header || !records.length) throw new Error(t('restore.noRows'));
   const keys = header.map((h) => h.trim().toLowerCase());
   if (new Set(keys).size !== keys.length || keys.includes(''))
-    throw new Error('A column name is missing or repeated.');
+    throw new Error(t('restore.badColumns'));
   const versioned = keys.includes('backup version');
   const required = [
     'service name',
@@ -133,31 +138,31 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         ]
       : []),
   ];
-  for (const key of required) if (!keys.includes(key)) throw new Error(`Missing column: ${key}.`);
+  for (const key of required)
+    if (!keys.includes(key)) throw new Error(t('restore.missingColumn', { column: key }));
   if (
     !versioned &&
     ['billing gaps', 'previous prices', 'creation day', 'payment logs'].some((k) =>
       keys.includes(k)
     )
   )
-    throw new Error('Missing Backup Version.');
+    throw new Error(t('restore.missingVersion'));
   const legacy = !versioned && keys.includes('id');
   const result: ParsedBackup = { rows: [], errors: [], legacy, needsDateOrder: false };
   for (const [index, fields] of records.entries()) {
     const row = index + 2;
     try {
-      if (fields.length !== keys.length) fail('Wrong number of columns.');
+      if (fields.length !== keys.length) fail(t('restore.wrongColumns'));
       const raw = new Map(keys.map((key, i) => [key, fields[i]]));
       const get = (key: string) => raw.get(key)?.trim() ?? '';
       const day = (value: string) => {
-        if (versioned && !/^\d{4}-\d{2}-\d{2}$/.test(value))
-          fail('Backup dates must use YYYY-MM-DD.');
+        if (versioned && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(t('restore.backupDates'));
         return date(value, order);
       };
       const optionalDay = (k: string) => (get(k) ? day(get(k)) : undefined);
       const v3 = get('backup version') === '3';
-      if (versioned && !v3 && get('backup version') !== '2') fail('Unsupported backup version.');
-      if (v3 !== keys.includes('payment logs')) fail('Payment Logs requires a version 3 backup.');
+      if (versioned && !v3 && get('backup version') !== '2') fail(t('restore.unsupportedVersion'));
+      if (v3 !== keys.includes('payment logs')) fail(t('restore.logsNeedV3'));
       const paymentLogs = v3 ? readPaymentLogs(JSON.parse(get('payment logs'))) : undefined;
       // The exporting device may be up to two calendar days ahead (UTC+14 vs UTC-12).
       const latest = new Date();
@@ -169,28 +174,28 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
             due > paymentDay(latest) || (l.status === 'paid' && l.paidOn > paymentDay(latest))
         )
       )
-        fail('Payment log contains a future date.');
+        fail(t('restore.futureLog'));
       const serviceName = get('service name'),
         category = get('category') || 'Other';
       if (!serviceName || serviceName.length > 100 || category.length > 30)
-        fail('Invalid service or category name.');
+        fail(t('restore.invalidName'));
       const sourceId = get('id');
       const localOriginId = versioned ? get('local origin id') || undefined : undefined;
       if (
         localOriginId &&
         (!/^local_[^/\x00-\x1f]+$/.test(localOriginId) || localOriginId.length > 300)
       )
-        fail('Invalid local origin ID.');
+        fail(t('restore.invalidOrigin'));
       if (
         (versioned && !sourceId) ||
         sourceId.length > 300 ||
         /[\/\x00-\x1f]/.test(sourceId) ||
         /^(?:\.{1,2}|__.*__)$/.test(sourceId)
       )
-        fail('Invalid subscription ID.');
+        fail(t('restore.invalidId'));
       const billingCycle =
         BILLING_CYCLES.find((c) => c.toLowerCase() === get('billing cycle').toLowerCase()) ??
-        fail('Unknown billing cycle.');
+        fail(t('restore.unknownCycle'));
       const startDate = optionalDay('start date'),
         endDate = optionalDay('end date');
       const trialStartedAt = optionalDay('trial started') ?? null,
@@ -199,12 +204,12 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         (trialStartedAt !== null && (trialEndsAt === null || trialStartedAt > trialEndsAt)) ||
         (trialEndsAt !== null && (trialEndsAt !== startDate || billingCycle === 'One-Time'))
       )
-        fail('Trial dates must match the first recurring charge.');
+        fail(t('restore.trialMismatch'));
       const createdAt = get('created at')
         ? versioned
           ? instant(get('created at'))
           : legacyInstant(get('created at'), order)
-        : (startDate ?? fail('Provide Start Date or Created At.'));
+        : (startDate ?? fail(t('restore.needStart')));
       const creationDay = versioned ? dayString(day(get('creation day'))) : dayString(createdAt);
       const updatedAt = get('updated at')
         ? versioned
@@ -212,7 +217,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
           : legacyInstant(get('updated at'), order)
         : createdAt;
       const archived = get('archived').toLowerCase();
-      if (archived && !['yes', 'no'].includes(archived)) fail('Archived must be Yes or No.');
+      if (archived && !['yes', 'no'].includes(archived)) fail(t('restore.archivedYesNo'));
       const status = (
         versioned || get('status') ? get('status') : archived === 'yes' ? 'Archived' : 'Active'
       ) as Subscription['status'];
@@ -220,7 +225,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         !['Active', 'Paused', 'Archived'].includes(status) ||
         ((versioned || archived) && archived !== (status === 'Archived' ? 'yes' : 'no'))
       )
-        fail('Archived and Status disagree.');
+        fail(t('restore.archivedStatus'));
       const cancelledAt = get('cancelled at')
         ? versioned
           ? instant(get('cancelled at'))
@@ -231,7 +236,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         (cancelledAt !== null && (endDate === undefined || billingCycle === 'One-Time')) ||
         (endDateBeforeCancel !== null && cancelledAt === null)
       )
-        fail('Inconsistent cancellation dates.');
+        fail(t('restore.cancelDates'));
       const price = (a: string, c: string, d: string) => ({
         amount: amount(a),
         currency: currency(c),
@@ -245,7 +250,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         : history
           ? history.split('; ').map((h) => {
               const match =
-                /^(\S+) ([A-Z]{3}) until (.+)$/.exec(h) ?? fail('Unrecognized price history.');
+                /^(\S+) ([A-Z]{3}) until (.+)$/.exec(h) ?? fail(t('restore.priceHistory'));
               return price(match[1], match[2], match[3]);
             })
           : [];
@@ -255,9 +260,9 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
           .map((p) => `${p.amount} ${p.currency} until ${dayString(p.until)}`)
           .join('; ') !== history
       )
-        fail('Readable and structured price histories disagree.');
+        fail(t('restore.priceHistoryDisagree'));
       if (priceHistory.some((p, i) => i && p.until <= priceHistory[i - 1].until))
-        fail('Price history must be in chronological order.');
+        fail(t('restore.priceHistoryOrder'));
       const billingGaps = versioned
         ? list(get('billing gaps')).map((g) => ({
             endedOn: day(String(g.endedOn)),
@@ -269,12 +274,12 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
           (g, i) => g.resumedOn <= g.endedOn || (i && billingGaps[i - 1].resumedOn > g.endedOn)
         )
       )
-        fail('Invalid or overlapping billing gaps.');
+        fail(t('restore.billingGaps'));
       const method = get('payment method');
       const paymentMethod = method
-        ? (PAYMENT_METHODS.find((m) => m === method) ?? fail('Unknown payment method.'))
+        ? (PAYMENT_METHODS.find((m) => m === method) ?? fail(t('restore.unknownMethod')))
         : undefined;
-      if (!get('category') && versioned) fail('Category is missing.');
+      if (!get('category') && versioned) fail(t('restore.categoryMissing'));
       const sub: Subscription = {
         id: sourceId,
         localOriginId,
@@ -313,11 +318,11 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
           ? integer(get('reminder hour (24h)'), 0, 23, 'Reminder hour')
           : null,
       };
-      if (displacedPayment(sub)) fail('A logged payment does not match the billing schedule.');
+      if (displacedPayment(sub)) fail(t('restore.displacedPayment'));
       result.rows.push({ row, sourceId, legacy, sub });
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Invalid record.';
-      if (message.startsWith('Choose the date order')) result.needsDateOrder = true;
+      const message = e instanceof Error ? e.message : t('restore.invalidRecord');
+      if (e instanceof DateOrderNeeded) result.needsDateOrder = true;
       result.errors.push({ row, message, sourceId: fields[keys.indexOf('id')]?.trim() });
     }
   }
