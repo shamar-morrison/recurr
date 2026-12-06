@@ -19,6 +19,7 @@ import {
   PurchaseError,
   requestPurchase,
 } from 'react-native-iap';
+import { t } from '@/src/i18n';
 
 // Product ID for one-time premium purchase
 // This should match the product ID in Google Play Console
@@ -94,13 +95,14 @@ export async function purchasePremium(): Promise<void> {
 
     // Use centralized helper functions for consistent error checking
     if (isUserCancellation(error)) {
+      // Matched by isUserCancellation and never shown: keep it in English.
       throw new Error('Purchase cancelled');
     } else if (isProductUnavailable(error)) {
-      throw new Error('This product is not available');
+      throw new Error(t('purchase.productUnavailable'));
     } else if (isAlreadyOwned(error)) {
-      throw new Error('You already own this product. Try restoring your purchase.');
+      throw new Error(t('purchase.alreadyBody'));
     } else {
-      throw new Error('Purchase failed. Please try again.');
+      throw new Error(t('purchase.failedBody'));
     }
   }
 }
@@ -121,7 +123,7 @@ export async function restorePurchases(): Promise<Purchase[]> {
     return premiumPurchases;
   } catch (error) {
     console.error('[IAP] Failed to restore purchases:', error);
-    throw new Error('Failed to restore purchases. Please try again.');
+    throw new Error(t('purchase.restoreFailedBody'));
   }
 }
 
@@ -197,15 +199,15 @@ export async function validatePurchaseOnServer(
     clearTimeout(timeoutId);
 
     if (response.status === 401) {
-      throw new Error('Authentication failed. Please sign in again.');
+      throw new Error(t('purchase.authFailed'));
     }
 
     if (response.status === 403) {
-      throw new Error('Not authorized to validate this purchase.');
+      throw new Error(t('purchase.notAuthorized'));
     }
 
     if (!response.ok) {
-      throw new Error(`Server validation failed: ${response.status}`);
+      throw new Error(t('purchase.serverFailed', { status: response.status }));
     }
 
     const result = await response.json();
@@ -217,11 +219,11 @@ export async function validatePurchaseOnServer(
 
     // Validate response shape
     if (typeof result !== 'object' || result === null) {
-      throw new Error('Invalid server response format.');
+      throw new Error(t('purchase.badResponse'));
     }
 
     if (typeof result.valid !== 'boolean') {
-      throw new Error('Invalid server response: missing validation status.');
+      throw new Error(t('purchase.badResponse'));
     }
 
     // Check if validation failed
@@ -238,7 +240,7 @@ export async function validatePurchaseOnServer(
           ? String(result.status)
           : undefined;
 
-      const errorMessage = message || error || 'Purchase validation failed.';
+      const errorMessage = message || error || t('purchase.validationFailed');
       const errorCode = code || status;
       throw new Error(errorCode ? `${errorMessage} (Code: ${errorCode})` : errorMessage);
     }
@@ -252,13 +254,11 @@ export async function validatePurchaseOnServer(
 
     // Handle abort/timeout errors specifically
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('Request timed out. Please check your connection and try again.');
+      throw new Error(t('purchase.timeout'));
     }
 
     // Re-throw with user-friendly message
-    throw new Error(
-      (error as Error).message || 'Failed to validate purchase. Please contact support.'
-    );
+    throw new Error((error as Error).message || t('purchase.validateContact'));
   }
 }
 

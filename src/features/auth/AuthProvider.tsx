@@ -40,6 +40,7 @@ import { clearAttachmentCache } from '@/src/features/attachments/openAttachment'
 import { cancelAllNotifications } from '@/src/features/notifications/notificationService';
 import { blockDigests, cancelDigests } from '@/src/features/digest/digestScheduler';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
+import { t } from '@/src/i18n';
 
 // Web Client ID from google-services.json (client_type: 3)
 const WEB_CLIENT_ID = '845079285876-u5aeaifg6nsqa3jkjtit099tfarmdvps.apps.googleusercontent.com';
@@ -89,7 +90,7 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 const ONBOARDING_KEY = 'onboardingComplete:v1';
 const NETWORK_ERROR_CODES = new Set(['auth/network-request-failed', 'unavailable']);
-const GENERIC_AUTH_ERROR_TITLE = 'Sign-in Error';
+const authErrorTitle = () => t('authErrors.title');
 
 type SupportedAuthProvider = 'google' | 'email' | 'apple' | 'anonymous' | 'unknown';
 
@@ -117,37 +118,37 @@ function formatPasswordPolicyMessage(status: PasswordValidationStatus): string |
   const strengthOptions = status.passwordPolicy.customStrengthOptions;
 
   if (status.meetsMinPasswordLength === false && strengthOptions.minPasswordLength) {
-    requirements.push(`Be at least ${strengthOptions.minPasswordLength} characters long`);
+    requirements.push(t('authErrors.minLength', { count: strengthOptions.minPasswordLength }));
   }
 
   if (status.meetsMaxPasswordLength === false && strengthOptions.maxPasswordLength) {
-    requirements.push(`Be no more than ${strengthOptions.maxPasswordLength} characters long`);
+    requirements.push(t('authErrors.maxLength', { count: strengthOptions.maxPasswordLength }));
   }
 
   if (status.containsLowercaseLetter === false && strengthOptions.containsLowercaseLetter) {
-    requirements.push('Include a lowercase letter');
+    requirements.push(t('authErrors.lowercase'));
   }
 
   if (status.containsUppercaseLetter === false && strengthOptions.containsUppercaseLetter) {
-    requirements.push('Include an uppercase letter');
+    requirements.push(t('authErrors.uppercase'));
   }
 
   if (status.containsNumericCharacter === false && strengthOptions.containsNumericCharacter) {
-    requirements.push('Include a number');
+    requirements.push(t('authErrors.number'));
   }
 
   if (
     status.containsNonAlphanumericCharacter === false &&
     strengthOptions.containsNonAlphanumericCharacter
   ) {
-    requirements.push('Include a special character');
+    requirements.push(t('authErrors.special'));
   }
 
   if (requirements.length === 0) {
     return null;
   }
 
-  return `Your password must:\n• ${requirements.join('\n• ')}`;
+  return `${t('authErrors.passwordMust')}\n• ${requirements.join('\n• ')}`;
 }
 
 function getAuthProviderFromData(
@@ -353,7 +354,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         // No saved credential found - this shouldn't happen with interactive sign-in
         // but handle it gracefully
         console.log('[auth] No saved Google credential found');
-        Alert.alert('Sign-in Error', 'No Google account found. Please try again.');
+        Alert.alert(authErrorTitle(), t('authErrors.noGoogleAccount'));
         return;
       }
 
@@ -379,17 +380,14 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       const errorMessage = (error as { message?: string })?.message || '';
 
       if (errorCode === 'IN_PROGRESS' || errorMessage.includes('in progress')) {
-        Alert.alert('Sign-in in progress', 'Please wait for the current sign-in to complete.');
+        Alert.alert(t('authErrors.inProgress'), t('authErrors.inProgressBody'));
       } else if (
         errorCode === 'PLAY_SERVICES_NOT_AVAILABLE' ||
         errorMessage.includes('Play Services')
       ) {
-        Alert.alert(
-          'Google Play Services',
-          'Google Play Services is not available on this device.'
-        );
+        Alert.alert('Google Play Services', t('authErrors.playServices'));
       } else {
-        Alert.alert('Sign-in Error', 'Failed to sign in with Google. Please try again.');
+        Alert.alert(authErrorTitle(), t('authErrors.googleFailed'));
       }
 
       throw error;
@@ -420,16 +418,16 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       const confirmCreateAccount = () =>
         new Promise<boolean>((resolve) => {
           Alert.alert(
-            'Create account?',
-            'No account was found for this email and password. Do you want to create one now?',
+            t('authErrors.createTitle'),
+            t('authErrors.createBody'),
             [
               {
-                text: 'Cancel',
+                text: t('common.cancel'),
                 style: 'cancel',
                 onPress: () => resolve(false),
               },
               {
-                text: 'Create account',
+                text: t('authErrors.createButton'),
                 onPress: () => resolve(true),
               },
             ],
@@ -440,7 +438,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       const createAccount = async () => {
         const passwordPolicyMessage = await getPasswordPolicyMessage();
         if (passwordPolicyMessage) {
-          Alert.alert(GENERIC_AUTH_ERROR_TITLE, passwordPolicyMessage);
+          Alert.alert(authErrorTitle(), passwordPolicyMessage);
           return;
         }
 
@@ -451,31 +449,19 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
           const passwordPolicyMessage = await getPasswordPolicyMessage();
 
           if (createErrorCode === 'auth/email-already-in-use') {
-            Alert.alert(
-              'Account exists',
-              'An account already exists for this email. Use the correct password, or continue with Google if that is how you originally signed in.'
-            );
+            Alert.alert(t('authErrors.existsTitle'), t('authErrors.existsBody'));
           } else if (createErrorCode === 'auth/invalid-email') {
-            Alert.alert(GENERIC_AUTH_ERROR_TITLE, 'Please enter a valid email address.');
+            Alert.alert(authErrorTitle(), t('auth.invalidEmailBody'));
           } else if (createErrorCode === 'auth/weak-password' && passwordPolicyMessage) {
-            Alert.alert(GENERIC_AUTH_ERROR_TITLE, passwordPolicyMessage);
+            Alert.alert(authErrorTitle(), passwordPolicyMessage);
           } else if (createErrorCode === 'auth/too-many-requests') {
-            Alert.alert(
-              GENERIC_AUTH_ERROR_TITLE,
-              'Too many attempts. Please wait a moment and try again.'
-            );
+            Alert.alert(authErrorTitle(), t('authErrors.tooMany'));
           } else if (isNetworkError(createError)) {
-            Alert.alert(
-              GENERIC_AUTH_ERROR_TITLE,
-              'Network error. Please check your connection and try again.'
-            );
+            Alert.alert(authErrorTitle(), t('authErrors.network'));
           } else if (passwordPolicyMessage) {
-            Alert.alert(GENERIC_AUTH_ERROR_TITLE, passwordPolicyMessage);
+            Alert.alert(authErrorTitle(), passwordPolicyMessage);
           } else {
-            Alert.alert(
-              GENERIC_AUTH_ERROR_TITLE,
-              'Failed to continue with email. Please try again.'
-            );
+            Alert.alert(authErrorTitle(), t('authErrors.emailFailed'));
           }
 
           throw createError;
@@ -498,21 +484,15 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         }
 
         if (errorCode === 'auth/wrong-password') {
-          Alert.alert(GENERIC_AUTH_ERROR_TITLE, 'Incorrect email or password.');
+          Alert.alert(authErrorTitle(), t('authErrors.incorrect'));
         } else if (errorCode === 'auth/invalid-email') {
-          Alert.alert(GENERIC_AUTH_ERROR_TITLE, 'Please enter a valid email address.');
+          Alert.alert(authErrorTitle(), t('auth.invalidEmailBody'));
         } else if (errorCode === 'auth/too-many-requests') {
-          Alert.alert(
-            GENERIC_AUTH_ERROR_TITLE,
-            'Too many attempts. Please wait a moment and try again.'
-          );
+          Alert.alert(authErrorTitle(), t('authErrors.tooMany'));
         } else if (isNetworkError(error)) {
-          Alert.alert(
-            GENERIC_AUTH_ERROR_TITLE,
-            'Network error. Please check your connection and try again.'
-          );
+          Alert.alert(authErrorTitle(), t('authErrors.network'));
         } else {
-          Alert.alert(GENERIC_AUTH_ERROR_TITLE, 'Failed to continue with email. Please try again.');
+          Alert.alert(authErrorTitle(), t('authErrors.emailFailed'));
         }
 
         throw error;

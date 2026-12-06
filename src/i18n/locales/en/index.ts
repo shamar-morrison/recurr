@@ -1,6 +1,7 @@
 import about from './about';
 import appLock from './appLock';
 import auth from './auth';
+import authErrors from './authErrors';
 import budgets from './budgets';
 import calendar from './calendar';
 import categories from './categories';
@@ -23,6 +24,7 @@ import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import premium from './premium';
 import priceChange from './priceChange';
+import purchase from './purchase';
 import reminders from './reminders';
 import restore from './restore';
 import services from './services';
@@ -36,6 +38,7 @@ const en = {
   about,
   appLock,
   auth,
+  authErrors,
   budgets,
   calendar,
   categories,
@@ -58,6 +61,7 @@ const en = {
   paymentLog,
   premium,
   priceChange,
+  purchase,
   reminders,
   restore,
   services,
