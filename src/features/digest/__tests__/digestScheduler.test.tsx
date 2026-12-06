@@ -78,7 +78,7 @@ describe('scheduleDigests', () => {
     await scheduleDigests([netflix], ON, 'USD', { hidden: true, now: NOW });
     expect(schedule.mock.calls[0][0].content).toMatchObject({
       title: 'Your week ahead',
-      body: '1 charge due this week. Open Recurr to see them.',
+      body: '1 charge due this week. Open Recurr to see it.',
     });
   });
 

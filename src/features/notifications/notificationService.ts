@@ -17,7 +17,7 @@ import { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
-import { appLocale } from '@/src/i18n';
+import { appLanguage, appLocale, t } from '@/src/i18n';
 
 // Configure notification handling behavior
 Notifications.setNotificationHandler({
@@ -60,19 +60,19 @@ export async function registerBillingReminderActions(): Promise<void> {
     await Notifications.setNotificationCategoryAsync(BILLING_REMINDER_CATEGORY_ID, [
       {
         identifier: SNOOZE_1_DAY_ACTION_ID,
-        buttonTitle: 'Snooze 1 day',
+        buttonTitle: t('reminders.snoozeDays', { count: 1 }),
         options: { opensAppToForeground: false },
       },
       {
         identifier: SNOOZE_3_DAYS_ACTION_ID,
-        buttonTitle: 'Snooze 3 days',
+        buttonTitle: t('reminders.snoozeDays', { count: 3 }),
         options: { opensAppToForeground: false },
       },
     ]);
     await Notifications.setNotificationCategoryAsync(TRIAL_REMINDER_CATEGORY_ID, [
       {
         identifier: SNOOZE_1_DAY_ACTION_ID,
-        buttonTitle: 'Remind me tomorrow',
+        buttonTitle: t('notifications.remindTomorrow'),
         options: { opensAppToForeground: false },
       },
     ]);
@@ -134,14 +134,10 @@ export async function requestNotificationPermissions(
     if (canAskAgain === false) {
       // `silent`: the caller explains a refusal itself (one alert, not two).
       if (options.silent) return false;
-      Alert.alert(
-        'Notifications are off',
-        'To get payment reminders, please enable notifications in Settings.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: openAppNotificationSettings },
-        ]
-      );
+      Alert.alert(t('digest.notificationsOff'), t('notifications.enableForReminders'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.openSettings'), onPress: openAppNotificationSettings },
+      ]);
       return false;
     }
 
@@ -386,9 +382,9 @@ function planReminder(
 /** "today" / "tomorrow" / "in N days", relative to when the reminder fires. */
 function relativeDays(from: Date, to: Date): string {
   const days = diffDays(from, to);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
+  if (days <= 0) return t('notifications.today');
+  if (days === 1) return t('notifications.tomorrow');
+  return t('notifications.inDays', { count: days });
 }
 
 /**
@@ -404,14 +400,17 @@ export function buildReminderContent(
   const on = formatNotificationDate(plan.billingDate);
   if (plan.isTrialEnd) {
     return {
-      title: `⏳ ${name} free trial ends ${when}`,
-      body: `You'll be charged ${formatMoney(subscription.amount, subscription.currency)} on ${on}. Cancel before then if you don't want to keep it.`,
+      title: t('notifications.trialTitle', { name, when }),
+      body: t('notifications.trialBody', {
+        price: formatMoney(subscription.amount, subscription.currency),
+        date: on,
+      }),
       categoryIdentifier: TRIAL_REMINDER_CATEGORY_ID,
     };
   }
   return {
-    title: `📅 ${name} Renewal Coming Up`,
-    body: `Your ${name} subscription renews ${when} on ${on}`,
+    title: t('notifications.renewalTitle', { name }),
+    body: t('notifications.renewalBody', { name, when, date: on }),
     categoryIdentifier: BILLING_REMINDER_CATEGORY_ID,
   };
 }
@@ -517,6 +516,8 @@ export async function scheduleSubscriptionReminder(
           subscriptionId: subscription.id,
           userId: subscription.userId,
           type: 'billing_reminder',
+          // Written in this language: top-up replaces it after a language change.
+          language: appLanguage(),
           ...(plan.isTrialEnd && { trial: true }),
         },
         sound: 'default',
@@ -655,12 +656,18 @@ export async function snoozeSubscriptionReminderUntil(
       content: {
         title:
           isTrial && trial
-            ? `⏳ ${subscription.serviceName} free trial ends ${relativeDays(snoozeDate, trial.endsAt)}`
-            : `📅 ${subscription.serviceName} Renewal Reminder`,
+            ? t('notifications.trialTitle', {
+                name: subscription.serviceName,
+                when: relativeDays(snoozeDate, trial.endsAt),
+              })
+            : t('notifications.snoozedTitle', { name: subscription.serviceName }),
         body:
           isTrial && trial
-            ? `You'll be charged ${formatMoney(subscription.amount, subscription.currency)} on ${formatNotificationDate(trial.endsAt)}. Cancel before then if you don't want to keep it.`
-            : `Snoozed reminder for your ${subscription.serviceName} subscription`,
+            ? t('notifications.trialBody', {
+                price: formatMoney(subscription.amount, subscription.currency),
+                date: formatNotificationDate(trial.endsAt),
+              })
+            : t('notifications.snoozedBody', { name: subscription.serviceName }),
         data: {
           subscriptionId: subscription.id,
           userId: subscription.userId,
@@ -898,7 +905,7 @@ export function setupNotificationHandler(): () => void {
   // Configure Android channel if needed - required for Android 13+ permission prompt
   if (Platform.OS === 'android') {
     Notifications.setNotificationChannelAsync('billing-reminders', {
-      name: 'Billing Reminders',
+      name: t('settings.billingReminders'),
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#4F8CFF',
@@ -908,7 +915,7 @@ export function setupNotificationHandler(): () => void {
     });
     // Quieter than renewal reminders, and separately controllable in Android settings.
     Notifications.setNotificationChannelAsync('weekly-digest', {
-      name: 'Weekly summary',
+      name: t('settings.weeklySummary'),
       importance: Notifications.AndroidImportance.DEFAULT,
       sound: 'default',
     }).catch((error) => {

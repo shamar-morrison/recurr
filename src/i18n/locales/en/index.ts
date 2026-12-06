@@ -15,6 +15,7 @@ import history from './history';
 import home from './home';
 import insights from './insights';
 import labels from './labels';
+import notifications from './notifications';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
@@ -45,6 +46,7 @@ const en = {
   home,
   insights,
   labels,
+  notifications,
   paymentErrors,
   paymentLog,
   priceChange,
