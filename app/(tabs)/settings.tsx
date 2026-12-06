@@ -167,7 +167,9 @@ export default function SettingsScreen() {
   }, []);
   const toggleStillUsing = (on: boolean) => {
     setStillUsingOn(on);
-    saveStillUsingEnabled(on).catch(() => setStillUsingOn(!on));
+    // No rollback: a failed save just isn't remembered, and Settings reads the
+    // stored value again when it opens (a rollback could undo a later tap).
+    saveStillUsingEnabled(on).catch(() => {});
   };
   const queryClient = useQueryClient();
 

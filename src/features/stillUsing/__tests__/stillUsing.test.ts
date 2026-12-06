@@ -88,6 +88,13 @@ describe('which subscriptions are asked about', () => {
     expect(due([trial], { t: { answer: 'keep', at: localDate(2026, 6, 12) } })).toEqual([]);
   });
 
+  it('keeps an answer given before an offline-created subscription synced', () => {
+    const synced = monthly({ id: 'synced_local_1', localOriginId: 'local_1' });
+    const answers: StillUsingAnswers = { local_1: { answer: 'keep', at: daysAgo(5) } };
+    expect(due([synced], answers)).toEqual([]);
+    expect(pruneAnswers(answers, [synced])).toEqual(answers);
+  });
+
   it('puts trials first, then the soonest charge', () => {
     const later = monthly({ id: 'later', startDate: localDate(2025, 1, 21) });
     const sooner = monthly({ id: 'sooner', startDate: localDate(2025, 1, 17) });

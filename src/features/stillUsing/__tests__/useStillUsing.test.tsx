@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
@@ -77,4 +78,23 @@ it('reads one subscription’s latest answer for its details screen', async () =
   const other = await renderHook(() => useStillUsingAnswer('x'));
   await act(async () => {});
   expect(other.result.current).toBeNull();
+});
+
+it('asks again once "Later" runs out, when the app comes back the same day', async () => {
+  let onChange!: (s: AppStateStatus) => void;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, listener) => {
+    onChange = listener as (s: AppStateStatus) => void;
+    return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+  });
+  // "Later" three days ago, minus an hour: it runs out within the hour.
+  await AsyncStorage.setItem(
+    'stillUsing:answers:v1:u1',
+    JSON.stringify({ m: { answer: 'later', at: NOW - 3 * 86400000 + 3600000 } })
+  );
+  const { result } = await setup();
+  expect(result.current.checks).toEqual([]);
+  jest.setSystemTime(NOW + 2 * 3600000); // same day
+  await act(async () => onChange('active'));
+  expect(result.current.checks.map((c) => c.sub.id)).toEqual(['m']);
+  jest.restoreAllMocks();
 });

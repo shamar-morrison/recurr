@@ -58,7 +58,8 @@ export function dueCheckIns(
     );
     if (!charge) continue;
 
-    const said = answers[sub.id];
+    // Answered while it was still a local, offline-created row.
+    const said = answers[sub.id] ?? (sub.localOriginId ? answers[sub.localOriginId] : undefined);
     const since = (days: number) => said !== undefined && now.getTime() - said.at < days * DAY;
     if (said?.answer === 'later' && since(LATER_DAYS)) continue;
     if (said?.answer === 'no' && since(NO_DAYS)) continue;
@@ -124,7 +125,7 @@ export async function saveAnswers(uid: string, answers: StillUsingAnswers): Prom
 
 /** Answers for subscriptions that no longer exist are dropped, so the store doesn't grow forever. */
 export function pruneAnswers(answers: StillUsingAnswers, subs: Subscription[]): StillUsingAnswers {
-  const live = new Set(subs.map((s) => s.id));
+  const live = new Set(subs.flatMap((s) => (s.localOriginId ? [s.id, s.localOriginId] : [s.id])));
   return Object.fromEntries(Object.entries(answers).filter(([id]) => live.has(id)));
 }
 

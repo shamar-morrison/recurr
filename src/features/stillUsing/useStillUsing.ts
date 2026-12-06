@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import type { Subscription } from '@/src/features/subscriptions/types';
@@ -46,23 +47,30 @@ export function useStillUsing(subs: Subscription[] | undefined, dayKey: number) 
     };
   }, [uid]);
 
-  // The switch lives in Settings: read it again whenever home comes back.
+  // Whenever home comes back (from Settings, or the app returning), read the
+  // switch again and recheck, so a "Later" that ran out shows the same day.
+  const [tick, setTick] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      setTick((t) => t + 1);
       void loadStillUsingEnabled().then((on) => !cancelled && setEnabled(on));
       return () => {
         cancelled = true;
       };
     }, [])
   );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTick((t) => t + 1));
+    return () => sub.remove();
+  }, []);
 
   const current = answers && answers.uid === uid ? answers.value : null;
   const checks = useMemo(
     () => (enabled && current && subs ? dueCheckIns(subs, current, new Date()) : []),
-    // dayKey moves "now" on at midnight and when the app returns.
+    // dayKey and tick move "now" on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, current, subs, dayKey]
+    [enabled, current, subs, dayKey, tick]
   );
 
   const answer = useCallback(
