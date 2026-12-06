@@ -86,4 +86,6 @@ export default {
   billingDayRange: 'Billing day must be between 1 and 31.',
   selectCurrency: 'Select Currency',
   searchCurrencies: 'Search currencies...',
+  reminderTime: 'Reminder Time',
+  reminderTimeHint: 'Choose what time of day you’d like to receive your reminder notification.',
 };

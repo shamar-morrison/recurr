@@ -34,4 +34,5 @@ export default {
   photoTooLarge: 'That photo is too large. Try another one.',
   couldntOpenPdf: 'Couldn’t open the PDF',
   installPdfApp: 'Install an app that opens PDFs, then try again.',
+  uploading: 'Uploading {{percent}}%',
 };

@@ -39,5 +39,6 @@ const files: Strings<typeof en> = {
   photoTooLarge: 'Esa foto es demasiado grande. Prueba con otra.',
   couldntOpenPdf: 'No se pudo abrir el PDF',
   installPdfApp: 'Instala una app que abra archivos PDF e inténtalo de nuevo.',
+  uploading: 'Subiendo {{percent}} %',
 };
 export default files;

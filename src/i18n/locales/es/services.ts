@@ -38,5 +38,6 @@ const services: Strings<typeof en> = {
   emptyTitle: 'Todavía no hay servicios personalizados',
   emptyHint: 'Aquí aparecerán los servicios personalizados que crees al agregar suscripciones.',
   info: 'Los servicios personalizados son los que creas al agregar una suscripción que no está en nuestra base de datos. Aquí puedes editarlos o eliminarlos.',
+  loadingCustom: 'Cargando servicios personalizados…',
 };
 export default services;

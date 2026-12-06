@@ -36,4 +36,12 @@ export default {
   thanks: 'Thank you for your purchase. Enjoy unlimited access to all features!',
   unlocked: 'What’s unlocked:',
   goHome: 'Go to Home',
+  lifetime: 'LIFETIME ACCESS',
+  oneTime: 'One-time payment • No subscription',
+  whatYouGet: 'What you get',
+  free: 'FREE',
+  upTo_one: 'Up to {{count}} subscription',
+  upTo_other: 'Up to {{count}} subscriptions',
+  pro: 'PRO',
+  unlimitedAll: 'Unlimited + All features',
 };

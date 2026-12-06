@@ -16,4 +16,5 @@ export default {
   and: 'and',
   privacy: 'Privacy Policy',
   agreeEnd: '.',
+  or: 'or',
 };

@@ -36,4 +36,5 @@ export default {
   emptyTitle: 'No custom services yet',
   emptyHint: 'Custom services you create when adding subscriptions will appear here.',
   info: 'Custom services are ones you create when adding a subscription that isn’t in our database. You can edit or delete them here.',
+  loadingCustom: 'Loading custom services…',
 };

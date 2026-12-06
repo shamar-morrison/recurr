@@ -40,5 +40,13 @@ const premium: Strings<typeof en> = {
   thanks: 'Gracias por tu compra. ¡Disfruta de acceso ilimitado a todas las funciones!',
   unlocked: 'Lo que desbloqueaste:',
   goHome: 'Ir al inicio',
+  lifetime: 'ACCESO DE POR VIDA',
+  oneTime: 'Pago único • Sin suscripción',
+  whatYouGet: 'Lo que obtienes',
+  free: 'GRATIS',
+  upTo_one: 'Hasta {{count}} suscripción',
+  upTo_other: 'Hasta {{count}} suscripciones',
+  pro: 'PRO',
+  unlimitedAll: 'Ilimitado + todas las funciones',
 };
 export default premium;

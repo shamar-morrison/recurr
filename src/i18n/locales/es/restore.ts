@@ -114,5 +114,6 @@ const restore: Strings<typeof en> = {
   destinationChanged: 'El destino cambió. Vuelve a revisar el archivo.',
   notEnoughSlots: 'No hay espacios suficientes. Selecciona menos filas.',
   interrupted: 'Restauración interrumpida.',
+  invalidCsv: 'CSV no válido',
 };
 export default restore;

@@ -171,13 +171,13 @@ export default function PaywallScreen() {
                   color={AppColors.tint}
                   fill={AppColors.tint}
                 />
-                <Text style={styles.pricingLabel}>LIFETIME ACCESS</Text>
+                <Text style={styles.pricingLabel}>{t('premium.lifetime')}</Text>
               </View>
 
               <View style={styles.priceRow}>
                 <Text style={styles.priceAmount}>{formattedPrice}</Text>
               </View>
-              <Text style={styles.priceNote}>One-time payment • No subscription</Text>
+              <Text style={styles.priceNote}>{t('premium.oneTime')}</Text>
             </Motion.View>
 
             {/* Features Card */}
@@ -187,7 +187,7 @@ export default function PaywallScreen() {
               transition={{ type: 'timing', duration: 500, delay: 400 }}
               style={styles.featuresCard}
             >
-              <Text style={styles.sectionTitle}>What you get</Text>
+              <Text style={styles.sectionTitle}>{t('premium.whatYouGet')}</Text>
 
               <View style={styles.featuresList}>
                 {premiumFeatures.map((feature, index) => (
@@ -211,16 +211,18 @@ export default function PaywallScreen() {
             >
               <View style={styles.comparisonRow}>
                 <View style={styles.comparisonBadgeFree}>
-                  <Text style={styles.comparisonBadgeText}>FREE</Text>
+                  <Text style={styles.comparisonBadgeText}>{t('premium.free')}</Text>
                 </View>
-                <Text style={styles.comparisonText}>Up to {freeTierLimit} subscriptions</Text>
+                <Text style={styles.comparisonText}>
+                  {t('premium.upTo', { count: freeTierLimit })}
+                </Text>
               </View>
               <View style={styles.comparisonDivider} />
               <View style={styles.comparisonRow}>
                 <View style={styles.comparisonBadgePremium}>
-                  <Text style={styles.comparisonBadgeTextPremium}>PRO</Text>
+                  <Text style={styles.comparisonBadgeTextPremium}>{t('premium.pro')}</Text>
                 </View>
-                <Text style={styles.comparisonText}>Unlimited + All features</Text>
+                <Text style={styles.comparisonText}>{t('premium.unlimitedAll')}</Text>
               </View>
             </Motion.View>
           </ScrollView>

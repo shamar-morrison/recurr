@@ -383,7 +383,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
           {isLoadingCustomServices && (
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color={AppColors.tint} />
-              <Text style={styles.loadingText}>Loading custom services…</Text>
+              <Text style={styles.loadingText}>{t('services.loadingCustom')}</Text>
             </View>
           )}
           <LegendList

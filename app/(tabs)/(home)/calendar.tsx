@@ -234,7 +234,7 @@ export default function CalendarScreen() {
                 style={[styles.todayButton, { backgroundColor: colors.badgeBackground }]}
                 testID="calendarToday"
               >
-                <Text style={[styles.todayText, { color: colors.tint }]}>Today</Text>
+                <Text style={[styles.todayText, { color: colors.tint }]}>{t('details.today')}</Text>
               </Pressable>
             )}
             <MonthGrid

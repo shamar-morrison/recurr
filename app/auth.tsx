@@ -212,7 +212,9 @@ export default function AuthScreen() {
 
                     <View style={styles.dividerRow}>
                       <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                      <Text style={[styles.dividerText, { color: colors.secondaryText }]}>or</Text>
+                      <Text style={[styles.dividerText, { color: colors.secondaryText }]}>
+                        {t('auth.or')}
+                      </Text>
                       <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                     </View>
 

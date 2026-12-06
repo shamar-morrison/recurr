@@ -232,7 +232,7 @@ function PendingRow({ upload, first }: { upload: PendingUpload; first: boolean }
           {upload.name}
         </Text>
         <Text style={[styles.hint, { color: colors.secondaryText }]}>
-          Uploading {Math.round(upload.progress * 100)}%
+          {t('files.uploading', { percent: Math.round(upload.progress * 100) })}
         </Text>
       </View>
       <Pressable
@@ -241,7 +241,7 @@ function PendingRow({ upload, first }: { upload: PendingUpload; first: boolean }
         accessibilityRole="button"
         testID="attachmentCancelUpload"
       >
-        <Text style={[styles.cancel, { color: colors.tint }]}>Cancel</Text>
+        <Text style={[styles.cancel, { color: colors.tint }]}>{t('common.cancel')}</Text>
       </Pressable>
     </View>
   );

@@ -80,7 +80,7 @@ function ImportForm({ uid }: { uid: string }) {
       if (data.legacy && !legacyReminders) for (const row of data.rows) row.sub.reminderDays = null;
       return data;
     } catch (e) {
-      return e instanceof Error ? e : new Error('Invalid CSV');
+      return e instanceof Error ? e : new Error(t('restore.invalidCsv'));
     }
   }, [file, order, legacyReminders]);
   const data = parsed instanceof Error ? null : parsed;

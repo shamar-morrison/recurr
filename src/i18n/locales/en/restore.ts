@@ -110,4 +110,5 @@ export default {
   destinationChanged: 'Destination changed. Review the file again.',
   notEnoughSlots: 'Not enough subscription slots. Select fewer rows.',
   interrupted: 'Restore interrupted.',
+  invalidCsv: 'Invalid CSV',
 };

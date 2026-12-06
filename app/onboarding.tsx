@@ -20,6 +20,7 @@ import {
   SparklesIcon,
 } from '@hugeicons/core-free-icons';
 import { t } from '@/src/i18n';
+import { cycleLabel } from '@/src/i18n/labels';
 
 const { width, height } = Dimensions.get('window');
 
@@ -331,7 +332,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Netflix Premium</Text>
-            <Text style={styles.rowSubtitle}>$22.99 • Monthly</Text>
+            <Text style={styles.rowSubtitle}>$22.99 • {cycleLabel('Monthly')}</Text>
           </View>
         </View>
         <View style={styles.row}>
@@ -340,7 +341,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Spotify Duo</Text>
-            <Text style={styles.rowSubtitle}>$14.99 • Monthly</Text>
+            <Text style={styles.rowSubtitle}>$14.99 • {cycleLabel('Monthly')}</Text>
           </View>
         </View>
         <View style={styles.row}>
@@ -349,7 +350,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>PlayStation Plus</Text>
-            <Text style={styles.rowSubtitle}>$79.99 • Yearly</Text>
+            <Text style={styles.rowSubtitle}>$79.99 • {cycleLabel('Yearly')}</Text>
           </View>
         </View>
       </View>

@@ -92,5 +92,7 @@ const editor: Strings<typeof en> = {
   billingDayRange: 'El día de cobro debe estar entre 1 y 31.',
   selectCurrency: 'Elegir moneda',
   searchCurrencies: 'Buscar monedas...',
+  reminderTime: 'Hora del recordatorio',
+  reminderTimeHint: 'Elige a qué hora del día quieres recibir la notificación del recordatorio.',
 };
 export default editor;

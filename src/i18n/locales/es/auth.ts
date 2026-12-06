@@ -19,5 +19,6 @@ const auth: Strings<typeof en> = {
   and: 'y la',
   privacy: 'Política de privacidad',
   agreeEnd: '.',
+  or: 'o',
 };
 export default auth;
