@@ -9,11 +9,13 @@ import editor from './editor';
 import files from './files';
 import history from './history';
 import home from './home';
+import insights from './insights';
 import labels from './labels';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
 import services from './services';
+import settings from './settings';
 import spending from './spending';
 import spendingHistory from './spendingHistory';
 import stillUsing from './stillUsing';
@@ -31,11 +33,13 @@ const en = {
   files,
   history,
   home,
+  insights,
   labels,
   paymentErrors,
   paymentLog,
   priceChange,
   services,
+  settings,
   spending,
   spendingHistory,
   stillUsing,

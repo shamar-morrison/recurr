@@ -7,6 +7,7 @@ const common: Strings<typeof en> = {
   clear: 'Borrar',
   loading: 'Cargando…',
   close: 'Cerrar',
+  continue: 'Continuar',
   create: 'Crear',
   delete: 'Eliminar',
   done: 'Listo',

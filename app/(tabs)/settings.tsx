@@ -52,6 +52,7 @@ import {
   Logout01Icon,
   MessageCircleMoreIcon,
   PaletteIcon,
+  TranslateIcon,
   RotateCcwIcon,
   Share01Icon,
   StarIcon,
@@ -62,6 +63,8 @@ import {
 import { WarningDot } from '@/src/components/ui/WarningDot';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { useQueryClient } from '@tanstack/react-query';
+import { t } from '@/src/i18n';
+import { openLanguageSettings } from '@/src/i18n/openLanguageSettings';
 
 interface SettingRowProps {
   icon: React.ReactNode;
@@ -77,6 +80,8 @@ interface SettingRowProps {
   showWarning?: boolean;
   colors: ReturnType<typeof useTheme>['colors'];
 }
+
+const SUPPORT_EMAIL = 'shamar.morrison2000@gmail.com';
 
 function SettingRow({
   icon,
@@ -184,17 +189,17 @@ export default function SettingsScreen() {
 
   const notificationsEnabled = useNotificationStatus();
   const showNotificationWarning = notificationsEnabled === false;
-  const profileName = user?.displayName?.trim() || user?.email || 'User';
+  const profileName = user?.displayName?.trim() || user?.email || t('settings.user');
   const profileInitial = profileName[0]?.toUpperCase() || 'U';
 
   const getThemeLabel = (mode: ThemeMode): string => {
     switch (mode) {
       case 'light':
-        return 'Light';
+        return t('settings.themeLight');
       case 'dark':
-        return 'Dark';
+        return t('settings.themeDark');
       case 'system':
-        return 'System';
+        return t('settings.themeSystem');
     }
   };
 
@@ -226,20 +231,17 @@ export default function SettingsScreen() {
       }
     } catch (error) {
       console.error('Failed to open Play Store:', error);
-      Alert.alert('Error', 'Unable to open the Play Store. Please try again later.');
+      Alert.alert(t('common.error'), t('settings.playStoreFailed'));
     }
   };
 
   const handleContactSupport = async () => {
-    const emailUrl = 'mailto:shamar.morrison2000@gmail.com?subject=Recurr%20Support';
+    const emailUrl = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('settings.supportSubject'))}`;
     try {
       await Linking.openURL(emailUrl);
     } catch (error) {
       console.error('Failed to open email:', error);
-      Alert.alert(
-        'Error',
-        'Unable to open email client. Please contact us at shamar.morrison2000@gmail.com'
-      );
+      Alert.alert(t('common.error'), t('settings.emailFailed', { email: SUPPORT_EMAIL }));
     }
   };
 
@@ -255,15 +257,16 @@ export default function SettingsScreen() {
       }
     } catch (error) {
       console.error('Failed to open developer page:', error);
-      Alert.alert('Error', 'Unable to open the Play Store. Please try again later.');
+      Alert.alert(t('common.error'), t('settings.playStoreFailed'));
     }
   };
 
   const handleShareApp = async () => {
     try {
       await Share.share({
-        message:
-          'Check out Recurr - the easiest way to track all your subscriptions! Download it here: https://play.google.com/store/apps/details?id=com.horizon.recurr',
+        message: t('settings.shareMessage', {
+          url: 'https://play.google.com/store/apps/details?id=com.horizon.recurr',
+        }),
       });
     } catch (error) {
       console.error('Failed to share:', error);
@@ -271,10 +274,10 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('settings.logOut'), t('settings.logOutConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Log Out',
+        text: t('settings.logOut'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -282,8 +285,8 @@ export default function SettingsScreen() {
             router.replace('/auth');
           } catch (error) {
             console.error('Sign out failed:', error);
-            Alert.alert('Sign Out Failed', 'Unable to sign out. Please try again.', [
-              { text: 'OK' },
+            Alert.alert(t('settings.signOutFailed'), t('settings.signOutFailedBody'), [
+              { text: t('common.ok') },
             ]);
           }
         },
@@ -329,11 +332,9 @@ export default function SettingsScreen() {
       router.replace('/auth');
     } catch (error) {
       console.error('[settings] Failed to delete account:', error);
-      Alert.alert(
-        'Delete Account Failed',
-        'Unable to delete your account. Please check your connection and try again.',
-        [{ text: 'OK' }]
-      );
+      Alert.alert(t('settings.deleteFailed'), t('settings.deleteFailedBody'), [
+        { text: t('common.ok') },
+      ]);
     } finally {
       setIsDeletingAccount(false);
     }
@@ -344,33 +345,25 @@ export default function SettingsScreen() {
       return;
     }
 
-    const premiumWarning = isPremium
-      ? ' You will lose Premium access and it cannot be restored.'
-      : '';
-
     Alert.alert(
-      'Delete your account?',
-      `This permanently deletes your Recurr account and all associated data (subscriptions, categories and services).${premiumWarning} This action cannot be undone.`,
+      t('settings.deleteTitle'),
+      isPremium ? t('settings.deleteBodyPremium') : t('settings.deleteBody'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Continue',
+          text: t('common.continue'),
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
-              'Delete account permanently?',
-              'All of your data will be permanently removed from our servers.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete Account',
-                  style: 'destructive',
-                  onPress: () => {
-                    void executeDeleteAccount();
-                  },
+            Alert.alert(t('settings.deleteConfirmTitle'), t('settings.deleteConfirmBody'), [
+              { text: t('common.cancel'), style: 'cancel' },
+              {
+                text: t('settings.deleteAccount'),
+                style: 'destructive',
+                onPress: () => {
+                  void executeDeleteAccount();
                 },
-              ]
-            );
+              },
+            ]);
           },
         },
       ]
@@ -422,30 +415,30 @@ export default function SettingsScreen() {
     }
 
     // Show format selection alert
-    Alert.alert('Export Data', 'Choose export format:', [
+    Alert.alert(t('settings.exportTitle'), t('settings.exportChoose'), [
       {
-        text: 'Export as CSV',
+        text: t('settings.exportCsv'),
         onPress: () => showArchivedAlert('csv'),
       },
       {
-        text: 'Export as Markdown',
+        text: t('settings.exportMarkdown'),
         onPress: () => showArchivedAlert('markdown'),
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('common.cancel'), style: 'cancel' },
     ]);
   };
 
   const showArchivedAlert = (format: ExportFormat) => {
-    Alert.alert('Include Archived?', 'Which subscriptions do you want to export?', [
+    Alert.alert(t('settings.includeArchivedTitle'), t('settings.includeArchivedBody'), [
       {
-        text: 'Active Only',
+        text: t('settings.activeOnly'),
         onPress: () => performExport(format, false),
       },
       {
-        text: 'Include Archived',
+        text: t('settings.includeArchived'),
         onPress: () => performExport(format, true),
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('common.cancel'), style: 'cancel' },
     ]);
   };
 
@@ -454,7 +447,7 @@ export default function SettingsScreen() {
     try {
       const subscriptions = await listForBackup(user.uid);
       if (!subscriptions || subscriptions.length === 0) {
-        Alert.alert('No Data', 'You have no subscriptions to export.');
+        Alert.alert(t('settings.noData'), t('settings.noDataBody'));
         return;
       }
 
@@ -464,17 +457,14 @@ export default function SettingsScreen() {
         : subscriptions.filter((sub) => !sub.isArchived).length;
 
       if (filteredCount === 0) {
-        Alert.alert(
-          'No Data',
-          'No active subscriptions to export. Try including archived subscriptions.'
-        );
+        Alert.alert(t('settings.noData'), t('settings.noActiveData'));
         return;
       }
 
       await exportData(subscriptions, format, includeArchived, settings.dateFormat);
     } catch (error) {
       console.error('Export failed:', error);
-      Alert.alert('Export Failed', 'Unable to export your data. Please try again.');
+      Alert.alert(t('settings.exportFailed'), t('settings.exportFailedBody'));
     }
   };
 
@@ -485,16 +475,18 @@ export default function SettingsScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>My Preferences</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>{t('settings.title')}</Text>
         <Text style={[styles.headerSubtitle, { color: colors.secondaryText }]}>
-          Manage your account and settings
+          {t('settings.subtitle')}
         </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Account Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>ACCOUNT</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionAccount')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             {/* Profile Row */}
             <View style={styles.profileRow}>
@@ -509,7 +501,7 @@ export default function SettingsScreen() {
                 <View>
                   <Text style={[styles.profileName, { color: colors.text }]}>{profileName}</Text>
                   <Text style={[styles.profilePlan, { color: colors.secondaryText }]}>
-                    {isPremium ? 'Premium Account' : 'Personal Account'}
+                    {isPremium ? t('settings.premiumAccount') : t('settings.personalAccount')}
                   </Text>
                 </View>
               </View>
@@ -523,7 +515,7 @@ export default function SettingsScreen() {
                   icon={<AppIcon icon={CrownIcon} fill="#D97706" />}
                   iconColor="#D97706"
                   iconBg="#FEF3C7"
-                  label="Upgrade to Premium"
+                  label={t('settings.upgrade')}
                   onPress={() => router.push('/paywall')}
                 />
               </>
@@ -548,14 +540,16 @@ export default function SettingsScreen() {
 
         {/* Notifications Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>NOTIFICATIONS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionNotifications')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={Invoice01Icon} />}
               iconColor="#A855F7"
               iconBg="#F3E8FF"
-              label="Billing Reminders"
+              label={t('settings.billingReminders')}
               showWarning={showNotificationWarning}
               onPress={() => router.push('/reminders')}
             />
@@ -565,7 +559,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={CalendarCheckIn01Icon} />}
               iconColor="#A855F7"
               iconBg="#F3E8FF"
-              label="Weekly summary"
+              label={t('settings.weeklySummary')}
               value={digestSummary(settings.weeklyDigest)}
               onPress={() => router.push('/weekly-digest')}
             />
@@ -574,14 +568,16 @@ export default function SettingsScreen() {
 
         {/* Preferences Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>PREFERENCES</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionPreferences')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={CoinsIcon} />}
               iconColor="#10B981"
               iconBg="#D1FAE5"
-              label="Default Currency"
+              label={t('settings.defaultCurrency')}
               value={`${settings.currency} (${getCurrencySymbol(settings.currency)})`}
               onPress={() => setCurrencyModalVisible(true)}
             />
@@ -593,7 +589,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#6366F1"
               iconBg="#E0E7FF"
-              label="Date Format"
+              label={t('settings.dateFormat')}
               value={getDateFormatLabel(settings.dateFormat)}
               onPress={() => setDateFormatModalVisible(true)}
             />
@@ -606,7 +602,7 @@ export default function SettingsScreen() {
                   icon={<AppIcon icon={HelpCircleIcon} />}
                   iconColor="#0EA5E9"
                   iconBg="#E0F2FE"
-                  label="“Still using?” check-ins"
+                  label={t('settings.stillUsing')}
                   isSwitch
                   switchValue={stillUsingOn}
                   onSwitchChange={toggleStillUsing}
@@ -618,10 +614,22 @@ export default function SettingsScreen() {
 
             <SettingRow
               colors={colors}
+              icon={<AppIcon icon={TranslateIcon} />}
+              iconColor="#14B8A6"
+              iconBg="#CCFBF1"
+              label={t('settings.language')}
+              value={t('settings.languageName')}
+              onPress={openLanguageSettings}
+            />
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <SettingRow
+              colors={colors}
               icon={<AppIcon icon={PaletteIcon} />}
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
-              label="Theme"
+              label={t('settings.theme')}
               value={getThemeLabel(themeMode)}
               onPress={() => setThemeModalVisible(true)}
             />
@@ -633,7 +641,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Tag01Icon} />}
               iconColor="#EC4899"
               iconBg="#FCE7F3"
-              label="Manage Categories"
+              label={t('settings.manageCategories')}
               onPress={() => router.push('/categories')}
             />
 
@@ -644,7 +652,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Wallet01Icon} />}
               iconColor="#F59E0B"
               iconBg="#FEF3C7"
-              label="Budgets"
+              label={t('settings.budgets')}
               onPress={() => router.push('/budgets')}
             />
 
@@ -655,7 +663,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={CubeIcon} />}
               iconColor="#14B8A6"
               iconBg="#CCFBF1"
-              label="Manage Services"
+              label={t('settings.manageServices')}
               onPress={() => router.push('/services')}
             />
           </View>
@@ -663,15 +671,17 @@ export default function SettingsScreen() {
 
         {/* Security Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>SECURITY</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionSecurity')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={LockIcon} />}
               iconColor="#4F46E5"
               iconBg="#E0E7FF"
-              label="App lock"
-              value={appLock.settings?.enabled ? 'On' : 'Off'}
+              label={t('settings.appLock')}
+              value={appLock.settings?.enabled ? t('settings.on') : t('settings.off')}
               onPress={() => router.push('/app-lock')}
             />
           </View>
@@ -679,14 +689,16 @@ export default function SettingsScreen() {
 
         {/* Data Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>DATA</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionData')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={Download01Icon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Export data"
+              label={t('settings.exportData')}
               onPress={handleExportData}
             />
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -695,7 +707,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Add charges to calendar"
+              label={t('settings.addToCalendar')}
               onPress={exportCalendar}
             />
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -704,7 +716,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={RotateCcwIcon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Import subscriptions from CSV"
+              label={t('settings.import')}
               onPress={() => router.push('/import-subscriptions')}
             />
           </View>
@@ -712,14 +724,16 @@ export default function SettingsScreen() {
 
         {/* Information Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>INFORMATION</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionInformation')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={StarIcon} fill="#F59E0B" />}
               iconColor="#F59E0B"
               iconBg="#FEF3C7"
-              label="Rate us"
+              label={t('settings.rateUs')}
               onPress={handleRateUs}
             />
 
@@ -730,7 +744,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={MessageCircleMoreIcon} />}
               iconColor="#06B6D4"
               iconBg="#CFFAFE"
-              label="Contact Support"
+              label={t('settings.contactSupport')}
               onPress={handleContactSupport}
             />
 
@@ -741,7 +755,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={GridIcon} />}
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
-              label="Other apps"
+              label={t('settings.otherApps')}
               onPress={handleOtherApps}
             />
 
@@ -752,7 +766,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Share01Icon} />}
               iconColor="#EC4899"
               iconBg="#FCE7F3"
-              label="Share App"
+              label={t('settings.shareApp')}
               onPress={handleShareApp}
             />
 
@@ -763,7 +777,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={InformationCircleIcon} />}
               iconColor="#6366F1"
               iconBg="#E0E7FF"
-              label="About"
+              label={t('settings.about')}
               onPress={() => router.push('/about')}
             />
           </View>
@@ -771,7 +785,9 @@ export default function SettingsScreen() {
 
         {/* Danger Zone */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>DANGER ZONE</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('settings.sectionDanger')}
+          </Text>
           <Pressable
             onPress={handleDeleteAccount}
             disabled={isDeletingAccount}
@@ -781,7 +797,7 @@ export default function SettingsScreen() {
               <AppIcon icon={Delete02Icon} size={20} color={AppColors.negative} />
             </View>
             <Text style={styles.logoutText}>
-              {isDeletingAccount ? 'Deleting Account...' : 'Delete Account'}
+              {isDeletingAccount ? t('settings.deletingAccount') : t('settings.deleteAccount')}
             </Text>
           </Pressable>
         </View>
@@ -792,7 +808,7 @@ export default function SettingsScreen() {
             <View style={styles.logoutIconContainer}>
               <AppIcon icon={Logout01Icon} size={20} color={AppColors.negative} />
             </View>
-            <Text style={styles.logoutText}>Log Out</Text>
+            <Text style={styles.logoutText}>{t('settings.logOut')}</Text>
           </Pressable>
         </View>
       </ScrollView>

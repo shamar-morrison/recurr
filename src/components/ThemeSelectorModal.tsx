@@ -6,17 +6,30 @@ import { BaseModal } from '@/src/components/ui/BaseModal';
 import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { ThemeMode, useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 type ThemeOption = {
   id: ThemeMode;
-  label: string;
-  description: string;
+  label: () => string;
+  description: () => string;
 };
 
 const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'light', label: 'Light', description: 'Always use light theme' },
-  { id: 'dark', label: 'Dark', description: 'Always use dark theme' },
-  { id: 'system', label: 'System', description: 'Match device settings' },
+  {
+    id: 'light',
+    label: () => t('settings.themeLight'),
+    description: () => t('settings.themeLightHint'),
+  },
+  {
+    id: 'dark',
+    label: () => t('settings.themeDark'),
+    description: () => t('settings.themeDarkHint'),
+  },
+  {
+    id: 'system',
+    label: () => t('settings.themeSystem'),
+    description: () => t('settings.themeSystemHint'),
+  },
 ];
 
 type Props = {
@@ -41,12 +54,17 @@ function ThemePicker({ visible, selectedTheme, onSelect, onClose }: Props) {
 
   const footerContent = (
     <Pressable onPress={onClose} style={styles.cancelButton}>
-      <Text style={[styles.cancelText, { color: colors.tint }]}>Cancel</Text>
+      <Text style={[styles.cancelText, { color: colors.tint }]}>{t('common.cancel')}</Text>
     </Pressable>
   );
 
   return (
-    <BaseModal visible={visible} title="Theme" onClose={onClose} footer={footerContent}>
+    <BaseModal
+      visible={visible}
+      title={t('settings.theme')}
+      onClose={onClose}
+      footer={footerContent}
+    >
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {THEME_OPTIONS.map((option) => {
           const isSelected = option.id === selectedTheme;
@@ -66,8 +84,8 @@ function ThemePicker({ visible, selectedTheme, onSelect, onClose }: Props) {
           return (
             <BaseModalListItem
               key={option.id}
-              label={option.label}
-              sublabel={option.description}
+              label={option.label()}
+              sublabel={option.description()}
               isSelected={isSelected}
               onPress={() => handleSelect(option.id)}
               leftElement={radioButton}

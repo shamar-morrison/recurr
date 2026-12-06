@@ -12,6 +12,7 @@ import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/us
 import { CreditCardIcon, ChartBarLineIcon, Settings01Icon } from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { t } from '@/src/i18n';
 
 export default function TabLayout() {
   const { colors, isDark } = useTheme();
@@ -53,7 +54,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="(home)"
         options={{
-          title: 'Subscriptions',
+          title: t('home.title'),
           tabBarIcon: ({ color, size }) => (
             <AppIcon icon={CreditCardIcon} color={color} size={size} />
           ),
@@ -62,7 +63,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="insights"
         options={{
-          title: 'Insights',
+          title: t('insights.tab'),
           tabBarIcon: ({ color, size }) => (
             <AppIcon icon={ChartBarLineIcon} color={color} size={size} />
           ),
@@ -71,7 +72,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t('settings.tab'),
           tabBarIcon: ({ color, size }) => (
             <View style={styles.iconWrapper}>
               <AppIcon icon={Settings01Icon} color={color} size={size} />

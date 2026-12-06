@@ -42,7 +42,7 @@ import {
 
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
 import { AppIcon } from '@/src/components/ui/AppIcon';
-import { appLocale } from '@/src/i18n';
+import { appLocale, t } from '@/src/i18n';
 
 const INITIAL_CATEGORIES_SHOWN = 5;
 
@@ -78,7 +78,7 @@ function CategoryBreakdownCard({
   if (categoryRows.length === 0) {
     return (
       <View style={[styles.card, { backgroundColor: colors.card }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>By category</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('insights.byCategory')}</Text>
         <Text style={[styles.subtitle, { color: colors.secondaryText }]}>—</Text>
       </View>
     );
@@ -86,7 +86,7 @@ function CategoryBreakdownCard({
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card }]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>By category</Text>
+      <Text style={[styles.cardTitle, { color: colors.text }]}>{t('insights.byCategory')}</Text>
       <View style={styles.bars} testID="insightsCategoryBreakdown">
         {visibleRows.map((row) => {
           const pct = monthlyTotal <= 0 ? 0 : row.monthlyTotal / monthlyTotal;
@@ -129,7 +129,7 @@ function CategoryBreakdownCard({
                   ]}
                   testID={`insightsCategoryBudget_${row.category}`}
                 >
-                  Monthly cost {describeBudget(row.budget, currency)}
+                  {t('insights.monthlyCost', { budget: describeBudget(row.budget, currency) })}
                 </Text>
               )}
             </View>
@@ -144,7 +144,7 @@ function CategoryBreakdownCard({
           testID="insightsCategoryExpand"
         >
           <Text style={[styles.expandButtonText, { color: colors.primary }]}>
-            {isExpanded ? 'Show less' : `Show all ${totalCount} categories`}
+            {isExpanded ? t('insights.showLess') : t('insights.showAll', { count: totalCount })}
           </Text>
           {isExpanded ? (
             <AppIcon icon={ArrowUp01Icon} color={colors.primary} size={16} />
@@ -286,9 +286,9 @@ export default function InsightsScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>My Insights</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>{t('insights.title')}</Text>
         <Text style={[styles.headerSubtitle, { color: colors.secondaryText }]}>
-          Track your spending patterns
+          {t('insights.subtitle')}
         </Text>
       </View>
 
@@ -298,34 +298,32 @@ export default function InsightsScreen() {
         >
           <View style={styles.heroTop}>
             <View style={styles.heroTitleRow}>
-              <Text style={styles.heroTitle}>Spending</Text>
+              <Text style={styles.heroTitle}>{t('insights.spending')}</Text>
               {isPremium ? (
                 <View style={styles.premiumPill} testID="insightsPremiumPill">
                   <AppIcon icon={CrownIcon} color="#fff" size={14} />
-                  <Text style={styles.premiumPillText}>Premium</Text>
+                  <Text style={styles.premiumPillText}>{t('insights.premium')}</Text>
                 </View>
               ) : null}
             </View>
-            <Text style={styles.heroSubtitle}>
-              Includes estimates for payments you haven’t logged.
-            </Text>
+            <Text style={styles.heroSubtitle}>{t('insights.includesEstimates')}</Text>
           </View>
 
           {subscriptionsQuery.isLoading ? (
             <View style={styles.loadingRow} testID="insightsLoading">
               <ActivityIndicator color={colors.tint} />
-              <Text style={styles.loadingText}>Calculating…</Text>
+              <Text style={styles.loadingText}>{t('insights.calculating')}</Text>
             </View>
           ) : (
             <View style={styles.totals}>
               <View style={styles.totalCard} testID="insightsMonthlyTotal">
-                <Text style={styles.totalLabel}>Monthly</Text>
+                <Text style={styles.totalLabel}>{t('insights.monthly')}</Text>
                 <Text style={styles.totalValue}>
                   {formatMoney(insights.monthlyTotal, currency)}
                 </Text>
               </View>
               <View style={styles.totalCard} testID="insightsYearlyTotal">
-                <Text style={styles.totalLabel}>Yearly</Text>
+                <Text style={styles.totalLabel}>{t('insights.yearly')}</Text>
                 <Text style={styles.totalValue}>{formatMoney(insights.yearlyTotal, currency)}</Text>
               </View>
             </View>
@@ -336,13 +334,15 @@ export default function InsightsScreen() {
           <View style={styles.cardHeader}>
             <View style={styles.cardHeaderLeft}>
               <AppIcon icon={ChartLineIcon} color={colors.text} size={18} />
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Highlights</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>
+                {t('insights.highlights')}
+              </Text>
             </View>
           </View>
 
           {items.length === 0 ? (
             <Text style={[styles.subtitle, { color: colors.secondaryText }]} testID="insightsEmpty">
-              Add a few subscriptions to see totals, breakdowns, and upcoming charges.
+              {t('insights.empty')}
             </Text>
           ) : (
             <View style={styles.highlights}>
@@ -356,7 +356,7 @@ export default function InsightsScreen() {
                 </View>
                 <View style={styles.highlightContent}>
                   <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
-                    Most expensive
+                    {t('insights.mostExpensive')}
                   </Text>
                   <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={1}>
                     {insights.mostExpensive?.serviceName ?? '—'} ·{' '}
@@ -379,15 +379,15 @@ export default function InsightsScreen() {
                 </View>
                 <View style={styles.highlightContent}>
                   <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
-                    Upcoming charge
+                    {t('insights.upcomingCharge')}
                   </Text>
                   <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={1}>
                     {insights.upcoming?.serviceName ?? '—'}
                     {insights.upcoming
-                      ? ` · ${formatShortDate(insights.upcoming.nextBillingDateISO)} (${Math.max(
-                          0,
-                          insights.upcoming.nextBillingInDays
-                        )}d)`
+                      ? t('insights.upcomingWhen', {
+                          date: formatShortDate(insights.upcoming.nextBillingDateISO),
+                          days: Math.max(0, insights.upcoming.nextBillingInDays),
+                        })
                       : ''}
                   </Text>
                 </View>
@@ -404,11 +404,10 @@ export default function InsightsScreen() {
                   </View>
                   <View style={styles.highlightContent}>
                     <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
-                      Next 7 days
+                      {t('insights.next7Days')}
                     </Text>
                     <Text style={[styles.highlightValue, { color: colors.text }]}>
-                      {insights.next7Days.length} charge
-                      {insights.next7Days.length === 1 ? '' : 's'}
+                      {t('calendar.charges', { count: insights.next7Days.length })}
                     </Text>
                   </View>
                 </View>
@@ -425,7 +424,7 @@ export default function InsightsScreen() {
                   </View>
                   <View style={styles.highlightContent}>
                     <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
-                      Saved by cancelling
+                      {t('insights.savedByCancelling')}
                     </Text>
                     <Text style={[styles.highlightValue, { color: colors.positive }]}>
                       {formatMoney(insights.savedByCancelling, currency)}
@@ -473,12 +472,12 @@ export default function InsightsScreen() {
             <View>
               <View style={styles.detailedReportTitleRow}>
                 <Text style={[styles.detailedReportTitle, { color: colors.text }]}>
-                  View Detailed Report
+                  {t('insights.detailedReport')}
                 </Text>
                 {!isPremium && <PremiumBadge size="sm" />}
               </View>
               <Text style={[styles.detailedReportSubtitle, { color: colors.secondaryText }]}>
-                Charts, trends & analytics
+                {t('insights.detailedReportHint')}
               </Text>
             </View>
           </View>

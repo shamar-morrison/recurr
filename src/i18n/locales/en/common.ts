@@ -4,6 +4,7 @@ export default {
   clear: 'Clear',
   loading: 'Loading…',
   close: 'Close',
+  continue: 'Continue',
   create: 'Create',
   delete: 'Delete',
   done: 'Done',

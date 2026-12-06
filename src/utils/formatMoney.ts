@@ -1,7 +1,6 @@
 import { appLocale } from '@/src/i18n';
 
 /**
-import { appLocale } from '@/src/i18n';
  * Formats a monetary amount with currency symbol using Intl.NumberFormat.
  *
  * @param amount - The amount to format

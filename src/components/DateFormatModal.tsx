@@ -4,9 +4,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BaseModal } from '@/src/components/ui/BaseModal';
 import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
-import { DATE_FORMAT_OPTIONS, DateFormatId, formatDate } from '@/src/constants/dateFormats';
+import {
+  DATE_FORMAT_OPTIONS,
+  DateFormatId,
+  formatDate,
+  getDateFormatLabel,
+} from '@/src/constants/dateFormats';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 type Props = {
   visible: boolean;
@@ -33,12 +39,17 @@ function DateFormatPicker({ visible, selectedFormat, onSelect, onClose }: Props)
 
   const footerContent = (
     <Pressable onPress={onClose} style={styles.cancelButton}>
-      <Text style={[styles.cancelText, { color: colors.tint }]}>Cancel</Text>
+      <Text style={[styles.cancelText, { color: colors.tint }]}>{t('common.cancel')}</Text>
     </Pressable>
   );
 
   return (
-    <BaseModal visible={visible} title="Date format" onClose={onClose} footer={footerContent}>
+    <BaseModal
+      visible={visible}
+      title={t('settings.dateFormat')}
+      onClose={onClose}
+      footer={footerContent}
+    >
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {DATE_FORMAT_OPTIONS.map((option) => {
           const isSelected = option.id === selectedFormat;
@@ -54,7 +65,7 @@ function DateFormatPicker({ visible, selectedFormat, onSelect, onClose }: Props)
           return (
             <BaseModalListItem
               key={option.id}
-              label={option.label}
+              label={getDateFormatLabel(option.id)}
               sublabel={exampleText}
               isSelected={isSelected}
               onPress={() => handleSelect(option.id)}
