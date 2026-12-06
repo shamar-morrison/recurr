@@ -75,6 +75,10 @@ it('reads one subscription’s latest answer for its details screen', async () =
   const { result } = await renderHook(() => useStillUsingAnswer('m'));
   await act(async () => {});
   expect(result.current).toEqual({ answer: 'keep', at: 7 });
+  // Answered before it synced: kept under its old local id.
+  const synced = await renderHook(() => useStillUsingAnswer('synced_m', 'm'));
+  await act(async () => {});
+  expect(synced.result.current).toEqual({ answer: 'keep', at: 7 });
   const other = await renderHook(() => useStillUsingAnswer('x'));
   await act(async () => {});
   expect(other.result.current).toBeNull();

@@ -158,7 +158,7 @@ export default function SubscriptionDetailsScreen() {
   const insets = useSafeAreaInsets();
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
-  const stillUsing = useStillUsingAnswer(subscriptionId);
+  const stillUsing = useStillUsingAnswer(subscriptionId, subscription?.localOriginId);
   const deleteMutation = useDeleteSubscriptionMutation();
   const upsertMutation = useUpsertSubscriptionMutation();
   const { customServices } = useCustomServices();

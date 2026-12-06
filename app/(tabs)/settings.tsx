@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -159,16 +159,22 @@ export default function SettingsScreen() {
   // Null until read, so the switch doesn't flick from on to off.
   const [stillUsingOn, setStillUsingOn] = useState<boolean | null>(null);
   // Read whenever Settings comes into view, so it always shows what home uses.
+  // A tap while that read is pending wins over the value it returns.
+  const stillUsingTaps = useRef(0);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      void loadStillUsingEnabled().then((on) => !cancelled && setStillUsingOn(on));
+      const taps = stillUsingTaps.current;
+      void loadStillUsingEnabled().then(
+        (on) => !cancelled && taps === stillUsingTaps.current && setStillUsingOn(on)
+      );
       return () => {
         cancelled = true;
       };
     }, [])
   );
   const toggleStillUsing = (on: boolean) => {
+    stillUsingTaps.current++;
     setStillUsingOn(on);
     // No rollback: a failed save just isn't remembered, and the stored value is
     // read again when Settings comes back (a rollback could undo a later tap).

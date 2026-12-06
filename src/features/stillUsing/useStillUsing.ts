@@ -92,7 +92,11 @@ export function useStillUsing(subs: Subscription[] | undefined, dayKey: number) 
 }
 
 /** The latest answer about one subscription, read again whenever its screen comes back. */
-export function useStillUsingAnswer(subscriptionId: string): StillUsingAnswer | null {
+export function useStillUsingAnswer(
+  subscriptionId: string,
+  /** Its id before it synced: an answer given then is kept under that id. */
+  localOriginId?: string
+): StillUsingAnswer | null {
   const { user } = useAuth();
   const uid = user?.uid;
   const [answer, setAnswer] = useState<StillUsingAnswer | null>(null);
@@ -100,11 +104,15 @@ export function useStillUsingAnswer(subscriptionId: string): StillUsingAnswer | 
     useCallback(() => {
       if (!uid) return;
       let cancelled = false;
-      void loadAnswers(uid).then((all) => !cancelled && setAnswer(all[subscriptionId] ?? null));
+      void loadAnswers(uid).then(
+        (all) =>
+          !cancelled &&
+          setAnswer(all[subscriptionId] ?? (localOriginId ? all[localOriginId] : undefined) ?? null)
+      );
       return () => {
         cancelled = true;
       };
-    }, [uid, subscriptionId])
+    }, [uid, subscriptionId, localOriginId])
   );
   return answer;
 }
