@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   Image,
@@ -158,17 +158,20 @@ export default function SettingsScreen() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   // Null until read, so the switch doesn't flick from on to off.
   const [stillUsingOn, setStillUsingOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void loadStillUsingEnabled().then((on) => !cancelled && setStillUsingOn(on));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Read whenever Settings comes into view, so it always shows what home uses.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void loadStillUsingEnabled().then((on) => !cancelled && setStillUsingOn(on));
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
   const toggleStillUsing = (on: boolean) => {
     setStillUsingOn(on);
-    // No rollback: a failed save just isn't remembered, and Settings reads the
-    // stored value again when it opens (a rollback could undo a later tap).
+    // No rollback: a failed save just isn't remembered, and the stored value is
+    // read again when Settings comes back (a rollback could undo a later tap).
     saveStillUsingEnabled(on).catch(() => {});
   };
   const queryClient = useQueryClient();
