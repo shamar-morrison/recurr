@@ -32,7 +32,9 @@ describe('translations', () => {
   });
 
   it('has no empty strings', () => {
-    const empty = Object.entries({ ...english, ...spanish }).filter(([, v]) => !v.trim());
+    const empty = [...Object.entries(english), ...Object.entries(spanish)].filter(
+      ([, v]) => !v.trim()
+    );
     expect(empty).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 type BaseModalProps = {
   /** Controls modal visibility */
@@ -37,7 +38,7 @@ export function BaseModal({
   onDismiss,
   children,
   showSearch = false,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder = t('common.search'),
   searchValue = '',
   onSearchChange,
   footer,

@@ -161,7 +161,7 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
             // Navigate to success but inform user about pending acknowledgement
             Alert.alert(t('purchase.completeTitle'), t('purchase.completeBody'), [
               {
-                text: 'OK',
+                text: t('common.ok'),
                 onPress: () => router.replace('/payment-success'),
               },
             ]);
@@ -197,7 +197,9 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
 
       if (!isUserCancellation(error)) {
         if (isAlreadyOwned(error)) {
-          Alert.alert(t('purchase.alreadyTitle'), t('purchase.alreadyBody'), [{ text: 'OK' }]);
+          Alert.alert(t('purchase.alreadyTitle'), t('purchase.alreadyBody'), [
+            { text: t('common.ok') },
+          ]);
         } else {
           Alert.alert(t('purchase.failed'), t('errors.somethingWrong'));
         }

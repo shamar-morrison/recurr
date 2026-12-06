@@ -98,7 +98,10 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
     if (!search.trim()) return allServices;
     const term = search.toLowerCase().trim();
     return allServices.filter(
-      (s) => s.name.toLowerCase().includes(term) || s.category.toLowerCase().includes(term)
+      (s) =>
+        s.name.toLowerCase().includes(term) ||
+        s.category.toLowerCase().includes(term) ||
+        categoryLabel(s.category).toLowerCase().includes(term)
     );
   }, [search, allServices]);
 

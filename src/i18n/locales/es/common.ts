@@ -24,6 +24,7 @@ const common: Strings<typeof en> = {
   save: 'Guardar',
   saving: 'Guardando…',
   optional: 'Opcional',
+  search: 'Buscar...',
   select: 'Seleccionar...',
   trialBadge: 'PRUEBA',
   premiumBadge: 'PREMIUM',

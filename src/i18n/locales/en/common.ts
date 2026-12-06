@@ -21,6 +21,7 @@ export default {
   save: 'Save',
   saving: 'Saving…',
   optional: 'Optional',
+  search: 'Search...',
   select: 'Select...',
   trialBadge: 'TRIAL',
   premiumBadge: 'PREMIUM',
