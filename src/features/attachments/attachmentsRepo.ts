@@ -88,12 +88,22 @@ export async function uploadAttachment(
     path,
     createdAt: Date.now(),
   };
+  // A cancel after the transfer finished still means "don't keep it".
+  const cancelled = () => ({ code: 'storage/canceled' });
+  if (signal?.aborted) {
+    await deleteObject(object).catch(() => {});
+    throw cancelled();
+  }
   const { id: _id, ...fields } = attachment;
   try {
     await setDoc(record, fields);
   } catch (error) {
     await deleteObject(object).catch(() => {});
     throw error;
+  }
+  if (signal?.aborted) {
+    await deleteAttachment(uid, attachment).catch(() => {});
+    throw cancelled();
   }
   return attachment;
 }

@@ -56,14 +56,9 @@ function defaultBucket() {
   return admin.storage().bucket(name);
 }
 
+/** The app uploads to the project's default bucket too (its Firebase config). */
 async function deleteStorageForUser(userId: string): Promise<void> {
-  try {
-    await defaultBucket().deleteFiles({ prefix: `users/${userId}/` });
-  } catch (error) {
-    // No bucket means no files to delete.
-    if ((error as { code?: number } | null)?.code === 404) return;
-    throw error;
-  }
+  await defaultBucket().deleteFiles({ prefix: `users/${userId}/` });
 }
 
 async function deleteAuthUserIfPresent(userId: string): Promise<void> {

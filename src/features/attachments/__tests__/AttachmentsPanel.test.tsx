@@ -16,7 +16,11 @@ jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
 });
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: 'https://file' }) }));
+const mockRefetchUrl = jest.fn();
+let mockUrl: { data?: string; isError: boolean } = { data: 'https://file', isError: false };
+jest.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ ...mockUrl, refetch: mockRefetchUrl }),
+}));
 jest.mock('../openAttachment', () => ({ openPdf: jest.fn(async () => {}) }));
 jest.mock('../attachmentsRepo', () => ({ attachmentUrl: jest.fn() }));
 
@@ -47,6 +51,7 @@ const formatDay = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
 beforeEach(() => {
   jest.clearAllMocks();
   mockPremium = true;
+  mockUrl = { data: 'https://file', isError: false };
   Object.assign(mockFiles, { attachments: [], pending: [], isLoading: false, isError: false });
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -134,4 +139,13 @@ it('formats file sizes', () => {
   expect(formatFileSize(900)).toBe('900 B');
   expect(formatFileSize(420 * 1024)).toBe('420 KB');
   expect(formatFileSize(2.5 * 1024 * 1024)).toBe('2.5 MB');
+});
+
+it('offers a retry when a photo can’t be loaded', async () => {
+  mockUrl = { isError: true };
+  mockFiles.attachments = [file('a')];
+  await render(<AttachmentsPanel subscriptionId="s1" formatDay={formatDay} />);
+  await fireEvent.press(screen.getByTestId('attachment_a'));
+  await fireEvent.press(screen.getByTestId('attachmentViewerRetry'));
+  expect(mockRefetchUrl).toHaveBeenCalled();
 });

@@ -43,7 +43,21 @@ export function useAttachments(subscriptionId: string) {
   const add = useCallback(
     async (source: PickSource, chargeDate?: string) => {
       if (!uid || picking.current) return;
-      const count = (qc.getQueryData<Attachment[]>(key)?.length ?? 0) + pending.length;
+      // Created offline and not synced yet: its id changes when it syncs, and
+      // files can't follow, so wait for that (uploads need a connection anyway).
+      if (subscriptionId.startsWith('local_')) {
+        Alert.alert(
+          'Still saving this subscription',
+          'You can add files once it has synced. Check your connection and try again.'
+        );
+        return;
+      }
+      const loaded = qc.getQueryData<Attachment[]>(key);
+      if (!loaded) {
+        Alert.alert('Your files haven’t loaded yet', 'Check your connection and try again.');
+        return;
+      }
+      const count = loaded.length + pending.length;
       if (count >= MAX_ATTACHMENTS) {
         Alert.alert(
           'No room for more files',
@@ -92,7 +106,10 @@ export function useAttachments(subscriptionId: string) {
           signal: controller.signal,
           onProgress: (progress) => update({ progress }),
         });
-        qc.setQueryData<Attachment[]>(key, (list) => [saved, ...(list ?? [])]);
+        qc.setQueryData<Attachment[]>(key, (list) => [
+          saved,
+          ...(list ?? []).filter((a) => a.id !== saved.id),
+        ]);
       } catch (error) {
         if (!isCanceled(error)) {
           console.warn('[attachments] upload failed', error);

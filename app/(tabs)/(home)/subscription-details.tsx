@@ -233,7 +233,7 @@ export default function SubscriptionDetailsScreen() {
 
     Alert.alert(
       'Delete subscription?',
-      `This will permanently remove ${subscription.serviceName} and all its data, including its receipts and files.`,
+      `This will permanently remove ${subscription.serviceName} and all its data.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

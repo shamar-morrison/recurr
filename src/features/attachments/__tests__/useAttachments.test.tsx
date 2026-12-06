@@ -44,14 +44,14 @@ const make = (id: string): Attachment => ({
   createdAt: 1,
 });
 
-async function setup() {
+async function setup(subscriptionId = 's1', waitForList = true) {
   // No garbage-collection timers, so nothing is left running after a test.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  const hook = await renderHook(() => useAttachments('s1'), { wrapper });
-  await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+  const hook = await renderHook(() => useAttachments(subscriptionId), { wrapper });
+  if (waitForList) await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
   return hook;
 }
 
@@ -144,4 +144,30 @@ it('deletes a file, keeping it listed if that fails', async () => {
   remove.mockResolvedValueOnce(undefined);
   await act(() => result.current.remove(make('old')));
   await waitFor(() => expect(result.current.attachments).toEqual([]));
+});
+
+it('waits for a subscription created offline to sync before adding files', async () => {
+  const { result } = await setup('local_123');
+  await act(() => result.current.add('photo'));
+  expect(pick).not.toHaveBeenCalled();
+  expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Still saving this subscription');
+});
+
+it('adds nothing until the list has loaded, so the limit is known', async () => {
+  list.mockImplementation(() => new Promise(() => {}));
+  const { result } = await setup('s1', false);
+  await act(() => result.current.add('photo'));
+  expect(pick).not.toHaveBeenCalled();
+  expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Your files haven’t loaded yet');
+});
+
+it('lists an upload once even if a refresh already brought it in', async () => {
+  upload.mockImplementation(async () => {
+    list.mockResolvedValue([make('new'), make('old')]);
+    await result.current.refetch();
+    return make('new');
+  });
+  const { result } = await setup();
+  await act(() => result.current.add('photo'));
+  await waitFor(() => expect(result.current.attachments.map((a) => a.id)).toEqual(['new', 'old']));
 });

@@ -185,12 +185,12 @@ function useFileUrl(attachment: Attachment | null) {
     queryFn: () => attachmentUrl(attachment!),
     enabled: attachment?.kind === 'image',
     staleTime: Infinity,
-  }).data;
+  });
 }
 
 function Thumbnail({ attachment }: { attachment: Attachment }) {
   const { colors } = useTheme();
-  const url = useFileUrl(attachment);
+  const url = useFileUrl(attachment).data;
   if (attachment.kind === 'image' && url)
     return (
       <Image
@@ -288,7 +288,7 @@ function ImageViewer({
   attachment: Attachment | null;
   onClose: () => void;
 }) {
-  const url = useFileUrl(attachment);
+  const { data: url, isError, refetch } = useFileUrl(attachment);
   return (
     <Modal visible={attachment !== null} animationType="fade" onRequestClose={onClose}>
       <SafeAreaView style={styles.viewer} edges={['top', 'bottom']}>
@@ -313,6 +313,14 @@ function ImageViewer({
             contentFit="contain"
             accessibilityLabel={attachment?.name}
           />
+        ) : isError ? (
+          <Pressable
+            onPress={() => void refetch()}
+            style={[styles.viewerImage, styles.viewerMessage]}
+            testID="attachmentViewerRetry"
+          >
+            <Text style={styles.viewerText}>Couldn’t load the photo. Tap to try again.</Text>
+          </Pressable>
         ) : (
           <ActivityIndicator color="#fff" style={styles.viewerImage} />
         )}
@@ -365,4 +373,6 @@ const styles = StyleSheet.create({
   },
   viewerTitle: { flex: 1, color: '#fff', fontSize: FONT_SIZE.lg, fontFamily: FONT_FAMILY.semiBold },
   viewerImage: { flex: 1 },
+  viewerMessage: { alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  viewerText: { color: '#fff', fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.medium },
 });

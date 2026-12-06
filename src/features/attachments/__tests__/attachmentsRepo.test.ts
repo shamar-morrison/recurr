@@ -8,6 +8,11 @@ import {
 import type { Attachment, PickedFile } from '../types';
 
 const mockSteps: string[] = [];
+let mockStepHook: ((step: string) => void) | null = null;
+const mockStep = (step: string) => {
+  mockSteps.push(step);
+  mockStepHook?.(step);
+};
 const mockDocs = new Map<string, Record<string, unknown>>();
 let mockSetDocError: Error | null = null;
 let mockDeleteObjectError: { code: string } | null = null;
@@ -29,19 +34,19 @@ jest.mock('firebase/firestore', () => ({
       .map(([id, data]) => ({ id, data: () => data })),
   }),
   setDoc: async (ref: { id: string }, data: Record<string, unknown>) => {
-    mockSteps.push(`setDoc ${ref.id}`);
+    mockStep(`setDoc ${ref.id}`);
     if (mockSetDocError) throw mockSetDocError;
     mockDocs.set(ref.id, data);
   },
   deleteDoc: async (ref: { id: string }) => {
-    mockSteps.push(`deleteDoc ${ref.id}`);
+    mockStep(`deleteDoc ${ref.id}`);
     mockDocs.delete(ref.id);
   },
 }));
 jest.mock('firebase/storage', () => ({
   ref: (_: unknown, path: string) => ({ path }),
   uploadBytesResumable: (ref: { path: string }, _blob: unknown, meta: { contentType: string }) => {
-    mockSteps.push(`upload ${ref.path} ${meta.contentType}`);
+    mockStep(`upload ${ref.path} ${meta.contentType}`);
     let progress: ((s: { bytesTransferred: number; totalBytes: number }) => void) | undefined;
     const done = Promise.resolve().then(() => {
       progress?.({ bytesTransferred: 5, totalBytes: 10 });
@@ -53,7 +58,7 @@ jest.mock('firebase/storage', () => ({
     });
   },
   deleteObject: async (ref: { path: string }) => {
-    mockSteps.push(`deleteObject ${ref.path}`);
+    mockStep(`deleteObject ${ref.path}`);
     if (mockDeleteObjectError) throw mockDeleteObjectError;
   },
   getDownloadURL: async (ref: { path: string }) => `https://files/${ref.path}`,
@@ -80,6 +85,7 @@ const stored = (id: string, extra: Partial<Attachment> = {}): Attachment => ({
 
 beforeEach(() => {
   mockSteps.length = 0;
+  mockStepHook = null;
   mockDocs.clear();
   mockSetDocError = null;
   mockDeleteObjectError = null;
@@ -136,6 +142,33 @@ describe('uploadAttachment', () => {
     await expect(upload).rejects.toEqual({ code: 'storage/canceled' });
     expect(mockTask.cancel).toHaveBeenCalled();
     expect(mockSteps).toEqual(['upload users/u/attachments/new-id.jpg image/jpeg']);
+  });
+});
+
+describe('a cancel after the transfer finished', () => {
+  it('removes the file instead of recording it', async () => {
+    const controller = new AbortController();
+    mockStepHook = (step) => step.startsWith('upload') && controller.abort();
+    await expect(
+      uploadAttachment('u', { subscriptionId: 's1' }, file, { signal: controller.signal })
+    ).rejects.toEqual({ code: 'storage/canceled' });
+    expect(mockSteps).toEqual([
+      'upload users/u/attachments/new-id.jpg image/jpeg',
+      'deleteObject users/u/attachments/new-id.jpg',
+    ]);
+  });
+
+  it('removes the file and its record if it lands while recording', async () => {
+    const controller = new AbortController();
+    mockStepHook = (step) => step.startsWith('setDoc') && controller.abort();
+    await expect(
+      uploadAttachment('u', { subscriptionId: 's1' }, file, { signal: controller.signal })
+    ).rejects.toEqual({ code: 'storage/canceled' });
+    expect(mockSteps.slice(-2)).toEqual([
+      'deleteObject users/u/attachments/new-id.jpg',
+      'deleteDoc new-id',
+    ]);
+    expect(mockDocs.has('new-id')).toBe(false);
   });
 });
 

@@ -50,6 +50,10 @@ describe('users/{uid}: Premium', () => {
       updateDoc(userDoc('alice'), { isPremium: true, premiumUpdatedAt: serverTimestamp() })
     );
     await assertFails(updateDoc(userDoc('alice'), { premiumPurchase: { orderId: 'x' } }));
+    await assertFails(updateDoc(userDoc('alice'), { premiumUpdatedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(userDoc('alice'), { isPremium: false, premiumUpdatedAt: serverTimestamp() })
+    );
     // Nor by replacing the whole document.
     await assertFails(setDoc(userDoc('alice'), { isPremium: true, settings: {} }));
   });
@@ -85,7 +89,18 @@ describe('storage: users/{uid}/attachments', () => {
   const bytes = (n) => new Uint8Array(n);
   const PATH = 'users/alice/attachments/a.jpg';
 
-  beforeEach(() => env.clearStorage());
+  const setPremium = (uid, isPremium) =>
+    env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'users', uid), { isPremium })
+    );
+
+  // The emulator's files aren't reliably cleared between tests, so each test
+  // that keeps a file uses its own name.
+  beforeEach(async () => {
+    await env.clearStorage();
+    await env.clearFirestore();
+    await setPremium('alice', true);
+  });
 
   it('lets a user upload a JPEG or PDF to their own folder, and read and delete it', async () => {
     await assertSucceeds(file('alice', PATH).put(bytes(10), { contentType: 'image/jpeg' }));
@@ -113,10 +128,31 @@ describe('storage: users/{uid}/attachments', () => {
   });
 
   it('refuses overwriting a file, and others reading or deleting it', async () => {
-    await assertSucceeds(file('alice', PATH).put(bytes(10), { contentType: 'image/jpeg' }));
-    await assertFails(file('alice', PATH).put(bytes(20), { contentType: 'image/jpeg' }));
-    await assertFails(file('bob', PATH).getMetadata());
-    await assertFails(file('bob', PATH).delete());
+    const path = 'users/alice/attachments/once.jpg';
+    await assertSucceeds(file('alice', path).put(bytes(10), { contentType: 'image/jpeg' }));
+    await assertFails(file('alice', path).put(bytes(20), { contentType: 'image/jpeg' }));
+    await assertFails(file('bob', path).getMetadata());
+    await assertFails(file('bob', path).delete());
+  });
+
+  it('needs Premium to add files, but not to read or delete them', async () => {
+    const kept = 'users/alice/attachments/kept.jpg';
+    await assertSucceeds(file('alice', kept).put(bytes(10), { contentType: 'image/jpeg' }));
+    await setPremium('carol', false);
+    await assertFails(
+      file('carol', 'users/carol/attachments/c.jpg').put(bytes(10), { contentType: 'image/jpeg' })
+    );
+    // No user document at all.
+    await assertFails(
+      file('dave', 'users/dave/attachments/d.jpg').put(bytes(10), { contentType: 'image/jpeg' })
+    );
+    // Premium ends: no new files, but the ones kept are still theirs.
+    await setPremium('alice', false);
+    await assertFails(
+      file('alice', 'users/alice/attachments/new.jpg').put(bytes(10), { contentType: 'image/jpeg' })
+    );
+    await assertSucceeds(file('alice', kept).getMetadata());
+    await assertSucceeds(file('alice', kept).delete());
   });
 
   it('keeps everything outside the attachments folder closed', async () => {
