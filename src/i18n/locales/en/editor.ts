@@ -84,4 +84,6 @@ export default {
   serviceRequired: 'Service name is required.',
   amountRequired: 'Enter a billing amount greater than 0.',
   billingDayRange: 'Billing day must be between 1 and 31.',
+  selectCurrency: 'Select Currency',
+  searchCurrencies: 'Search currencies...',
 };

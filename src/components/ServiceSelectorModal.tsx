@@ -29,6 +29,8 @@ import { useCategories } from '@/src/features/subscriptions/hooks';
 import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { getFirestoreErrorMessage } from '@/src/lib/firestore';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 // Union type for both predefined and custom services
 type UnifiedService = Service & { isCustom?: boolean; color?: string; id?: string };
@@ -136,11 +138,12 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
     const existingService = allServices.find((s) => s.name.toLowerCase() === lowerName);
 
     if (existingService) {
-      const serviceType = existingService.isCustom ? 'custom' : 'predefined';
       Alert.alert(
-        'Service Already Exists',
-        `A ${serviceType} service named "${existingService.name}" already exists. Please choose a different name.`,
-        [{ text: 'OK' }]
+        t('services.existsTitle'),
+        existingService.isCustom
+          ? t('services.existsCustom', { name: existingService.name })
+          : t('services.existsBuiltIn', { name: existingService.name }),
+        [{ text: t('common.ok') }]
       );
       return;
     }
@@ -160,7 +163,9 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
       onSelect({ name: newService.name, category: newService.category });
     } catch (error) {
       console.error(error);
-      Alert.alert('Failed to Create Service', getFirestoreErrorMessage(error), [{ text: 'OK' }]);
+      Alert.alert(t('services.createFailed'), getFirestoreErrorMessage(error), [
+        { text: t('common.ok') },
+      ]);
     } finally {
       setIsSaving(false);
     }
@@ -186,13 +191,13 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
       );
 
       const rightElement = isSelected ? undefined : item.isCustom ? (
-        <Text style={styles.customBadge}>Custom</Text>
+        <Text style={styles.customBadge}>{t('services.customBadge')}</Text>
       ) : null;
 
       return (
         <BaseModalListItem
           label={item.name}
-          sublabel={item.category}
+          sublabel={categoryLabel(item.category)}
           isSelected={isSelected}
           onPress={() => handleSelect(item)}
           leftElement={leftElement}
@@ -231,18 +236,18 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
             <TouchableOpacity activeOpacity={1} onPress={Keyboard.dismiss}>
               <View style={styles.header}>
                 <View style={styles.headerSpacer} />
-                <Text style={styles.title}>Add Custom Service</Text>
+                <Text style={styles.title}>{t('services.addCustom')}</Text>
                 <Pressable onPress={handleCancelAddMode} style={styles.closeButton}>
                   <AppIcon icon={Cancel01Icon} color={AppColors.text} size={22} />
                 </Pressable>
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Service Name</Text>
+                <Text style={styles.label}>{t('services.name')}</Text>
                 <TextInput
                   value={editableName}
                   onChangeText={setEditableName}
-                  placeholder="Enter service name"
+                  placeholder={t('services.namePlaceholder')}
                   placeholderTextColor={AppColors.secondaryText}
                   style={styles.nameInput}
                   autoCapitalize="words"
@@ -252,7 +257,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Category</Text>
+                <Text style={styles.label}>{t('editor.category')}</Text>
                 <View style={styles.categoryGrid}>
                   {allCategories.map((category) => {
                     const isCategorySelected = category === selectedCategory;
@@ -271,7 +276,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
                             isCategorySelected && styles.categoryTextSelected,
                           ]}
                         >
-                          {category}
+                          {categoryLabel(category)}
                         </Text>
                       </Pressable>
                     );
@@ -280,7 +285,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Color</Text>
+                <Text style={styles.label}>{t('services.color')}</Text>
                 <View style={styles.colorGrid}>
                   {SERVICE_COLORS.map((color) => {
                     const isColorSelected = color === selectedColor;
@@ -298,7 +303,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Website Link (optional)</Text>
+                <Text style={styles.label}>{t('services.websiteOptional')}</Text>
                 <TextInput
                   value={websiteUrl}
                   onChangeText={setWebsiteUrl}
@@ -312,11 +317,11 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.label}>Notes (optional)</Text>
+                <Text style={styles.label}>{t('services.notesOptional')}</Text>
                 <TextInput
                   value={notes}
                   onChangeText={setNotes}
-                  placeholder="Add any notes about this service..."
+                  placeholder={t('services.notesPlaceholder')}
                   placeholderTextColor={AppColors.secondaryText}
                   style={[styles.nameInput, styles.notesInput]}
                   multiline
@@ -331,7 +336,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
                   onPress={handleCancelAddMode}
                   disabled={isSaving}
                 >
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                  <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
                 </Pressable>
                 <Pressable
                   style={[
@@ -341,7 +346,9 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
                   onPress={handleSaveCustomService}
                   disabled={!isValidName || isSaving}
                 >
-                  <Text style={styles.saveButtonText}>{isSaving ? 'Saving...' : 'Create'}</Text>
+                  <Text style={styles.saveButtonText}>
+                    {isSaving ? t('common.saving') : t('common.create')}
+                  </Text>
                 </Pressable>
               </View>
             </TouchableOpacity>
@@ -354,19 +361,21 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
   return (
     <BaseModal
       visible={visible}
-      title="Select Service"
+      title={t('services.select')}
       onClose={onClose}
       showSearch
-      searchPlaceholder="Search services..."
+      searchPlaceholder={t('services.search')}
       searchValue={search}
       onSearchChange={setSearch}
     >
       {hasNoResults ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>No services found</Text>
+          <Text style={styles.emptyText}>{t('services.noneFound')}</Text>
           <Pressable style={styles.addButton} onPress={handleOpenAddMode}>
             <AppIcon icon={Add01Icon} color="#FFFFFF" size={18} />
-            <Text style={styles.addButtonText}>Add "{search.trim()}"</Text>
+            <Text style={styles.addButtonText}>
+              {t('services.addNamed', { name: search.trim() })}
+            </Text>
           </Pressable>
         </View>
       ) : (

@@ -20,6 +20,8 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 const MAX_NAME_LENGTH = 100;
 
@@ -76,12 +78,12 @@ function ServiceEditor({
 
   const handleSave = useCallback(async () => {
     if (!trimmedName) {
-      Alert.alert('Invalid Name', 'Please enter a service name.');
+      Alert.alert(t('services.invalidName'), t('services.enterName'));
       return;
     }
 
     if (trimmedName.length > MAX_NAME_LENGTH) {
-      Alert.alert('Name Too Long', `Service name must be ${MAX_NAME_LENGTH} characters or less.`);
+      Alert.alert(t('services.nameTooLong'), t('services.nameMax', { max: MAX_NAME_LENGTH }));
       return;
     }
 
@@ -96,7 +98,7 @@ function ServiceEditor({
     });
 
     if (isDuplicate) {
-      Alert.alert('Duplicate Service', 'A service with this name already exists.');
+      Alert.alert(t('services.duplicate'), t('services.duplicateBody'));
       return;
     }
 
@@ -110,8 +112,8 @@ function ServiceEditor({
       });
       handleClose();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert('Error', msg);
+      const msg = e instanceof Error ? e.message : t('common.unknownError');
+      Alert.alert(t('common.error'), msg);
     } finally {
       setIsSaving(false);
     }
@@ -149,7 +151,7 @@ function ServiceEditor({
                 )}
               </View>
               <Text style={[styles.title, { color: colors.text }]}>
-                {isEditMode ? 'Edit Service' : 'New Service'}
+                {isEditMode ? t('services.edit') : t('services.new')}
               </Text>
             </View>
 
@@ -160,11 +162,13 @@ function ServiceEditor({
             >
               {/* Name Input */}
               <View style={styles.inputContainer}>
-                <Text style={[styles.label, { color: colors.secondaryText }]}>NAME</Text>
+                <Text style={[styles.label, { color: colors.secondaryText }]}>
+                  {t('services.nameLabel')}
+                </Text>
                 <TextInput
                   value={name}
                   onChangeText={setName}
-                  placeholder="e.g., Netflix, Spotify, Gym"
+                  placeholder={t('services.nameExample')}
                   placeholderTextColor={colors.secondaryText}
                   style={[
                     styles.input,
@@ -194,12 +198,12 @@ function ServiceEditor({
               {/* Website URL Input (Optional) */}
               <View style={styles.inputContainer}>
                 <Text style={[styles.label, { color: colors.secondaryText }]}>
-                  WEBSITE URL (OPTIONAL)
+                  {t('services.websiteLabel')}
                 </Text>
                 <TextInput
                   value={websiteUrl}
                   onChangeText={setWebsiteUrl}
-                  placeholder="e.g., netflix.com"
+                  placeholder={t('services.websiteExample')}
                   placeholderTextColor={colors.secondaryText}
                   style={[
                     styles.input,
@@ -219,7 +223,9 @@ function ServiceEditor({
 
               {/* Color Picker */}
               <View style={styles.colorSection}>
-                <Text style={[styles.label, { color: colors.secondaryText }]}>COLOR</Text>
+                <Text style={[styles.label, { color: colors.secondaryText }]}>
+                  {t('services.colorLabel')}
+                </Text>
                 <View style={styles.colorRow}>
                   {SERVICE_COLORS.map((color) => (
                     <Pressable
@@ -243,7 +249,9 @@ function ServiceEditor({
 
               {/* Category Selector */}
               <View style={styles.categorySection}>
-                <Text style={[styles.label, { color: colors.secondaryText }]}>CATEGORY</Text>
+                <Text style={[styles.label, { color: colors.secondaryText }]}>
+                  {t('services.categoryLabel')}
+                </Text>
                 <View style={styles.categoryRow}>
                   {allCategories.map((cat) => {
                     const isActive = cat === selectedCategory;
@@ -269,7 +277,7 @@ function ServiceEditor({
                           ]}
                           numberOfLines={1}
                         >
-                          {cat}
+                          {categoryLabel(cat)}
                         </Text>
                       </Pressable>
                     );
@@ -290,7 +298,9 @@ function ServiceEditor({
                 disabled={isSaving}
                 testID="serviceEditorCancel"
               >
-                <Text style={[styles.buttonText, { color: colors.text }]}>Cancel</Text>
+                <Text style={[styles.buttonText, { color: colors.text }]}>
+                  {t('common.cancel')}
+                </Text>
               </Pressable>
 
               <Pressable
@@ -308,7 +318,7 @@ function ServiceEditor({
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <Text style={[styles.buttonText, { color: '#fff' }]}>
-                    {isEditMode ? 'Save' : 'Create'}
+                    {isEditMode ? t('common.save') : t('common.create')}
                   </Text>
                 )}
               </Pressable>

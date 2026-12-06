@@ -90,5 +90,7 @@ const editor: Strings<typeof en> = {
   serviceRequired: 'El nombre del servicio es obligatorio.',
   amountRequired: 'Ingresa un monto mayor que 0.',
   billingDayRange: 'El día de cobro debe estar entre 1 y 31.',
+  selectCurrency: 'Elegir moneda',
+  searchCurrencies: 'Buscar monedas...',
 };
 export default editor;

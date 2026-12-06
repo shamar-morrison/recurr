@@ -8,12 +8,14 @@ import common from './common';
 import details from './details';
 import duplicates from './duplicates';
 import editor from './editor';
+import files from './files';
 import history from './history';
 import home from './home';
 import labels from './labels';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
+import services from './services';
 import spending from './spending';
 import spendingHistory from './spendingHistory';
 import stillUsing from './stillUsing';
@@ -28,12 +30,14 @@ const es: Strings<Translation> = {
   details,
   duplicates,
   editor,
+  files,
   history,
   home,
   labels,
   paymentErrors,
   paymentLog,
   priceChange,
+  services,
   spending,
   spendingHistory,
   stillUsing,

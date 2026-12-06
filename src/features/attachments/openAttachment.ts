@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 
 import { attachmentUrl } from './attachmentsRepo';
 import type { Attachment } from './types';
+import { t } from '@/src/i18n';
 
 const FLAG_GRANT_READ_URI_PERMISSION = 1;
 const pdfFolder = () => new Directory(Paths.cache, 'attachments');
@@ -56,9 +57,7 @@ export async function openPdf(attachment: Attachment): Promise<void> {
     flags: FLAG_GRANT_READ_URI_PERMISSION,
   })
     .catch(() => Sharing.shareAsync(file.uri, { mimeType: 'application/pdf' }))
-    .catch(() =>
-      Alert.alert('Couldn’t open the PDF', 'Install an app that opens PDFs, then try again.')
-    );
+    .catch(() => Alert.alert(t('files.couldntOpenPdf'), t('files.installPdfApp')));
 }
 
 /** On sign-out: the next person on this phone mustn't see these files. */
