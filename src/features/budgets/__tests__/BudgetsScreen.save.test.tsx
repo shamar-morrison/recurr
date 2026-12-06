@@ -92,7 +92,7 @@ it('closes right away; a failure later restores the previous budgets and is repo
   });
   expect(mockCurrentBudgets().overall).toBe(60); // rolled back
   expect(alertSpy).toHaveBeenCalledWith(
-    "Couldn't save budgets",
+    'Couldn’t save budgets',
     expect.stringContaining('previous budgets were restored')
   );
 });

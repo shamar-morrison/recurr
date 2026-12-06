@@ -1,6 +1,7 @@
 import { effectivePayments } from '@/src/features/subscriptions/subscriptionsUtils';
 import { Subscription, SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
+import { appLocale, t } from '@/src/i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -50,12 +51,12 @@ export function getDateRange(rangeType: DateRangeType, now: Date = new Date()): 
       startDate.setMonth(startDate.getMonth() - 5);
       startDate.setDate(1);
       startDate.setHours(0, 0, 0, 0);
-      label = 'Last 6 Months';
+      label = t('spendingHistory.last6Months');
       break;
     }
     case 'ytd': {
       startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-      label = 'Year to Date';
+      label = t('spendingHistory.yearToDate');
       break;
     }
     case 'year': {
@@ -69,7 +70,7 @@ export function getDateRange(rangeType: DateRangeType, now: Date = new Date()): 
       startDate.setFullYear(startDate.getFullYear() - MAX_YEARS_ALL_TIME);
       startDate.setMonth(0, 1);
       startDate.setHours(0, 0, 0, 0);
-      label = 'All Time';
+      label = t('spendingHistory.allTime');
       break;
     }
     default:
@@ -77,7 +78,7 @@ export function getDateRange(rangeType: DateRangeType, now: Date = new Date()): 
       startDate.setMonth(startDate.getMonth() - 5);
       startDate.setDate(1);
       startDate.setHours(0, 0, 0, 0);
-      label = 'Last 6 Months';
+      label = t('spendingHistory.last6Months');
   }
 
   return { startDate, endDate, label };
@@ -107,34 +108,10 @@ function filterActiveSubscriptions(
 // Spending Calculations
 // ─────────────────────────────────────────────────────────────────────────────
 
-const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-const MONTH_FULL_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+/** "Jan" / "January 2026" in the app's locale. */
+const shortMonth = (d: Date) => d.toLocaleDateString(appLocale(), { month: 'short' });
+const monthAndYear = (d: Date) =>
+  d.toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 
 /**
  * Calculate spending history for a given date range, grouped by month.
@@ -168,10 +145,10 @@ export function calculateSpendingByMonth(
   while (current <= endDate) {
     const key = `${current.getFullYear()}-${current.getMonth()}`;
     monthBuckets.set(key, {
-      month: MONTH_NAMES[current.getMonth()],
+      month: shortMonth(current),
       year: current.getFullYear(),
       amount: 0,
-      fullLabel: `${MONTH_FULL_NAMES[current.getMonth()]} ${current.getFullYear()}`,
+      fullLabel: monthAndYear(current),
     });
     current.setMonth(current.getMonth() + 1);
   }
@@ -201,11 +178,8 @@ export function calculateSpendingByMonth(
     }
   }
 
-  // Convert to array and sort chronologically
-  return Array.from(monthBuckets.values()).sort((a, b) => {
-    if (a.year !== b.year) return a.year - b.year;
-    return MONTH_NAMES.indexOf(a.month) - MONTH_NAMES.indexOf(b.month);
-  });
+  // Already chronological: every bucket was added in order above.
+  return Array.from(monthBuckets.values());
 }
 
 /**

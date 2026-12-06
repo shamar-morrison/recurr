@@ -4,6 +4,7 @@ import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { getCategoryColors } from '@/constants/colors';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { categoryLabel } from '@/src/i18n/labels';
 
 export type CategoryBadgeSize = 'sm' | 'md' | 'lg';
 
@@ -39,7 +40,7 @@ export function CategoryBadge({ category, customColor, size = 'sm', style }: Cat
         style={[styles.text, sizeStyles.text, { color: categoryColors.text }]}
         numberOfLines={1}
       >
-        {category.toUpperCase()}
+        {categoryLabel(category).toUpperCase()}
       </Text>
     </View>
   );

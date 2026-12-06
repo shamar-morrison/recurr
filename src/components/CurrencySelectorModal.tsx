@@ -5,6 +5,7 @@ import { FlatList, StyleSheet } from 'react-native';
 import { BaseModal } from '@/src/components/ui/BaseModal';
 import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
 import { CURRENCIES, Currency } from '@/src/constants/currencies';
+import { t } from '@/src/i18n';
 
 type Props = {
   visible: boolean;
@@ -15,12 +16,7 @@ type Props = {
 
 export const CurrencySelectorModal = mountOnFirstOpen(CurrencySelector);
 
-function CurrencySelector({
-  visible,
-  selectedCurrency = '',
-  onSelect,
-  onClose,
-}: Props) {
+function CurrencySelector({ visible, selectedCurrency = '', onSelect, onClose }: Props) {
   const [search, setSearch] = useState('');
 
   // Reset search when modal opens
@@ -68,10 +64,10 @@ function CurrencySelector({
   return (
     <BaseModal
       visible={visible}
-      title="Select Currency"
+      title={t('editor.selectCurrency')}
       onClose={onClose}
       showSearch
-      searchPlaceholder="Search currencies..."
+      searchPlaceholder={t('editor.searchCurrencies')}
       searchValue={search}
       onSearchChange={setSearch}
     >

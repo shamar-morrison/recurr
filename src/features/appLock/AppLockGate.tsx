@@ -8,6 +8,7 @@ import { FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAppLock } from './AppLockProvider';
 import { unlockMethodName } from './deviceAuth';
+import { t } from '@/src/i18n';
 
 /**
  * Covers the whole app, native modals included, while it is locked, while
@@ -16,7 +17,7 @@ import { unlockMethodName } from './deviceAuth';
 export function AppLockGate() {
   const { colors } = useTheme();
   const { locked, covered, blocking, message, unlock } = useAppLock();
-  const [method, setMethod] = useState('Passcode');
+  const [method, setMethod] = useState(() => t('appLock.methodPasscode'));
   // Prompt once each time the app locks; after a cancel, wait for the button.
   const prompted = useRef(false);
 
@@ -53,12 +54,16 @@ export function AppLockGate() {
             <View style={[styles.badge, { backgroundColor: colors.badgeBackground }]}>
               <AppIcon icon={LockIcon} color={colors.tint} size={36} />
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>Recurr is locked</Text>
+            <Text style={[styles.title, { color: colors.text }]}>{t('appLock.locked')}</Text>
             <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-              {message ?? `Use ${method} to see your subscriptions.`}
+              {message ?? t('appLock.useMethod', { method })}
             </Text>
             <Button
-              title={method === 'Passcode' ? 'Unlock' : `Unlock with ${method}`}
+              title={
+                method === t('appLock.methodPasscode')
+                  ? t('appLock.unlock')
+                  : t('appLock.unlockWith', { method })
+              }
               onPress={() => void unlock()}
               testID="appLockUnlock"
             />

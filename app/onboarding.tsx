@@ -19,13 +19,15 @@ import {
   ShieldAlertIcon,
   SparklesIcon,
 } from '@hugeicons/core-free-icons';
+import { t } from '@/src/i18n';
+import { cycleLabel } from '@/src/i18n/labels';
 
 const { width, height } = Dimensions.get('window');
 
 type OnboardingPage = {
   key: string;
-  title: string;
-  description: string;
+  title: () => string;
+  description: () => string;
   color: string;
   accent: string;
 };
@@ -33,37 +35,36 @@ type OnboardingPage = {
 const PAGES: OnboardingPage[] = [
   {
     key: 'track',
-    title: 'Track every\nsubscription',
-    description:
-      'Netflix, Spotify, Gym, Utilities. Keep everything in one beautiful, organized list.',
+    title: () => t('onboarding.trackTitle'),
+    description: () => t('onboarding.trackBody'),
     color: '#8B5CF6', // Violet
     accent: '#A78BFA',
   },
   {
     key: 'alerts',
-    title: 'Never miss a\nrenewal date',
-    description: 'Get notified before you pay. We’ll tell you exactly what’s due and when.',
+    title: () => t('onboarding.alertsTitle'),
+    description: () => t('onboarding.alertsBody'),
     color: '#F59E0B', // Amber
     accent: '#FCD34D',
   },
   {
     key: 'notifications',
-    title: 'Never miss\na payment',
-    description: 'Enable notifications and we’ll remind you before each subscription renews.',
+    title: () => t('onboarding.notificationsTitle'),
+    description: () => t('onboarding.notificationsBody'),
     color: '#EF4444', // Red
     accent: '#FCA5A5',
   },
   {
     key: 'insights',
-    title: 'Know where your\nmoney goes',
-    description: 'Spot rising costs and unused services. Take back control of your monthly spend.',
+    title: () => t('onboarding.insightsTitle'),
+    description: () => t('onboarding.insightsBody'),
     color: '#10B981', // Emerald
     accent: '#34D399',
   },
   {
     key: 'start',
-    title: 'Ready to take\ncontrol?',
-    description: 'Join thousands of users saving money with Recurr today.',
+    title: () => t('onboarding.startTitle'),
+    description: () => t('onboarding.startBody'),
     color: AppColors.tint,
     accent: '#818CF8',
   },
@@ -128,7 +129,7 @@ export default function OnboardingScreen() {
           <View style={styles.topBar}>
             <View />
             <Button
-              title="Skip"
+              title={t('onboarding.skip')}
               variant="ghost"
               size="sm"
               onPress={skip}
@@ -170,7 +171,9 @@ export default function OnboardingScreen() {
 
             <View style={styles.buttonContainer}>
               <Button
-                title={pageIndex === PAGES.length - 1 ? 'Get Started' : 'Next'}
+                title={
+                  pageIndex === PAGES.length - 1 ? t('onboarding.getStarted') : t('onboarding.next')
+                }
                 onPress={next}
                 variant="primary"
                 size="lg"
@@ -285,12 +288,14 @@ function OnboardingPageContent({
       <Animated.View
         style={[styles.textContainer, { opacity, transform: [{ translateX: translateText }] }]}
       >
-        <Text style={[styles.title, { color: item.color }]}>{item.title}</Text>
-        <Text style={styles.description}>{item.description}</Text>
+        <Text style={[styles.title, { color: item.color }]}>{item.title()}</Text>
+        <Text style={styles.description}>{item.description()}</Text>
         {item.key === 'notifications' && (
           <View style={styles.notifyCta}>
             <Button
-              title={isRequestingNotifications ? 'Requesting…' : 'Enable Notifications'}
+              title={
+                isRequestingNotifications ? t('onboarding.requesting') : t('onboarding.enable')
+              }
               onPress={onEnableNotifications}
               disabled={isRequestingNotifications}
               loading={isRequestingNotifications}
@@ -301,7 +306,7 @@ function OnboardingPageContent({
               testID="onboardingEnableNotifications"
             />
             <Button
-              title="Maybe later"
+              title={t('onboarding.maybeLater')}
               onPress={onDeclineNotifications}
               variant="ghost"
               size="sm"
@@ -327,7 +332,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Netflix Premium</Text>
-            <Text style={styles.rowSubtitle}>$22.99 • Monthly</Text>
+            <Text style={styles.rowSubtitle}>$22.99 • {cycleLabel('Monthly')}</Text>
           </View>
         </View>
         <View style={styles.row}>
@@ -336,7 +341,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Spotify Duo</Text>
-            <Text style={styles.rowSubtitle}>$14.99 • Monthly</Text>
+            <Text style={styles.rowSubtitle}>$14.99 • {cycleLabel('Monthly')}</Text>
           </View>
         </View>
         <View style={styles.row}>
@@ -345,7 +350,7 @@ function VisualTrack() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>PlayStation Plus</Text>
-            <Text style={styles.rowSubtitle}>$79.99 • Yearly</Text>
+            <Text style={styles.rowSubtitle}>$79.99 • {cycleLabel('Yearly')}</Text>
           </View>
         </View>
       </View>
@@ -360,8 +365,8 @@ function VisualAlerts() {
         <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
           <AppIcon icon={BellRingIcon} size={24} color="#D97706" />
         </View>
-        <Text style={styles.alertTitle}>Payment Reminder</Text>
-        <Text style={styles.alertDesc}>Netflix is due tomorrow!</Text>
+        <Text style={styles.alertTitle}>{t('onboarding.demoReminder')}</Text>
+        <Text style={styles.alertDesc}>{t('onboarding.demoDue', { name: 'Netflix' })}</Text>
         <View style={styles.alertAmount}>
           <Text style={styles.alertAmountText}>$22.99</Text>
         </View>
@@ -384,7 +389,9 @@ function VisualNotifications() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Spotify Duo</Text>
-            <Text style={styles.rowSubtitle}>Renews in 3 days • $14.99</Text>
+            <Text style={styles.rowSubtitle}>
+              {t('onboarding.demoRenews', { count: 3, price: '$14.99' })}
+            </Text>
           </View>
           <View style={styles.notifyPill}>
             <Text style={styles.notifyPillText}>3d</Text>
@@ -396,7 +403,9 @@ function VisualNotifications() {
           </View>
           <View style={styles.rowText}>
             <Text style={styles.rowTitle}>Netflix Premium</Text>
-            <Text style={styles.rowSubtitle}>Renews in 6 days • $22.99</Text>
+            <Text style={styles.rowSubtitle}>
+              {t('onboarding.demoRenews', { count: 6, price: '$22.99' })}
+            </Text>
           </View>
           <View style={styles.notifyPill}>
             <Text style={styles.notifyPillText}>6d</Text>
@@ -420,7 +429,7 @@ function VisualInsights() {
         <View style={styles.doughnut}>
           <View style={styles.doughnutInner}>
             <Text style={styles.doughnutText}>$142</Text>
-            <Text style={styles.doughnutLabel}>per month</Text>
+            <Text style={styles.doughnutLabel}>{t('onboarding.perMonth')}</Text>
           </View>
         </View>
       </View>
@@ -438,15 +447,15 @@ function VisualStart() {
       <View style={styles.bulletList}>
         <View style={styles.bulletRow}>
           <AppIcon icon={SparklesIcon} size={20} color={AppColors.tint} />
-          <Text style={styles.bulletText}>Smart Insights</Text>
+          <Text style={styles.bulletText}>{t('onboarding.smartInsights')}</Text>
         </View>
         <View style={styles.bulletRow}>
           <AppIcon icon={ShieldAlertIcon} size={20} color={AppColors.tint} />
-          <Text style={styles.bulletText}>Secure Data</Text>
+          <Text style={styles.bulletText}>{t('onboarding.secureData')}</Text>
         </View>
         <View style={styles.bulletRow}>
           <AppIcon icon={Globe02Icon} size={20} color={AppColors.tint} />
-          <Text style={styles.bulletText}>Global Currencies</Text>
+          <Text style={styles.bulletText}>{t('onboarding.globalCurrencies')}</Text>
         </View>
       </View>
     </View>

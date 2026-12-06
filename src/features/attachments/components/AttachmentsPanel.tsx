@@ -24,6 +24,7 @@ import { openPdf } from '../openAttachment';
 import type { PickSource } from '../pickAttachment';
 import type { Attachment } from '../types';
 import { useAttachments, type PendingUpload } from '../useAttachments';
+import { t } from '@/src/i18n';
 
 type Props = {
   subscriptionId: string;
@@ -70,23 +71,27 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
       await openPdf(attachment);
     } catch (error) {
       console.warn('[attachments] open failed', error);
-      Alert.alert('Couldn’t open the file', 'Check your connection and try again.');
+      Alert.alert(t('files.couldntOpen'), t('files.checkConnection'));
     } finally {
       setOpening(null);
     }
   };
 
   const confirmDelete = (attachment: Attachment) =>
-    Alert.alert('Delete this file?', `${attachment.name} will be removed from Recurr.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void files.remove(attachment) },
+    Alert.alert(t('files.deleteTitle'), t('files.deleteBody', { name: attachment.name }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => void files.remove(attachment),
+      },
     ]);
 
   const describe = (a: Attachment) => {
     const when =
       a.chargeDate && !chargeDate
-        ? `${formatDay(dayOf(a.chargeDate))} charge`
-        : `Added ${formatDay(new Date(a.createdAt))}`;
+        ? t('files.chargeOn', { date: formatDay(dayOf(a.chargeDate)) })
+        : t('files.addedOn', { date: formatDay(new Date(a.createdAt)) });
     return `${when} · ${formatFileSize(a.size)}`;
   };
 
@@ -104,7 +109,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
       ) : files.isError ? (
         <Pressable onPress={() => void files.refetch()} style={styles.message}>
           <Text style={[styles.hint, { color: colors.secondaryText }]}>
-            Couldn’t load your files. Tap to try again.
+            {t('files.loadFailed')}
           </Text>
         </Pressable>
       ) : (
@@ -112,9 +117,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
         pending.length === 0 && (
           <View style={styles.message}>
             <Text style={[styles.hint, { color: colors.secondaryText }]}>
-              {chargeDate
-                ? 'No receipt for this charge yet.'
-                : 'Keep receipts, invoices and confirmations with this subscription.'}
+              {chargeDate ? t('files.noReceiptYet') : t('files.emptyHint')}
             </Text>
           </View>
         )
@@ -129,7 +132,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
             onPress={() => void open(a)}
             style={styles.rowMain}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${a.name}`}
+            accessibilityLabel={t('files.openA11y', { name: a.name })}
             testID={`attachment_${a.id}`}
           >
             <Thumbnail attachment={a} />
@@ -138,7 +141,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
                 {a.name}
               </Text>
               <Text style={[styles.hint, { color: colors.secondaryText }]} numberOfLines={1}>
-                {opening === a.id ? 'Opening…' : describe(a)}
+                {opening === a.id ? t('files.opening') : describe(a)}
               </Text>
             </View>
           </Pressable>
@@ -147,7 +150,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
             hitSlop={8}
             style={styles.iconButton}
             accessibilityRole="button"
-            accessibilityLabel={`Delete ${a.name}`}
+            accessibilityLabel={t('files.deleteA11y', { name: a.name })}
             testID={`attachmentDelete_${a.id}`}
           >
             <AppIcon icon={Delete02Icon} size={20} color={colors.secondaryText} />
@@ -167,7 +170,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
       >
         <AppIcon icon={Add01Icon} size={20} color={colors.tint} />
         <Text style={[styles.addText, { color: colors.tint }]}>
-          {chargeDate ? 'Add a receipt' : 'Add a file'}
+          {chargeDate ? t('files.addReceipt') : t('files.addFile')}
         </Text>
         {!isPremium && <PremiumBadge />}
       </Pressable>
@@ -229,7 +232,7 @@ function PendingRow({ upload, first }: { upload: PendingUpload; first: boolean }
           {upload.name}
         </Text>
         <Text style={[styles.hint, { color: colors.secondaryText }]}>
-          Uploading {Math.round(upload.progress * 100)}%
+          {t('files.uploading', { percent: Math.round(upload.progress * 100) })}
         </Text>
       </View>
       <Pressable
@@ -238,7 +241,7 @@ function PendingRow({ upload, first }: { upload: PendingUpload; first: boolean }
         accessibilityRole="button"
         testID="attachmentCancelUpload"
       >
-        <Text style={[styles.cancel, { color: colors.tint }]}>Cancel</Text>
+        <Text style={[styles.cancel, { color: colors.tint }]}>{t('common.cancel')}</Text>
       </Pressable>
     </View>
   );
@@ -255,9 +258,9 @@ function AddFileSheet({
 }) {
   const { colors } = useTheme();
   const options: { source: PickSource; label: string; icon: typeof Camera01Icon }[] = [
-    { source: 'camera', label: 'Take photo', icon: Camera01Icon },
-    { source: 'photo', label: 'Choose photo', icon: Image01Icon },
-    { source: 'pdf', label: 'Choose PDF', icon: File01Icon },
+    { source: 'camera', label: t('files.takePhoto'), icon: Camera01Icon },
+    { source: 'photo', label: t('files.choosePhoto'), icon: Image01Icon },
+    { source: 'pdf', label: t('files.choosePdf'), icon: File01Icon },
   ];
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -300,7 +303,7 @@ function ImageViewer({
             onPress={onClose}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('common.close')}
             testID="attachmentViewerClose"
           >
             <AppIcon icon={Cancel01Icon} size={24} color="#fff" />
@@ -319,7 +322,7 @@ function ImageViewer({
             style={[styles.viewerImage, styles.viewerMessage]}
             testID="attachmentViewerRetry"
           >
-            <Text style={styles.viewerText}>Couldn’t load the photo. Tap to try again.</Text>
+            <Text style={styles.viewerText}>{t('files.photoFailed')}</Text>
           </Pressable>
         ) : (
           <ActivityIndicator color="#fff" style={styles.viewerImage} />

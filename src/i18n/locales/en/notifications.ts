@@ -1,0 +1,22 @@
+export default {
+  remindTomorrow: 'Remind me tomorrow',
+  enableForReminders: 'To get payment reminders, please enable notifications in Settings.',
+  today: 'today',
+  tomorrow: 'tomorrow',
+  inDays_one: 'in {{count}} day',
+  inDays_other: 'in {{count}} days',
+  trialTitle: '⏳ {{name}} free trial ends {{when}}',
+  trialBody:
+    'You’ll be charged {{price}} on {{date}}. Cancel before then if you don’t want to keep it.',
+  renewalTitle: '📅 {{name}} Renewal Coming Up',
+  renewalBody: 'Your {{name}} subscription renews {{when}} on {{date}}',
+  snoozedTitle: '📅 {{name}} Renewal Reminder',
+  snoozedBody: 'Snoozed reminder for your {{name}} subscription',
+  weekAhead: 'Your week ahead',
+  weekAheadBody_one: '{{count}} charge due this week. Open Recurr to see it.',
+  weekAheadBody_other: '{{count}} charges due this week. Open Recurr to see them.',
+  digestLine: '{{name}} {{day}} {{price}}',
+  digestTrialLine: '{{name}} {{day}} {{price}} (trial ends)',
+  more: '+{{count}} more',
+  thisWeek: 'This week: {{charges}} · {{total}}',
+};

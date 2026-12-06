@@ -30,6 +30,7 @@ import {
 } from './paymentDecisions';
 import { isScheduledCharge, displacedPayment } from './subscriptionsUtils';
 import { validPin, displayEndDay, displayTrialStart, displayPriorEnd } from './billingCalendar';
+import { t } from '@/src/i18n';
 
 const STORAGE_KEY_PREFIX = 'subscriptions:v1:';
 
@@ -130,7 +131,7 @@ function normalizeSubscription(raw: unknown): Subscription | null {
 async function readCache(userId: string) {
   const raw = await AsyncStorage.getItem(storageKey(userId));
   const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error('Invalid subscription cache.');
+  if (!Array.isArray(parsed)) throw new Error(t('subsErrors.invalidCache'));
   const rows: Subscription[] = [],
     invalid: unknown[] = [];
   for (const item of parsed) {
@@ -169,7 +170,7 @@ function mutateLocal(userId: string, change: (rows: Subscription[]) => Subscript
         (s) => s && typeof s === 'object' && 'id' in s && typeof s.id === 'string' && ids.has(s.id)
       )
     )
-      throw new Error('Cannot replace a damaged cached subscription.');
+      throw new Error(t('subsErrors.damagedCache'));
     await AsyncStorage.setItem(storageKey(userId), JSON.stringify([...next, ...invalid]));
     return next;
   });
@@ -248,11 +249,11 @@ function mapDocToSubscription(
 /** Never replace the Home cache with archive-inclusive results. Remote failures
  * must surface: an incomplete cache isn't a verified backup/destination. */
 export async function listForBackup(userId: string): Promise<Subscription[]> {
-  if (!userId) throw new Error('Sign in first.');
+  if (!userId) throw new Error(t('subsErrors.signInFirst'));
   const raw = await AsyncStorage.getItem(storageKey(userId));
   const local: Subscription[] = (raw ? JSON.parse(raw) : []).map((item: unknown) => {
     const sub = normalizeSubscription(item);
-    if (!sub || sub.userId !== userId) throw new Error('Unable to verify local subscriptions.');
+    if (!sub || sub.userId !== userId) throw new Error(t('subsErrors.verifyLocal'));
     return sub;
   });
   if (!isFirebaseConfigured()) return local;
@@ -472,7 +473,7 @@ export function savePaymentDecision(
     const configured = isFirebaseConfigured();
     function checkUser() {
       if (!uid || (configured && getFirebaseAuth().currentUser?.uid !== uid))
-        throw new Error('Sign in to the same account.');
+        throw new Error(t('subsErrors.sameAccount'));
     }
     checkUser();
     const rows = await readLocal(uid);
@@ -484,7 +485,7 @@ export function savePaymentDecision(
         edit.next &&
         !isScheduledCharge(sub, calendarDay(edit.due))
       )
-        throw new Error('This charge is no longer on the schedule.');
+        throw new Error(t('subsErrors.chargeGone'));
       return {
         ...sub,
         billingStartDay: sub.startDate
@@ -495,22 +496,21 @@ export function savePaymentDecision(
       };
     };
     if (!configured || target.startsWith('local_')) {
-      if (!local) throw new Error('Subscription no longer exists.');
+      if (!local) throw new Error(t('subsErrors.gone'));
       checkUser();
       const next = await mutateLocal(uid, (current) => {
         const row = current.find((s) => s.id === target);
-        if (!row) throw new Error('Subscription no longer exists.');
+        if (!row) throw new Error(t('subsErrors.gone'));
         return mergeLocal(current, apply(row));
       });
       return next.find((s) => s.id === target)!;
     }
-    if (local?.pendingSync)
-      throw new Error('Sync the subscription edits before logging this payment.');
+    if (local?.pendingSync) throw new Error(t('subsErrors.syncFirst'));
     const ref = doc(firestore, 'users', uid, 'subscriptions', target);
     const saved = await runTransaction(firestore, async (tx) => {
       checkUser();
       const snap = await tx.get(ref);
-      if (!snap.exists()) throw new Error('Subscription no longer exists.');
+      if (!snap.exists()) throw new Error(t('subsErrors.gone'));
       const sub = mapDocToSubscription(target, uid, snap.data());
       const result = apply(sub);
       if (result.paymentLogs !== sub.paymentLogs)
@@ -632,7 +632,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
   const localOnly = !isFirebaseConfigured() || sub.id.startsWith('local_');
   if (scheduleChanged && localOnly) {
     const displaced = displacedPayment(sub);
-    if (displaced) throw new Error(`Schedule conflicts with the logged charge on ${displaced}.`);
+    if (displaced) throw new Error(t('subsErrors.scheduleConflict', { date: displaced }));
   }
   if (localOnly)
     await cacheRow(
@@ -700,7 +700,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         }
         const data = snap.data();
         if (data.localOriginId !== sub.id)
-          throw new PromotionConflict('Subscription identity conflict.');
+          throw new PromotionConflict(t('subsErrors.identityConflict'));
         // An earlier create landed but its cache write did not, so this row may
         // have changed since. Apply it, merging logs changed on either copy.
         // The committed reminder handle is the live one: the staged row may
@@ -710,7 +710,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         const paymentLogs = mergePaymentLogs(base, stagedLogs, fresh.paymentLogs ?? {});
         const displaced = displacedPayment({ ...sub, paymentLogs });
         if (displaced)
-          throw new PromotionConflict(`Schedule conflicts with the logged charge on ${displaced}.`);
+          throw new PromotionConflict(t('subsErrors.scheduleConflict', { date: displaced }));
         const notificationId = fresh.notificationId ?? null;
         // If this cache write fails too, the staged row still holds these logs.
         tx.set(docRef, { ...fields, stagedLogs, paymentLogs, notificationId });
@@ -758,15 +758,12 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
       // Check inside the same transaction as the schedule change.
       committed = await runTransaction(firestore, async (tx) => {
         const snap = await tx.get(ref);
-        if (!snap.exists()) throw new ScheduleConflict(null, 'This subscription was deleted.');
+        if (!snap.exists()) throw new ScheduleConflict(null, t('subsErrors.deleted'));
         const fresh = mapDocToSubscription(sub.id, userId, snap.data());
         const displaced =
           writeSchedule && displacedPayment({ ...sub, paymentLogs: fresh.paymentLogs });
         if (displaced)
-          throw new ScheduleConflict(
-            fresh,
-            `Schedule conflicts with the logged charge on ${displaced}.`
-          );
+          throw new ScheduleConflict(fresh, t('subsErrors.scheduleConflict', { date: displaced }));
         const schedule = scheduleOf(writeSchedule ? sub : fresh);
         if (writeSchedule) {
           schedule.creationDay ??= fresh.creationDay ?? paymentDay(new Date(fresh.createdAt));
@@ -802,7 +799,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
     // The next successful upsert of this subscription clears the flag.
     console.log('[subscriptions] upsertSubscription Firestore failed (local kept, pendingSync)', e);
     if (!localOnly && writeSchedule && displacedPayment(sub))
-      throw new Error('Connect to verify this schedule change against payment history.');
+      throw new Error(t('subsErrors.connectToVerify'));
     const pending: Subscription = {
       ...sub,
       pendingSync: true,
@@ -838,7 +835,7 @@ export function replaceSavedReminder(saved: Subscription, notificationId: string
       (row.notificationId ?? null) !== (saved.notificationId ?? null) ||
       Boolean(row.paymentLogs?.[today]) !== Boolean(saved.paymentLogs?.[today])
     )
-      throw new Error('Reminder settings changed.');
+      throw new Error(t('subsErrors.reminderChanged'));
   };
   return inLocalQueue(`row/${userId}/${id}`, async () => {
     const cloud = isFirebaseConfigured() && !id.startsWith('local_') && !saved.pendingSync;

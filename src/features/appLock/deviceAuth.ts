@@ -1,5 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
+import { t } from '@/src/i18n';
 
 /**
  * - success: unlocked.
@@ -52,17 +53,20 @@ export async function deviceCanLock(): Promise<boolean> {
 }
 
 /** The name of the unlock method to show, e.g. "Face ID" or "Fingerprint". */
+/** What unlocking with the device passcode is called (compare against it). */
+export const passcodeName = () => t('appLock.methodPasscode');
+
 export async function unlockMethodName(): Promise<string> {
   try {
     const level = await LocalAuthentication.getEnrolledLevelAsync();
-    if (level < LocalAuthentication.SecurityLevel.BIOMETRIC_WEAK) return 'Passcode';
+    if (level < LocalAuthentication.SecurityLevel.BIOMETRIC_WEAK) return passcodeName();
     const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
     const face = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
     if (Platform.OS === 'ios') return face ? 'Face ID' : 'Touch ID';
     return face && !types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)
-      ? 'Face unlock'
-      : 'Fingerprint';
+      ? t('appLock.methodFace')
+      : t('appLock.methodFingerprint');
   } catch {
-    return 'Passcode';
+    return passcodeName();
   }
 }

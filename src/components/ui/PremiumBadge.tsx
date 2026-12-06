@@ -5,6 +5,7 @@ import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { t } from '@/src/i18n';
 
 export type PremiumBadgeSize = 'sm' | 'md' | 'lg';
 
@@ -36,7 +37,7 @@ export function PremiumBadge({ size = 'sm', style }: PremiumBadgeProps) {
         color={PREMIUM_COLORS.text}
         fill={PREMIUM_COLORS.text}
       />
-      <Text style={[styles.text, sizeStyles.text]}>PREMIUM</Text>
+      <Text style={[styles.text, sizeStyles.text]}>{t('common.premiumBadge')}</Text>
     </View>
   );
 }

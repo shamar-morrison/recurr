@@ -7,6 +7,8 @@ import { FormSection } from '@/src/components/ui/FormSection';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { TRIAL_LENGTH_OPTIONS, TrialLength } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { trialLengthLabel } from '@/src/i18n/labels';
 
 interface TrialSectionProps {
   isTrial: boolean;
@@ -79,9 +81,9 @@ export function TrialSection({
         ]}
       >
         <View style={styles.toggleText}>
-          <Text style={[styles.toggleTitle, { color: colors.text }]}>Free trial</Text>
+          <Text style={[styles.toggleTitle, { color: colors.text }]}>{t('editor.freeTrial')}</Text>
           <Text style={[styles.toggleSubtitle, { color: colors.secondaryText }]}>
-            Get reminded before the first charge
+            {t('editor.freeTrialHint')}
           </Text>
         </View>
         <Switch
@@ -96,7 +98,7 @@ export function TrialSection({
 
       {isTrial && (
         <>
-          <FormSection label="Trial started">
+          <FormSection label={t('editor.trialStarted')}>
             <Pressable
               style={[
                 styles.dateInput,
@@ -121,7 +123,7 @@ export function TrialSection({
             )}
           </FormSection>
 
-          <FormSection label="Trial length">
+          <FormSection label={t('editor.trialLength')}>
             <View style={styles.chipsRow}>
               {TRIAL_LENGTH_OPTIONS.map((option) => {
                 const active = isPresetSelected(option.value);
@@ -139,7 +141,7 @@ export function TrialSection({
                     testID={`subscriptionEditorTrialPreset_${option.label}`}
                   >
                     <Text style={[styles.chipText, { color: active ? '#fff' : colors.text }]}>
-                      {option.label}
+                      {trialLengthLabel(option.value)}
                     </Text>
                   </Pressable>
                 );
@@ -159,13 +161,13 @@ export function TrialSection({
                 testID="subscriptionEditorTrialPreset_custom"
               >
                 <Text style={[styles.chipText, { color: customSelected ? '#fff' : colors.text }]}>
-                  Custom
+                  {t('editor.custom')}
                 </Text>
               </Pressable>
             </View>
           </FormSection>
 
-          <FormSection label="Trial ends · first charge">
+          <FormSection label={t('editor.trialEnds')}>
             <Pressable
               style={[
                 styles.dateInput,
@@ -196,11 +198,14 @@ export function TrialSection({
             ) : (
               <Text style={[styles.helper, { color: colors.secondaryText }]}>
                 {trialHasEnded
-                  ? 'This trial has ended, so it’s tracked as a regular subscription from this date.'
-                  : `${amountLabel ? `You’ll first be charged ${amountLabel}` : 'Your first charge is'} on ${formatDate(trialEndDate)}. Providers often charge at the start of that day.`}
-                {reminderDefaulted && !trialHasEnded
-                  ? ' We’ve turned on a reminder 2 days before.'
-                  : ''}
+                  ? t('editor.trialEnded')
+                  : amountLabel
+                    ? t('editor.firstChargedAmount', {
+                        amount: amountLabel,
+                        date: formatDate(trialEndDate),
+                      })
+                    : t('editor.firstChargeOn', { date: formatDate(trialEndDate) })}
+                {reminderDefaulted && !trialHasEnded ? t('editor.reminderDefaulted') : ''}
               </Text>
             )}
           </FormSection>

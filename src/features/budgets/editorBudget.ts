@@ -7,6 +7,8 @@ import {
 import { toListItem } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 /**
  * Budgets an editor save would push over: the user's subscriptions with
@@ -39,8 +41,13 @@ export function projectBudgetWarnings(args: {
 export function budgetWarningMessage(warnings: BudgetWarning[], currency: string): string {
   return warnings
     .map((w) => {
-      const which = w.scope === 'overall' ? 'monthly budget' : `${w.category} budget`;
-      return `This puts you ${formatMoney(w.overBy, currency)}/mo over your ${which} (${formatMoney(w.limit, currency)}).`;
+      const amounts = {
+        over: formatMoney(w.overBy, currency),
+        limit: formatMoney(w.limit, currency),
+      };
+      return w.scope === 'overall'
+        ? t('budgets.overOverall', amounts)
+        : t('budgets.overCategory', { ...amounts, category: categoryLabel(w.category ?? '') });
     })
     .join('\n');
 }

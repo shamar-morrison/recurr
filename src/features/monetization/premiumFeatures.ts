@@ -15,6 +15,7 @@ import {
   ZapIcon,
 } from '@hugeicons/core-free-icons';
 import type { IconSvgElement } from '@hugeicons/react-native';
+import { t } from '@/src/i18n';
 
 export interface PremiumFeature {
   /** Unique identifier for the feature */
@@ -37,51 +38,51 @@ export function getPremiumFeatures(freeTierLimit: number): PremiumFeature[] {
   return [
     {
       id: 'unlimited-subscriptions',
-      title: 'Unlimited Subscriptions',
-      shortTitle: 'Unlimited subscriptions',
-      description: `Track all your subscriptions without limits. Free users can only track ${freeTierLimit}.`,
+      title: t('premium.unlimitedTitle'),
+      shortTitle: t('premium.unlimitedShort'),
+      description: t('premium.unlimitedBody', { limit: freeTierLimit }),
       icon: ZapIcon,
     },
     {
       id: 'export-data',
-      title: 'Export Your Data',
-      shortTitle: 'Export to CSV & Markdown',
-      description: 'Export to CSV or Markdown anytime. Keep your data portable and backed up.',
+      title: t('premium.exportTitle'),
+      shortTitle: t('premium.exportShort'),
+      description: t('premium.exportBody'),
       icon: Upload01Icon,
     },
     {
       id: 'calendar-export',
-      title: 'Calendar Export',
-      shortTitle: 'Charges in your calendar',
-      description: 'Add your upcoming charges to Apple, Google or Outlook Calendar.',
+      title: t('premium.calendarTitle'),
+      shortTitle: t('premium.calendarShort'),
+      description: t('premium.calendarBody'),
       icon: Calendar03Icon,
     },
     {
       id: 'unlimited-reminders',
-      title: 'Unlimited Reminders',
-      shortTitle: 'Unlimited reminders',
-      description: 'Never miss a payment. Set as many reminders as you need.',
+      title: t('premium.remindersTitle'),
+      shortTitle: t('premium.remindersShort'),
+      description: t('premium.remindersBody'),
       icon: Notification01Icon,
     },
     {
       id: 'detailed-reports',
-      title: 'Detailed Reports',
-      shortTitle: 'Detailed reports & analytics',
-      description: 'Access charts, trends and analytics to understand your spending patterns.',
+      title: t('premium.reportsTitle'),
+      shortTitle: t('premium.reportsShort'),
+      description: t('premium.reportsBody'),
       icon: ChartBarLineIcon,
     },
     {
       id: 'category-budgets',
-      title: 'Category Budgets',
-      shortTitle: 'Budgets per category',
-      description: 'Set a monthly budget for each category and get warned before going over.',
+      title: t('premium.budgetsTitle'),
+      shortTitle: t('premium.budgetsShort'),
+      description: t('premium.budgetsBody'),
       icon: Wallet01Icon,
     },
     {
       id: 'receipts-files',
-      title: 'Receipts & Files',
-      shortTitle: 'Receipts & files',
-      description: 'Keep receipts, invoices and confirmations with each subscription and charge.',
+      title: t('premium.filesTitle'),
+      shortTitle: t('premium.filesShort'),
+      description: t('premium.filesBody'),
       icon: Attachment01Icon,
     },
   ];

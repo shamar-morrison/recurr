@@ -4,26 +4,29 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 export default function NotFoundScreen() {
   const { colors } = useTheme();
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Not Found' }} />
+      <Stack.Screen options={{ title: t('errors.notFound') }} />
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Text style={[styles.title, { color: colors.text }]} testID="notFoundTitle">
-          We couldn't find that screen.
+          {t('errors.notFoundTitle')}
         </Text>
         <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-          If you got here from a deep link, it may be outdated.
+          {t('errors.notFoundHint')}
         </Text>
 
         <Link
           href="/subscriptions"
           style={[styles.link, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
-          <Text style={[styles.linkText, { color: colors.tint }]}>Back to subscriptions</Text>
+          <Text style={[styles.linkText, { color: colors.tint }]}>
+            {t('errors.backToSubscriptions')}
+          </Text>
         </Link>
       </View>
     </>

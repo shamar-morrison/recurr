@@ -6,6 +6,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import type { DuplicateGroup } from './duplicates';
+import { t } from '@/src/i18n';
 
 type Props = {
   groups: DuplicateGroup[];
@@ -28,12 +29,12 @@ export function DuplicateGroupsNotice({ groups, onReview, onKeepBoth }: Props) {
       <View style={styles.header}>
         <AppIcon icon={AlertCircleIcon} color={colors.warning} size={18} />
         <Text style={[styles.title, { color: colors.text }]}>
-          Possible duplicate: {group.name} ×{group.ids.length}
-          {more > 0 ? ` · ${more} more` : ''}
+          {t('duplicates.groupTitle', { name: group.name, n: group.ids.length })}
+          {more > 0 ? t('duplicates.more', { n: more }) : ''}
         </Text>
       </View>
       <Text style={[styles.body, { color: colors.secondaryText }]}>
-        If one was added by mistake, delete it. Its payment history is deleted with it.
+        {t('duplicates.groupBody')}
       </Text>
       <View style={styles.actions}>
         <Pressable
@@ -42,11 +43,11 @@ export function DuplicateGroupsNotice({ groups, onReview, onKeepBoth }: Props) {
           testID="duplicateKeepBoth"
         >
           <Text style={[styles.secondary, { color: colors.secondaryText }]}>
-            {group.ids.length > 2 ? 'Keep all' : 'Keep both'}
+            {group.ids.length > 2 ? t('duplicates.keepAll') : t('duplicates.keepBoth')}
           </Text>
         </Pressable>
         <Pressable onPress={() => onReview(group.name)} hitSlop={8} testID="duplicateReview">
-          <Text style={[styles.primary, { color: colors.tint }]}>Review</Text>
+          <Text style={[styles.primary, { color: colors.tint }]}>{t('duplicates.review')}</Text>
         </Pressable>
       </View>
     </View>
@@ -64,6 +65,8 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.semiBold },
   body: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, lineHeight: 18 },
   actions: {
+    flexWrap: 'wrap',
+    rowGap: SPACING.sm,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: SPACING.xl,

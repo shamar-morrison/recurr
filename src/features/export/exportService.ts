@@ -8,6 +8,8 @@ import {
   displayEndDay,
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
+import { appLocale, t } from '@/src/i18n';
+import { categoryLabel, cycleLabel, paymentMethodLabel } from '@/src/i18n/labels';
 
 /**
  * Formats a timestamp to a date string using the user's preferred format.
@@ -27,7 +29,7 @@ function formatTimestamp(
   }
 
   // Append time in user's locale format
-  const time = date.toLocaleTimeString(undefined, {
+  const time = date.toLocaleTimeString(appLocale(), {
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -185,23 +187,28 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
   const lines: string[] = [];
 
   // Title
-  lines.push('# Subscription Export');
+  lines.push(`# ${t('exportReport.title')}`);
   lines.push('');
-  lines.push(`Exported on: ${new Date().toLocaleDateString()}`);
+  lines.push(t('exportReport.exportedOn', { date: new Date().toLocaleDateString(appLocale()) }));
   lines.push('');
 
   if (subscriptions.length === 0) {
-    lines.push('No subscriptions to export.');
+    lines.push(t('settings.noDataBody'));
     return lines.join('\n');
   }
 
   // Table header
-  lines.push(
-    '| Service | Category | Amount | Billing Cycle | Billing Day | Payment Method | Trial Ends |'
-  );
-  lines.push(
-    '|---------|----------|--------|---------------|-------------|----------------|------------|'
-  );
+  const columns = [
+    t('exportReport.service'),
+    t('exportReport.category'),
+    t('exportReport.amount'),
+    t('exportReport.billingCycle'),
+    t('exportReport.billingDay'),
+    t('exportReport.paymentMethod'),
+    t('exportReport.trialEnds'),
+  ];
+  lines.push(`| ${columns.join(' | ')} |`);
+  lines.push(`|${columns.map((c) => '-'.repeat(c.length + 2)).join('|')}|`);
 
   // Table rows
   for (const sub of subscriptions) {
@@ -210,18 +217,18 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
     const escapeCell = (val: string | number) => String(val).replace(/\|/g, '\\|');
     const row = [
       escapeCell(sub.serviceName),
-      escapeCell(sub.category),
+      escapeCell(categoryLabel(sub.category)),
       escapeCell(amount),
-      escapeCell(sub.billingCycle),
+      escapeCell(cycleLabel(sub.billingCycle)),
       escapeCell(sub.billingDay),
-      escapeCell(sub.paymentMethod ?? '-'),
-      escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString() : '-'),
+      escapeCell(sub.paymentMethod ? paymentMethodLabel(sub.paymentMethod) : '-'),
+      escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString(appLocale()) : '-'),
     ];
     lines.push(`| ${row.join(' | ')} |`);
   }
 
   lines.push('');
-  lines.push(`Total: ${subscriptions.length} subscription(s)`);
+  lines.push(t('exportReport.total', { count: subscriptions.length }));
 
   return lines.join('\n');
 }
@@ -258,13 +265,13 @@ export async function exportData(
   // Check if sharing is available
   const isAvailable = await Sharing.isAvailableAsync();
   if (!isAvailable) {
-    throw new Error('Sharing is not available on this device');
+    throw new Error(t('common.sharingUnavailable'));
   }
 
   // Open share sheet
   await Sharing.shareAsync(file.uri, {
     mimeType: format === 'csv' ? 'text/csv' : 'text/markdown',
-    dialogTitle: 'Export Subscriptions',
+    dialogTitle: t('exportReport.dialogTitle'),
   });
 
   // Clean up temp file after sharing

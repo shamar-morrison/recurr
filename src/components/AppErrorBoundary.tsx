@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LightColors } from '@/constants/colors';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { t } from '@/src/i18n';
 
 type Props = {
   children: React.ReactNode;
@@ -22,7 +23,7 @@ export class AppErrorBoundary extends React.PureComponent<Props, State> {
   state: State = { hasError: false };
 
   static getDerivedStateFromError(error: unknown): State {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = error instanceof Error ? error.message : t('common.unknownError');
     console.error('[AppErrorBoundary] getDerivedStateFromError', { message });
     return { hasError: true, errorMessage: message };
   }
@@ -62,19 +63,19 @@ function ErrorFallback({ onReset }: { onReset: () => void }) {
           },
         ]}
       >
-        <Text style={[styles.title, { color: colors.text }]}>Oops</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('errors.oops')}</Text>
         <Text
           style={[styles.subtitle, { color: colors.secondaryText }]}
           testID="errorBoundarySubtitle"
         >
-          Something went wrong. Try again.
+          {t('errors.somethingWrong')}
         </Text>
         <Pressable
           onPress={onReset}
           style={[styles.button, { backgroundColor: colors.tint }]}
           testID="errorBoundaryReset"
         >
-          <Text style={styles.buttonText}>Reset</Text>
+          <Text style={styles.buttonText}>{t('errors.reset')}</Text>
         </Pressable>
       </View>
     </View>

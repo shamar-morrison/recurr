@@ -11,6 +11,7 @@ import type { Subscription } from '@/src/features/subscriptions/types';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { findMatches, isCurrent, looksIdentical } from './duplicates';
+import { t } from '@/src/i18n';
 
 type Props = {
   subscriptions: Subscription[] | undefined;
@@ -48,15 +49,20 @@ export function DuplicateNotice({
   const first = current[0] ?? matches[0];
   const service = first.serviceName.trim();
   let text: string;
-  if (current.length > 1) text = `You already track ${current.length} ${service} subscriptions.`;
+  if (current.length > 1) text = t('duplicates.trackMany', { count: current.length, service });
   else if (current.length === 1)
     text = looksIdentical(first, draft)
-      ? `This looks identical to ${service}, which you already track.`
-      : `You already track ${service} · ${formatMoney(first.amount, first.currency)} ` +
-        `${getBillingCycleLabel(first.billingCycle).toLowerCase()}.`;
+      ? t('duplicates.identical', { service })
+      : t('duplicates.alreadyTrack', {
+          service,
+          price: formatMoney(first.amount, first.currency),
+          cycle: getBillingCycleLabel(first.billingCycle).toLowerCase(),
+        });
   else {
     const end = displayEndDay(first);
-    text = `You tracked ${service}${end ? ` until ${formatDate(end)}` : ''}. Resubscribe instead?`;
+    text = end
+      ? t('duplicates.trackedUntil', { service, date: formatDate(end) })
+      : t('duplicates.tracked', { service });
   }
 
   return (
@@ -77,11 +83,11 @@ export function DuplicateNotice({
         disabled={disabled}
         accessibilityState={{ disabled }}
         accessibilityRole="button"
-        accessibilityLabel={`View ${service}`}
+        accessibilityLabel={t('duplicates.viewA11y', { service })}
         testID="duplicateNoticeView"
       >
         <Text style={[styles.action, { color: colors.tint }, disabled && styles.disabled]}>
-          View
+          {t('duplicates.view')}
         </Text>
       </Pressable>
     </View>

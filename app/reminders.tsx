@@ -1,5 +1,10 @@
 import { router, Stack } from 'expo-router';
-import { FilterIcon, FlaskConicalIcon, Notification01Icon, NotificationOff01Icon } from '@hugeicons/core-free-icons';
+import {
+  FilterIcon,
+  FlaskConicalIcon,
+  Notification01Icon,
+  NotificationOff01Icon,
+} from '@hugeicons/core-free-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -50,12 +55,10 @@ import {
   useSubscriptionsQuery,
   useUpsertSubscriptionMutation,
 } from '@/src/features/subscriptions/subscriptionsHooks';
-import {
-  REMINDER_OPTIONS,
-  Subscription,
-  SubscriptionCategory,
-} from '@/src/features/subscriptions/types';
+import { Subscription, SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { scheduleTestNotification } from '@/src/utils/devUtils';
+import { appLocale, t } from '@/src/i18n';
+import { categoryLabel, reminderLabel } from '@/src/i18n/labels';
 
 type FilterCategory = SubscriptionCategory | 'All';
 
@@ -94,9 +97,10 @@ export default function RemindersScreen() {
   }, [subscriptionsQuery.data, dayKey]);
 
   const subscriptionsWithReminders = useMemo(
-    () => selectedCategory === 'All'
-      ? activeReminders
-      : activeReminders.filter((s) => s.category === selectedCategory),
+    () =>
+      selectedCategory === 'All'
+        ? activeReminders
+        : activeReminders.filter((s) => s.category === selectedCategory),
     [activeReminders, selectedCategory]
   );
 
@@ -106,21 +110,20 @@ export default function RemindersScreen() {
     return Array.from(categories);
   }, [activeReminders]);
 
-  const getReminderLabel = useCallback((days: number | null | undefined) => {
-    if (!days) return 'None';
-    const option = REMINDER_OPTIONS.find((o) => o.value === days);
-    return option?.label ?? `${days} day${days > 1 ? 's' : ''} before`;
-  }, []);
+  const getReminderLabel = useCallback(
+    (days: number | null | undefined) => reminderLabel(days),
+    []
+  );
 
   const handleRemoveReminder = useCallback(
     async (subscription: Subscription) => {
       Alert.alert(
-        'Remove Reminder',
-        `Remove the billing reminder for ${subscription.serviceName}?`,
+        t('reminders.removeTitle'),
+        t('reminders.removeBody', { name: subscription.serviceName }),
         [
-          { text: 'Cancel', style: 'cancel' },
+          { text: t('common.cancel'), style: 'cancel' },
           {
-            text: 'Remove',
+            text: t('common.remove'),
             style: 'destructive',
             onPress: async () => {
               try {
@@ -137,7 +140,7 @@ export default function RemindersScreen() {
                 });
               } catch (e) {
                 console.error('[reminders] Failed to remove reminder:', e);
-                Alert.alert('Error', 'Failed to remove reminder. Please try again.');
+                Alert.alert(t('common.error'), t('reminders.removeFailed'));
               }
             },
           },
@@ -158,12 +161,12 @@ export default function RemindersScreen() {
     if (subscriptionsWithReminders.length === 0) return;
 
     Alert.alert(
-      'Clear All Reminders',
-      `Remove all ${subscriptionsWithReminders.length} billing reminders?`,
+      t('reminders.clearAllTitle'),
+      t('reminders.clearAllBody', { count: subscriptionsWithReminders.length }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Clear All',
+          text: t('reminders.clearAll'),
           style: 'destructive',
           onPress: async () => {
             setIsClearingAll(true);
@@ -197,15 +200,15 @@ export default function RemindersScreen() {
 
               if (failures.length > 0) {
                 Alert.alert(
-                  'Partial Success',
-                  `Failed to clear reminders for: ${failures.join(', ')}. Please try again.`
+                  t('reminders.partialTitle'),
+                  t('reminders.partialBody', { names: failures.join(', ') })
                 );
               } else {
-                Alert.alert('Success', 'All reminders cleared successfully.');
+                Alert.alert(t('reminders.successTitle'), t('reminders.clearedAll'));
               }
             } catch (e) {
               console.error('[reminders] Unexpected error during bulk clear:', e);
-              Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+              Alert.alert(t('common.error'), t('reminders.unexpected'));
             } finally {
               setIsClearingAll(false);
             }
@@ -307,7 +310,7 @@ export default function RemindersScreen() {
       result: { notificationId: string | null; snoozedUntil: number | null }
     ) => {
       if (!result.notificationId || !result.snoozedUntil) {
-        Alert.alert('Error', 'Failed to snooze reminder. Please try again.');
+        Alert.alert(t('common.error'), t('reminders.snoozeFailed'));
         return;
       }
       try {
@@ -323,7 +326,7 @@ export default function RemindersScreen() {
         setShowCustomDatePicker(false);
       } catch (e) {
         console.error('[reminders] Failed to persist snooze:', e);
-        Alert.alert('Error', 'Failed to snooze reminder. Please try again.');
+        Alert.alert(t('common.error'), t('reminders.snoozeFailed'));
       }
     },
     [upsertMutation]
@@ -334,8 +337,8 @@ export default function RemindersScreen() {
       // Re-check at tap time: the option may have been offered before midnight.
       if (!snoozeDaysFitTrial(subscription, days)) {
         Alert.alert(
-          'Trial ends before then',
-          `${subscription.serviceName}'s free trial ends too soon for that snooze. Pick a shorter one so you're reminded before you're charged.`
+          t('reminders.trialEndsFirst'),
+          t('reminders.trialTooSoon', { name: subscription.serviceName })
         );
         return;
       }
@@ -362,14 +365,17 @@ export default function RemindersScreen() {
       const snoozeDate = new Date(date);
       snoozeDate.setHours(hour, 0, 0, 0);
       if (snoozeDate.getTime() <= Date.now()) {
-        Alert.alert('Invalid date', 'Please pick a future date to snooze until.');
+        Alert.alert(t('reminders.invalidDate'), t('reminders.pickFuture'));
         return;
       }
       const trialLimit = latestTrialSnoozeTime(snoozeTarget);
       if (trialLimit !== null && snoozeDate.getTime() > trialLimit) {
         Alert.alert(
-          'Trial ends before then',
-          `${snoozeTarget.serviceName}'s free trial ends on ${formatSnoozedUntil(trialLimit + 60 * 60 * 1000)}. Pick an earlier date so you're reminded before you're charged.`
+          t('reminders.trialEndsFirst'),
+          t('reminders.trialEndsOn', {
+            name: snoozeTarget.serviceName,
+            date: formatSnoozedUntil(trialLimit + 60 * 60 * 1000),
+          })
         );
         return;
       }
@@ -398,7 +404,7 @@ export default function RemindersScreen() {
           // snapshot the list rendered from.
           const fresh = await getSubscription(subscription.userId, subscription.id);
           if (!fresh) {
-            Alert.alert('Error', 'Subscription not found. Please try again.');
+            Alert.alert(t('common.error'), t('reminders.notFound'));
             return;
           }
           if (!isSnoozedActive(fresh)) return; // already cleared elsewhere — no-op
@@ -444,10 +450,7 @@ export default function RemindersScreen() {
             return;
           }
           if (!notificationId) {
-            Alert.alert(
-              'Could not reschedule',
-              'The reminder could not be re-scheduled (check notification permissions). Your snooze was left untouched — please try again.'
-            );
+            Alert.alert(t('reminders.rescheduleFailed'), t('reminders.rescheduleFailedBody'));
             return;
           }
           if (fresh.notificationId) {
@@ -464,7 +467,7 @@ export default function RemindersScreen() {
         });
       } catch (e) {
         console.error('[reminders] Failed to un-snooze:', e);
-        Alert.alert('Error', 'Failed to un-snooze. Please try again.');
+        Alert.alert(t('common.error'), t('reminders.unsnoozeFailed'));
       } finally {
         setUnsnoozeId(null);
       }
@@ -513,7 +516,7 @@ export default function RemindersScreen() {
                 ]}
               >
                 <Text style={[styles.snoozedPillText, { color: colors.warning }]}>
-                  Snoozed to {formatSnoozedUntil(item.snoozedUntil)}
+                  {t('reminders.snoozedTo', { date: formatSnoozedUntil(item.snoozedUntil) })}
                 </Text>
               </View>
             ) : (
@@ -542,7 +545,7 @@ export default function RemindersScreen() {
                 testID={`unsnoozeButton_${item.id}`}
               >
                 <Text style={[styles.snoozeButtonText, { color: colors.warning }]}>
-                  {busy ? 'Working…' : 'Un-snooze'}
+                  {busy ? t('reminders.working') : t('reminders.unsnooze')}
                 </Text>
               </Pressable>
             ) : (
@@ -551,7 +554,9 @@ export default function RemindersScreen() {
                 style={styles.snoozeButton}
                 testID={`snoozeButton_${item.id}`}
               >
-                <Text style={[styles.snoozeButtonText, { color: colors.tint }]}>Snooze</Text>
+                <Text style={[styles.snoozeButtonText, { color: colors.tint }]}>
+                  {t('reminders.snooze')}
+                </Text>
               </Pressable>
             )}
           </View>
@@ -582,21 +587,21 @@ export default function RemindersScreen() {
     () => (
       <EmptyState
         icon={<AppIcon icon={NotificationOff01Icon} color={colors.secondaryText} size={48} />}
-        title={selectedCategory === 'All' ? 'No Reminders Set' : 'No Reminders Found'}
+        title={selectedCategory === 'All' ? t('reminders.emptyTitle') : t('reminders.noneFound')}
         description={
           selectedCategory === 'All'
-            ? 'Add reminders to your subscriptions to get notified before they renew. You can set reminders when creating or editing a subscription.'
-            : `No reminders found for ${selectedCategory} subscriptions. Try selecting a different category.`
+            ? t('reminders.emptyHint')
+            : t('reminders.noneFoundHint', { category: categoryLabel(selectedCategory) })
         }
         size="lg"
         action={
           selectedCategory === 'All' ? (
             <Button
-              title="View Subscriptions"
+              title={t('reminders.viewSubscriptions')}
               onPress={() => router.push('/(tabs)/(home)/subscriptions')}
             />
           ) : (
-            <Button title="Clear Filter" onPress={() => setSelectedCategory('All')} />
+            <Button title={t('reminders.clearFilter')} onPress={() => setSelectedCategory('All')} />
           )
         }
       />
@@ -610,9 +615,8 @@ export default function RemindersScreen() {
     return (
       <View style={styles.header}>
         <Text style={[styles.headerCount, { color: colors.secondaryText }]}>
-          {subscriptionsWithReminders.length} reminder
-          {subscriptionsWithReminders.length !== 1 ? 's' : ''} set
-          {selectedCategory !== 'All' ? ` (${selectedCategory})` : ''}
+          {t('reminders.count', { count: subscriptionsWithReminders.length })}
+          {selectedCategory !== 'All' ? ` (${categoryLabel(selectedCategory)})` : ''}
         </Text>
         <Pressable
           onPress={handleClearAll}
@@ -622,7 +626,9 @@ export default function RemindersScreen() {
           {isClearingAll ? (
             <ActivityIndicator size="small" color={colors.negative} />
           ) : (
-            <Text style={[styles.clearAllText, { color: colors.negative }]}>Clear All</Text>
+            <Text style={[styles.clearAllText, { color: colors.negative }]}>
+              {t('reminders.clearAll')}
+            </Text>
           )}
         </Pressable>
       </View>
@@ -666,7 +672,11 @@ export default function RemindersScreen() {
         options={{
           headerShown: true,
           header: () => (
-            <StackHeader title="Billing Reminders" showBack headerRight={headerRight} />
+            <StackHeader
+              title={t('settings.billingReminders')}
+              showBack
+              headerRight={headerRight}
+            />
           ),
         }}
       />
@@ -703,15 +713,15 @@ export default function RemindersScreen() {
               <AppIcon icon={NotificationOff01Icon} color={colors.negative} size={24} />
               <View style={styles.disabledBannerText}>
                 <Text style={[styles.disabledBannerTitle, { color: colors.text }]}>
-                  Notifications are disabled
+                  {t('reminders.disabledTitle')}
                 </Text>
                 <Text style={[styles.disabledBannerDesc, { color: colors.secondaryText }]}>
-                  You won&apos;t receive billing reminders until you turn them back on.
+                  {t('reminders.disabledBody')}
                 </Text>
               </View>
             </View>
             <Button
-              title="Tap here to enable notifications"
+              title={t('reminders.enable')}
               onPress={openAppNotificationSettings}
               variant="primary"
               size="md"
@@ -726,7 +736,7 @@ export default function RemindersScreen() {
       {/* Category Filter Modal */}
       <BaseModal
         visible={showFilterModal}
-        title="Filter by Category"
+        title={t('reminders.filterTitle')}
         onClose={() => setShowFilterModal(false)}
       >
         <FlatList<FilterCategory>
@@ -746,7 +756,7 @@ export default function RemindersScreen() {
 
             return (
               <BaseModalListItem
-                label={item}
+                label={item === 'All' ? t('home.all') : categoryLabel(item)}
                 isSelected={isSelected}
                 disabled={!hasReminders && (item as string) !== 'All'}
                 onPress={() => {
@@ -764,7 +774,11 @@ export default function RemindersScreen() {
       {/* Snooze Picker Modal */}
       <BaseModal
         visible={snoozeTarget !== null}
-        title={snoozeTarget ? `Snooze ${snoozeTarget.serviceName}` : 'Snooze reminder'}
+        title={
+          snoozeTarget
+            ? t('reminders.snoozeNamed', { name: snoozeTarget.serviceName })
+            : t('reminders.snoozeReminder')
+        }
         onClose={() => {
           if (!isSnoozing) {
             setSnoozeTarget(null);
@@ -775,14 +789,16 @@ export default function RemindersScreen() {
         {snoozeOptions.trialLimit !== null && (
           <Text style={[styles.trialSnoozeNote, { color: colors.secondaryText }]}>
             {snoozeOptions.presets.length === 0 && !snoozeOptions.allowCustom
-              ? 'This free trial ends too soon to snooze. Cancel with the provider now if you don’t want to keep it.'
-              : `Free trial ends ${formatSnoozedUntil(snoozeOptions.trialLimit + 60 * 60 * 1000)}, so snoozes stay before then.`}
+              ? t('reminders.trialNoSnooze')
+              : t('reminders.trialSnoozeNote', {
+                  date: formatSnoozedUntil(snoozeOptions.trialLimit + 60 * 60 * 1000),
+                })}
           </Text>
         )}
         {snoozeOptions.presets.map((preset) => (
           <BaseModalListItem
             key={preset.label}
-            label={isSnoozing ? `${preset.label}…` : preset.label}
+            label={isSnoozing ? `${snoozeLabel(preset.days)}…` : snoozeLabel(preset.days)}
             disabled={isSnoozing}
             onPress={() => {
               if (snoozeTarget) void handleSnoozeDays(snoozeTarget, preset.days);
@@ -791,7 +807,7 @@ export default function RemindersScreen() {
         ))}
         {snoozeOptions.allowCustom && (
           <BaseModalListItem
-            label="Custom date…"
+            label={t('reminders.customDate')}
             disabled={isSnoozing}
             onPress={() => {
               setCustomDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -827,7 +843,7 @@ export default function RemindersScreen() {
             />
             {Platform.OS === 'ios' && (
               <Button
-                title={isSnoozing ? 'Snoozing…' : 'Snooze until this date'}
+                title={isSnoozing ? t('reminders.snoozing') : t('reminders.snoozeUntil')}
                 onPress={() => void handleSnoozeCustomDate(customDate)}
               />
             )}
@@ -838,6 +854,9 @@ export default function RemindersScreen() {
   );
 }
 
+const snoozeLabel = (days: number) =>
+  days === 7 ? t('reminders.snoozeWeek') : t('reminders.snoozeDays', { count: days });
+
 const SNOOZE_PRESETS = [
   { label: 'Snooze 1 day', days: 1 },
   { label: 'Snooze 3 days', days: 3 },
@@ -846,7 +865,7 @@ const SNOOZE_PRESETS = [
 
 function formatSnoozedUntil(snoozedUntil: number): string {
   try {
-    return new Date(snoozedUntil).toLocaleDateString(undefined, {
+    return new Date(snoozedUntil).toLocaleDateString(appLocale(), {
       month: 'short',
       day: 'numeric',
     });
@@ -857,7 +876,7 @@ function formatSnoozedUntil(snoozedUntil: number): string {
 
 function formatMoney(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: currency || 'USD',
       maximumFractionDigits: 2,
@@ -893,6 +912,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   headerCount: {
+    flexShrink: 1,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },

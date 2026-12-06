@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { buildIcs } from './ics';
+import { t } from '@/src/i18n';
 
 /**
  * Write the next months of charges to an .ics file and open the share sheet.
@@ -14,7 +15,7 @@ export async function shareCalendar(
 ): Promise<'shared' | 'empty'> {
   const ics = buildIcs(subs, now);
   if (!ics.includes('BEGIN:VEVENT')) return 'empty';
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(t('common.sharingUnavailable'));
   // One file, replaced by each export and never deleted: on Android the
   // receiving app may read it after the share sheet has already closed.
   const file = new File(Paths.cache, 'recurr-charges.ics');
@@ -22,7 +23,7 @@ export async function shareCalendar(
   await file.write(ics);
   await Sharing.shareAsync(file.uri, {
     mimeType: 'text/calendar',
-    dialogTitle: 'Add charges to calendar',
+    dialogTitle: t('calendar.export'),
   });
   return 'shared';
 }

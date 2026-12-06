@@ -7,6 +7,8 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { PaymentMethod } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { paymentMethodLabel } from '@/src/i18n/labels';
 
 interface PaymentMethodFieldProps {
   value: PaymentMethod | undefined;
@@ -40,14 +42,16 @@ export function PaymentMethodField({
   return (
     <>
       <View style={styles.row}>
-        <Text style={[styles.label, { color: colors.secondaryText }]}>Payment Method</Text>
+        <Text style={[styles.label, { color: colors.secondaryText }]}>
+          {t('editor.paymentMethod')}
+        </Text>
         {value && (
           <Pressable
             onPress={onClear}
             disabled={disabled}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
-            <Text style={{ color: colors.secondaryText, fontSize: 12 }}>Clear</Text>
+            <Text style={{ color: colors.secondaryText, fontSize: 12 }}>{t('common.clear')}</Text>
           </Pressable>
         )}
       </View>
@@ -66,7 +70,7 @@ export function PaymentMethodField({
           <Text
             style={[styles.dropdownText, { color: value ? colors.text : colors.secondaryText }]}
           >
-            {value || 'Select payment method'}
+            {value ? paymentMethodLabel(value) : t('editor.selectPaymentMethod')}
           </Text>
         </View>
         <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />

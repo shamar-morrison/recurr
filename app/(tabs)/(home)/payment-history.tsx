@@ -41,6 +41,7 @@ import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { useAttachments } from '@/src/features/attachments/useAttachments';
+import { t } from '@/src/i18n';
 
 const Separator = () => <View style={styles.separator} />;
 
@@ -74,7 +75,7 @@ export default function PaymentHistoryScreen() {
   }, [attachments]);
   const save = async (edit: PaymentEdit) => {
     if (!editor || !user || editor.uid !== user.uid || editor.subId !== subscriptionId)
-      throw new Error('Reopen the payment to continue.');
+      throw new Error(t('history.reopen'));
     try {
       const saved = await savePaymentDecision(user.uid, subscriptionId, edit);
       qc.setQueryData(['subscription', user.uid, subscriptionId], saved);
@@ -188,22 +189,22 @@ export default function PaymentHistoryScreen() {
               </Text>
               <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
                 {log?.status === 'paid'
-                  ? `Paid · ${formatDate(calendarDay(log.paidOn))}`
+                  ? t('history.paidOn', { date: formatDate(calendarDay(log.paidOn)) })
                   : log?.status === 'skipped'
-                    ? 'Skipped'
+                    ? t('history.skipped')
                     : isPast
-                      ? 'Estimated'
-                      : 'Upcoming'}
+                      ? t('history.estimated')
+                      : t('history.upcoming')}
                 {isNewPrice && (
                   <Text style={{ color: colors.tint }} testID="paymentNewPrice">
-                    {' · New price'}
+                    {t('history.newPrice')}
                   </Text>
                 )}
               </Text>
               {receiptCount > 0 && (
                 <View
                   style={styles.receipts}
-                  accessibilityLabel={`${receiptCount} ${receiptCount === 1 ? 'receipt' : 'receipts'}`}
+                  accessibilityLabel={t('history.receipts', { count: receiptCount })}
                   testID={`paymentReceipts_${paymentDay(item.date)}`}
                 >
                   <AppIcon icon={Attachment01Icon} size={14} color={colors.secondaryText} />
@@ -248,7 +249,9 @@ export default function PaymentHistoryScreen() {
             <Text style={[styles.serviceName, { color: colors.text }]}>
               {subscription.serviceName}
             </Text>
-            <Text style={[styles.subtitle, { color: colors.secondaryText }]}>Payment History</Text>
+            <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
+              {t('history.title')}
+            </Text>
           </View>
         </View>
 
@@ -258,24 +261,33 @@ export default function PaymentHistoryScreen() {
         >
           <View style={styles.statItem}>
             <Text style={[styles.statValue, { color: colors.text }]}>{pastCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Past charges</Text>
+            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
+              {t('history.pastCharges')}
+            </Text>
           </View>
           <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
             <Text style={[styles.statValue, { color: colors.text }]}>{futurePayments.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>Upcoming</Text>
+            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
+              {t('history.upcoming')}
+            </Text>
           </View>
         </View>
 
         {/* Section Header for list */}
         {pastCount > 0 && (
           <Text style={{ color: colors.secondaryText }}>
-            {paid} paid · {decisions.length - paid} skipped · {pastCount - decisions.length}{' '}
-            estimated. Tap a past charge to log it.
+            {t('history.summary', {
+              paid,
+              skipped: decisions.length - paid,
+              estimated: pastCount - decisions.length,
+            })}
           </Text>
         )}
         {payments.length > 0 && (
-          <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>All Payments</Text>
+          <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>
+            {t('history.all')}
+          </Text>
         )}
       </View>
     );
@@ -285,7 +297,7 @@ export default function PaymentHistoryScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Payment History', headerLeft }} />
+        <Stack.Screen options={{ title: t('history.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
           <ActivityIndicator color={colors.tint} size="large" />
         </View>
@@ -297,10 +309,10 @@ export default function PaymentHistoryScreen() {
   if (isError || !subscription) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Payment History', headerLeft }} />
+        <Stack.Screen options={{ title: t('history.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
-          <Text style={[styles.errorText, { color: colors.text }]}>Subscription not found</Text>
-          <Button title="Go Back" onPress={() => router.back()} size="sm" />
+          <Text style={[styles.errorText, { color: colors.text }]}>{t('details.notFound')}</Text>
+          <Button title={t('details.goBack')} onPress={() => router.back()} size="sm" />
         </View>
       </>
     );
@@ -308,7 +320,7 @@ export default function PaymentHistoryScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Payment History', headerLeft }} />
+      <Stack.Screen options={{ title: t('history.title'), headerLeft }} />
 
       <FlatList
         data={combinedPayments}
@@ -317,7 +329,7 @@ export default function PaymentHistoryScreen() {
         ListHeaderComponent={ListHeader}
         ListFooterComponent={
           pastPayments.length < pastCount ? (
-            <Button title="Load older charges" onPress={() => setPageSize((n) => n + 100)} />
+            <Button title={t('history.loadOlder')} onPress={() => setPageSize((n) => n + 100)} />
           ) : null
         }
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}

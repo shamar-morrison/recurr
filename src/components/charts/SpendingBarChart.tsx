@@ -6,6 +6,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { SpendingDataPoint } from '@/src/utils/spendingCalculations';
+import { t } from '@/src/i18n';
 
 interface SpendingBarChartProps {
   data: SpendingDataPoint[];
@@ -47,9 +48,9 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
   if (data.length === 0) {
     return (
       <View style={[styles.container, { backgroundColor: colors.card }]}>
-        <Text style={[styles.title, { color: colors.text }]}>Monthly Spending</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('charts.monthlySpending')}</Text>
         <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-          No spending data available
+          {t('charts.noSpendingData')}
         </Text>
       </View>
     );
@@ -57,7 +58,7 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.card }]}>
-      <Text style={[styles.title, { color: colors.text }]}>Monthly Spending</Text>
+      <Text style={[styles.title, { color: colors.text }]}>{t('charts.monthlySpending')}</Text>
 
       {/* Selected value display or hint */}
       <View style={styles.selectedValueContainer}>
@@ -67,7 +68,7 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
           </Text>
         ) : (
           <Text style={[styles.hintText, { color: colors.secondaryText }]}>
-            Tap a bar to see its value
+            {t('charts.tapBar')}
           </Text>
         )}
       </View>
@@ -91,7 +92,7 @@ export function SpendingBarChart({ data, currency }: SpendingBarChartProps) {
           noOfSections={4}
           maxValue={maxValue}
           isAnimated={false}
-            barBorderRadius={BORDER_RADIUS.compact}
+          barBorderRadius={BORDER_RADIUS.compact}
           xAxisLabelTextStyle={{
             color: colors.secondaryText,
             fontSize: 10,

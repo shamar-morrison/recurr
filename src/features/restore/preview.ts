@@ -7,6 +7,7 @@ import {
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
 import { serviceKey } from '@/src/features/duplicates/duplicates';
+import { t } from '@/src/i18n';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
 export type Candidate = ImportRow & { verdict: Verdict; detail: string; createCategory?: string };
@@ -129,14 +130,14 @@ export function previewBackup(
       versions.get(id)!.size > 1 ||
       keys.some((k) => invalidIds.has(k) || fileOwners.get(k) === null)
     )
-      return verdict('conflict', 'Different or invalid records in this file have the same ID.');
-    if (seen.has(id)) return verdict('identical', 'Repeated row in this file.');
+      return verdict('conflict', t('restore.sameIdInFile'));
+    if (seen.has(id)) return verdict('identical', t('restore.repeatedRow'));
     seen.add(id);
     const matches = new Set(
       keys.map((k) => destinationOwners.get(k)).filter((owner) => owner !== undefined)
     );
     if (matches.size > 1 || matches.has(null))
-      return verdict('conflict', 'IDs match more than one existing record. Existing records kept.');
+      return verdict('conflict', t('restore.idsMatchMany'));
     const owner = matches.values().next().value;
     const match = owner ? ids.get(owner) : undefined;
     if (match) {
@@ -148,15 +149,12 @@ export function previewBackup(
         )
         .map(([key]) => key);
       return changed.length
-        ? verdict('conflict', `Existing ID differs: ${changed.join(', ')}. Existing record kept.`)
-        : verdict('identical', 'Already present.');
+        ? verdict('conflict', t('restore.idDiffers', { fields: changed.join(', ') }))
+        : verdict('identical', t('restore.alreadyPresent'));
     }
     const key = serviceKey(serviceName);
     if (key && (names.has(key) || counts.get(key)! > 1))
-      return verdict(
-        'possible duplicate',
-        'Same service name. Select only if this is a separate subscription.'
-      );
-    return verdict('new', 'Ready to add.');
+      return verdict('possible duplicate', t('restore.sameName'));
+    return verdict('new', t('restore.ready'));
   });
 }

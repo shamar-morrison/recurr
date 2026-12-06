@@ -18,6 +18,7 @@ import { SERVICE_COLORS } from '@/src/constants/customServices';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { CustomCategory, CustomCategoryInput } from '@/src/features/subscriptions/categoriesRepo';
+import { t } from '@/src/i18n';
 
 const MAX_NAME_LENGTH = 30;
 
@@ -66,12 +67,12 @@ function CategoryEditor({
 
   const handleSave = useCallback(async () => {
     if (!trimmedName) {
-      Alert.alert('Invalid Name', 'Please enter a category name.');
+      Alert.alert(t('services.invalidName'), t('categories.enterName'));
       return;
     }
 
     if (trimmedName.length > MAX_NAME_LENGTH) {
-      Alert.alert('Name Too Long', `Category name must be ${MAX_NAME_LENGTH} characters or less.`);
+      Alert.alert(t('services.nameTooLong'), t('categories.nameMax', { max: MAX_NAME_LENGTH }));
       return;
     }
 
@@ -86,7 +87,7 @@ function CategoryEditor({
     });
 
     if (isDuplicate) {
-      Alert.alert('Duplicate Category', 'This category already exists.');
+      Alert.alert(t('categories.duplicate'), t('categories.duplicateBody'));
       return;
     }
 
@@ -95,8 +96,8 @@ function CategoryEditor({
       await onSave({ name: trimmedName, color: selectedColor });
       handleClose();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert('Error', msg);
+      const msg = e instanceof Error ? e.message : t('common.unknownError');
+      Alert.alert(t('common.error'), msg);
     } finally {
       setIsSaving(false);
     }
@@ -123,7 +124,7 @@ function CategoryEditor({
                 )}
               </View>
               <Text style={[styles.title, { color: colors.text }]}>
-                {isEditMode ? 'Edit Category' : 'New Category'}
+                {isEditMode ? t('categories.edit') : t('categories.new')}
               </Text>
             </View>
 
@@ -132,7 +133,7 @@ function CategoryEditor({
               <TextInput
                 value={name}
                 onChangeText={setName}
-                placeholder="e.g., Gaming, Travel, Pet Care"
+                placeholder={t('categories.nameExample')}
                 placeholderTextColor={colors.secondaryText}
                 style={[
                   styles.input,
@@ -159,7 +160,9 @@ function CategoryEditor({
 
             {/* Color Picker */}
             <View style={styles.colorSection}>
-              <Text style={[styles.colorLabel, { color: colors.secondaryText }]}>COLOR</Text>
+              <Text style={[styles.colorLabel, { color: colors.secondaryText }]}>
+                {t('services.colorLabel')}
+              </Text>
               <View style={styles.colorRow}>
                 {SERVICE_COLORS.map((color) => (
                   <Pressable
@@ -173,7 +176,9 @@ function CategoryEditor({
                     disabled={isSaving}
                     testID={`categoryEditorColor_${color}`}
                   >
-                    {selectedColor === color && <AppIcon icon={Tick02Icon} color="#fff" size={18} />}
+                    {selectedColor === color && (
+                      <AppIcon icon={Tick02Icon} color="#fff" size={18} />
+                    )}
                   </Pressable>
                 ))}
               </View>
@@ -186,7 +191,9 @@ function CategoryEditor({
                 disabled={isSaving}
                 testID="categoryEditorCancel"
               >
-                <Text style={[styles.buttonText, { color: colors.text }]}>Cancel</Text>
+                <Text style={[styles.buttonText, { color: colors.text }]}>
+                  {t('common.cancel')}
+                </Text>
               </Pressable>
 
               <Pressable
@@ -204,7 +211,7 @@ function CategoryEditor({
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <Text style={[styles.buttonText, { color: '#fff' }]}>
-                    {isEditMode ? 'Save' : 'Create'}
+                    {isEditMode ? t('common.save') : t('common.create')}
                   </Text>
                 )}
               </Pressable>

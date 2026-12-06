@@ -5,15 +5,18 @@ import { LineChart } from 'react-native-gifted-charts';
 import { FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { MonthlyTrend, TrendChange } from './trend';
+import { appLocale, t } from '@/src/i18n';
 
 const monthName = (year: number, month: number, style: 'short' | 'long') =>
-  new Date(year, month, 1).toLocaleDateString(undefined, { month: style });
+  new Date(year, month, 1).toLocaleDateString(appLocale(), { month: style });
 
 export function changeText(change: TrendChange | null): string | null {
   if (!change) return null;
-  if (change.kind === 'new') return 'New this month';
-  if (change.kind === 'same') return 'Same as last month';
-  return `${change.kind === 'up' ? '▲' : '▼'} ${change.percent}% vs last month`;
+  if (change.kind === 'new') return t('spending.newThisMonth');
+  if (change.kind === 'same') return t('spending.sameAsLastMonth');
+  return change.kind === 'up'
+    ? t('spending.upVsLastMonth', { percent: change.percent })
+    : t('spending.downVsLastMonth', { percent: change.percent });
 }
 
 /** What a screen reader says for the chart. */
@@ -23,17 +26,18 @@ export function trendSummary(trend: MonthlyTrend, currency: string): string {
     last = points[points.length - 1];
   const money = (n: number) => formatMoney(n, currency);
   const change = trend.change;
-  const tail =
-    !change || change.kind === 'same'
-      ? ''
-      : change.kind === 'new'
-        ? ', new this month'
-        : `, ${change.kind} ${change.percent}% on last month`;
-  return (
-    `Spending over ${points.length} months, from ${money(first.total)} in ` +
-    `${monthName(first.year, first.month, 'long')} to ${money(last.total)} in ` +
-    `${monthName(last.year, last.month, 'long')}${tail}.`
-  );
+  const summary = t('spending.chartSummary', {
+    count: points.length,
+    from: money(first.total),
+    fromMonth: monthName(first.year, first.month, 'long'),
+    to: money(last.total),
+    toMonth: monthName(last.year, last.month, 'long'),
+  });
+  if (!change || change.kind === 'same') return t('spending.chartPlain', { summary });
+  if (change.kind === 'new') return t('spending.chartNew', { summary });
+  return change.kind === 'up'
+    ? t('spending.chartUp', { summary, percent: change.percent })
+    : t('spending.chartDown', { summary, percent: change.percent });
 }
 
 type Props = {
@@ -54,10 +58,11 @@ export function TrendBack({ trend, currency, width, height, animate }: Props) {
   if (points.length < 2)
     return (
       <View style={styles.empty} testID="trendEmpty">
-        <Text style={styles.emptyTitle}>Your trend appears after your second month</Text>
+        <Text style={styles.emptyTitle}>{t('spending.trendLater')}</Text>
         <Text style={styles.emptyBody}>
-          This month: {trend.converted ? '≈ ' : ''}
-          {formatMoney(trend.thisMonth, currency)}
+          {t('spending.thisMonthAmount', {
+            amount: `${trend.converted ? '≈ ' : ''}${formatMoney(trend.thisMonth, currency)}`,
+          })}
         </Text>
       </View>
     );

@@ -7,6 +7,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { StillUsingCheck } from './stillUsing';
+import { appLocale, t } from '@/src/i18n';
 
 type Props = {
   checks: StillUsingCheck[];
@@ -16,14 +17,19 @@ type Props = {
 };
 
 const day = (date: Date) =>
-  date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  date.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** What's at stake: the charge the answer can still save. */
 export function describeCheck({ sub, reason, charge }: StillUsingCheck): string {
   const price = formatMoney(charge.amount, charge.currency);
-  if (reason === 'trial') return `Free trial ends ${day(charge.date)}, then ${price}`;
-  if (reason === 'renewal') return `${sub.billingCycle} renewal on ${day(charge.date)} · ${price}`;
-  return `Next charge ${day(charge.date)} · ${price}`;
+  const when = { day: day(charge.date), price };
+  if (reason === 'trial') return t('stillUsing.trialEnds', when);
+  if (reason === 'renewal') {
+    if (sub.billingCycle === 'Yearly') return t('stillUsing.renewalYearly', when);
+    if (sub.billingCycle === 'Semiannual') return t('stillUsing.renewalSemiannual', when);
+    if (sub.billingCycle === 'Quarterly') return t('stillUsing.renewalQuarterly', when);
+  }
+  return t('stillUsing.nextCharge', when);
 }
 
 /** One "Still using?" question at a time on the home screen, with a count of the rest. */
@@ -41,11 +47,11 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
       <View style={styles.header}>
         <AppIcon icon={HelpCircleIcon} color={colors.tint} size={18} />
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-          Still using {sub.serviceName}?
+          {t('stillUsing.title', { name: sub.serviceName })}
         </Text>
         {checks.length > 1 && (
           <Text style={[styles.count, { color: colors.secondaryText }]} testID="stillUsingCount">
-            1 of {checks.length}
+            {t('stillUsing.count', { total: checks.length })}
           </Text>
         )}
       </View>
@@ -57,7 +63,9 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
           accessibilityRole="button"
           testID="stillUsingLater"
         >
-          <Text style={[styles.secondary, { color: colors.secondaryText }]}>Later</Text>
+          <Text style={[styles.secondary, { color: colors.secondaryText }]}>
+            {t('stillUsing.later')}
+          </Text>
         </Pressable>
         <Pressable
           onPress={() => onNotAnymore(sub.id)}
@@ -65,7 +73,7 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
           accessibilityRole="button"
           testID="stillUsingNo"
         >
-          <Text style={[styles.secondary, { color: colors.text }]}>Not anymore</Text>
+          <Text style={[styles.secondary, { color: colors.text }]}>{t('stillUsing.no')}</Text>
         </Pressable>
         <Pressable
           onPress={() => onKeep(sub.id)}
@@ -73,7 +81,7 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
           accessibilityRole="button"
           testID="stillUsingKeep"
         >
-          <Text style={[styles.primary, { color: colors.tint }]}>Yes, keep it</Text>
+          <Text style={[styles.primary, { color: colors.tint }]}>{t('stillUsing.keep')}</Text>
         </Pressable>
       </View>
     </View>
@@ -92,6 +100,8 @@ const styles = StyleSheet.create({
   count: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium },
   body: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, lineHeight: 18 },
   actions: {
+    flexWrap: 'wrap',
+    rowGap: SPACING.sm,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: SPACING.xl,

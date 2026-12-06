@@ -6,6 +6,8 @@ import { BaseModal } from '@/src/components/ui/BaseModal';
 import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
 import { SPACING } from '@/src/constants/theme';
 import { BILLING_CYCLES, BillingCycle } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { cycleLabel } from '@/src/i18n/labels';
 
 type Props = {
   visible: boolean;
@@ -16,12 +18,7 @@ type Props = {
 
 export const FrequencySelectorModal = mountOnFirstOpen(FrequencySelector);
 
-function FrequencySelector({
-  visible,
-  selectedFrequency = 'Monthly',
-  onSelect,
-  onClose,
-}: Props) {
+function FrequencySelector({ visible, selectedFrequency = 'Monthly', onSelect, onClose }: Props) {
   const handleSelect = useCallback(
     (frequency: BillingCycle) => {
       onSelect(frequency);
@@ -30,14 +27,14 @@ function FrequencySelector({
   );
 
   return (
-    <BaseModal visible={visible} title="Select Frequency" onClose={onClose}>
+    <BaseModal visible={visible} title={t('editor.selectFrequency')} onClose={onClose}>
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {BILLING_CYCLES.map((cycle) => {
           const isSelected = cycle === selectedFrequency;
           return (
             <BaseModalListItem
               key={cycle}
-              label={cycle}
+              label={cycleLabel(cycle)}
               isSelected={isSelected}
               onPress={() => handleSelect(cycle)}
             />

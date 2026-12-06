@@ -7,8 +7,12 @@ import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import type { ChargeStatus } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { CalendarCharge } from '../calendarData';
 import { monthGrid, weekdayOrder } from '../calendarData';
+import { appLocale, t } from '@/src/i18n';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Short weekday name, 0 = Sunday (Jan 4, 2026 was a Sunday). */
+const weekdayName = (day: number) =>
+  new Date(2026, 0, 4 + day).toLocaleDateString(appLocale(), { weekday: 'short' });
+
 const MAX_DOTS = 3;
 
 type Props = {
@@ -47,7 +51,7 @@ export const MonthGrid = memo(function MonthGrid({
       <View style={styles.row}>
         {weekdayOrder(firstWeekday).map((d) => (
           <Text key={d} style={[styles.weekday, { color: colors.secondaryText }]}>
-            {WEEKDAYS[d]}
+            {weekdayName(d)}
           </Text>
         ))}
       </View>
@@ -59,7 +63,7 @@ export const MonthGrid = memo(function MonthGrid({
             const charges = inMonth ? (byDay.get(day) ?? []) : [];
             const isSelected = inMonth && day === selected;
             const isToday = day === today;
-            const label = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+            const label = date.toLocaleDateString(appLocale(), { month: 'long', day: 'numeric' });
             return (
               <Pressable
                 key={day}
@@ -74,8 +78,13 @@ export const MonthGrid = memo(function MonthGrid({
                 accessibilityState={{ selected: isSelected, disabled: !inMonth }}
                 accessibilityLabel={
                   charges.length
-                    ? `${label}${isToday ? ', today' : ''}, ${describeDay(charges)}`
-                    : `${label}${isToday ? ', today' : ''}, no charges`
+                    ? t(isToday ? 'calendar.todayCharges' : 'calendar.dayCharges', {
+                        day: label,
+                        charges: describeDay(charges),
+                      })
+                    : t(isToday ? 'calendar.todayNoCharges' : 'calendar.dayNoCharges', {
+                        day: label,
+                      })
                 }
                 testID={inMonth ? `calendarDay_${day}` : undefined}
               >

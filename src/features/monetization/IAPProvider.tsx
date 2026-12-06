@@ -32,6 +32,7 @@ import {
   validatePurchaseOnServer,
 } from '@/src/features/monetization/iapService';
 import { getFirebaseAuth } from '@/src/lib/firebase';
+import { t } from '@/src/i18n';
 
 export type IAPState = {
   isReady: boolean;
@@ -130,7 +131,7 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
         const auth = getFirebaseAuth();
         const currentUser = auth.currentUser;
         if (!currentUser) {
-          Alert.alert('Authentication Error', 'Please sign in again.');
+          Alert.alert(t('purchase.authError'), t('purchase.signInAgain'));
           return;
         }
         const authToken = await currentUser.getIdToken();
@@ -158,24 +159,19 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
 
             // Purchase is validated, premium is granted on server
             // Navigate to success but inform user about pending acknowledgement
-            Alert.alert(
-              'Purchase Complete',
-              'Your premium access is active! There was a minor issue finalizing the transaction. ' +
-                'If you experience any problems, please contact support with your purchase details.',
-              [
-                {
-                  text: 'OK',
-                  onPress: () => router.replace('/payment-success'),
-                },
-              ]
-            );
+            Alert.alert(t('purchase.completeTitle'), t('purchase.completeBody'), [
+              {
+                text: t('common.ok'),
+                onPress: () => router.replace('/payment-success'),
+              },
+            ]);
           }
         } else {
-          Alert.alert('Purchase Error', validation.message || 'Purchase validation failed.');
+          Alert.alert(t('purchase.error'), validation.message || t('purchase.validationFailed'));
         }
       } catch (error) {
         console.error('[IAPProvider] Purchase processing error:', error);
-        Alert.alert('Purchase Error', (error as Error).message || 'Failed to process purchase.');
+        Alert.alert(t('purchase.error'), (error as Error).message || t('purchase.processFailed'));
       } finally {
         setIsLoading(false);
       }
@@ -201,13 +197,11 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
 
       if (!isUserCancellation(error)) {
         if (isAlreadyOwned(error)) {
-          Alert.alert(
-            'Already Purchased',
-            'You already own Premium. Try restoring your purchase.',
-            [{ text: 'OK' }]
-          );
+          Alert.alert(t('purchase.alreadyTitle'), t('purchase.alreadyBody'), [
+            { text: t('common.ok') },
+          ]);
         } else {
-          Alert.alert('Purchase Failed', 'Something went wrong. Please try again.');
+          Alert.alert(t('purchase.failed'), t('errors.somethingWrong'));
         }
       }
     });
@@ -227,12 +221,12 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
 
   const purchase = useCallback(async () => {
     if (!user) {
-      Alert.alert('Sign In Required', 'Please sign in to unlock Premium.');
+      Alert.alert(t('premium.signInRequired'), t('premium.signInToUnlock'));
       return;
     }
 
     if (Platform.OS !== 'android') {
-      Alert.alert('Not Available', 'Purchases are only available on Android.');
+      Alert.alert(t('purchase.notAvailable'), t('purchase.androidOnly'));
       return;
     }
 
@@ -243,19 +237,19 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
     } catch (error) {
       setIsLoading(false);
       if (!isUserCancellation(error)) {
-        Alert.alert('Purchase Error', (error as Error).message);
+        Alert.alert(t('purchase.error'), (error as Error).message);
       }
     }
   }, [user]);
 
   const restore = useCallback(async (): Promise<boolean> => {
     if (!user) {
-      Alert.alert('Sign In Required', 'Please sign in to restore your purchase.');
+      Alert.alert(t('premium.signInRequired'), t('premium.signInToRestore'));
       return false;
     }
 
     if (Platform.OS !== 'android') {
-      Alert.alert('Not Available', 'Restore is only available on Android.');
+      Alert.alert(t('purchase.notAvailable'), t('purchase.restoreAndroidOnly'));
       return false;
     }
 
@@ -264,10 +258,7 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
       const purchases = await restorePurchases();
 
       if (purchases.length === 0) {
-        Alert.alert(
-          'No Purchases Found',
-          'No previous premium purchase was found for this account.'
-        );
+        Alert.alert(t('purchase.noneFound'), t('purchase.noneFoundBody'));
         setIsLoading(false);
         return false;
       }
@@ -276,7 +267,7 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
       const auth = getFirebaseAuth();
       const currentUser = auth.currentUser;
       if (!currentUser) {
-        Alert.alert('Authentication Error', 'Please sign in again.');
+        Alert.alert(t('purchase.authError'), t('purchase.signInAgain'));
         setIsLoading(false);
         return false;
       }
@@ -304,7 +295,7 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
 
       // Guard against empty array after processing
       if (!latestPurchase) {
-        Alert.alert('No Valid Purchases', 'Could not find a valid purchase to restore.');
+        Alert.alert(t('purchase.noValid'), t('purchase.noValidBody'));
         setIsLoading(false);
         return false;
       }
@@ -326,23 +317,22 @@ export const [IAPProvider, useIAP] = createContextHook<IAPState>(() => {
           });
 
           // Still return success since validation passed and premium is granted
-          Alert.alert(
-            'Restore Complete',
-            'Your premium access has been restored! There was a minor issue finalizing. ' +
-              'If you experience any problems, please contact support.'
-          );
+          Alert.alert(t('purchase.restoreCompleteTitle'), t('purchase.restoreCompleteBody'));
         }
 
         setIsLoading(false);
         return true;
       } else {
-        Alert.alert('Restore Failed', validation.message || 'Could not validate your purchase.');
+        Alert.alert(
+          t('purchase.restoreFailed'),
+          validation.message || t('purchase.couldNotValidate')
+        );
         setIsLoading(false);
         return false;
       }
     } catch (error) {
       console.error('[IAPProvider] Restore error:', error);
-      Alert.alert('Restore Failed', (error as Error).message);
+      Alert.alert(t('purchase.restoreFailed'), (error as Error).message);
       setIsLoading(false);
       return false;
     }

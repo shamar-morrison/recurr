@@ -6,6 +6,7 @@ import { useAuth } from '@/src/features/auth/AuthProvider';
 import { deleteAttachment, listAttachments, uploadAttachment } from './attachmentsRepo';
 import { AttachmentError, discardTemp, pickAttachment, type PickSource } from './pickAttachment';
 import { attachmentsKey, MAX_ATTACHMENTS, type Attachment } from './types';
+import { t } from '@/src/i18n';
 
 export { attachmentsKey };
 
@@ -46,23 +47,17 @@ export function useAttachments(subscriptionId: string) {
       // Created offline and not synced yet: its id changes when it syncs, and
       // files can't follow, so wait for that (uploads need a connection anyway).
       if (subscriptionId.startsWith('local_')) {
-        Alert.alert(
-          'Still saving this subscription',
-          'You can add files once it has synced. Check your connection and try again.'
-        );
+        Alert.alert(t('files.stillSavingTitle'), t('files.stillSavingBody'));
         return;
       }
       const loaded = qc.getQueryData<Attachment[]>(key);
       if (!loaded) {
-        Alert.alert('Your files haven’t loaded yet', 'Check your connection and try again.');
+        Alert.alert(t('files.notLoaded'), t('files.checkConnection'));
         return;
       }
       const count = loaded.length + pending.length;
       if (count >= MAX_ATTACHMENTS) {
-        Alert.alert(
-          'No room for more files',
-          `You can keep up to ${MAX_ATTACHMENTS} files with each subscription. Delete one to add another.`
-        );
+        Alert.alert(t('files.fullTitle'), t('files.fullBody', { count: MAX_ATTACHMENTS }));
         return;
       }
       picking.current = true;
@@ -71,14 +66,14 @@ export function useAttachments(subscriptionId: string) {
         file = await pickAttachment(source);
       } catch (error) {
         if (error instanceof AttachmentError && error.code === 'camera-denied')
-          Alert.alert('Camera access is off', error.message, [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => void Linking.openSettings() },
+          Alert.alert(t('files.cameraOff'), error.message, [
+            { text: t('common.notNow'), style: 'cancel' },
+            { text: t('common.openSettings'), onPress: () => void Linking.openSettings() },
           ]);
         else
           Alert.alert(
-            'Couldn’t add that file',
-            error instanceof AttachmentError ? error.message : 'Please try again.'
+            t('files.couldntAdd'),
+            error instanceof AttachmentError ? error.message : t('common.pleaseTryAgain')
           );
         return;
       } finally {
@@ -115,7 +110,7 @@ export function useAttachments(subscriptionId: string) {
         if (isCanceled(error)) void qc.invalidateQueries({ queryKey: key });
         else {
           console.warn('[attachments] upload failed', error);
-          Alert.alert('Upload failed', 'Check your connection and try again.');
+          Alert.alert(t('files.uploadFailed'), t('files.checkConnection'));
         }
       } finally {
         update(null);
@@ -137,7 +132,7 @@ export function useAttachments(subscriptionId: string) {
         );
       } catch (error) {
         console.warn('[attachments] delete failed', error);
-        Alert.alert('Couldn’t delete the file', 'Check your connection and try again.');
+        Alert.alert(t('files.couldntDelete'), t('files.checkConnection'));
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

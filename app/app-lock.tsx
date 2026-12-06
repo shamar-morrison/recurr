@@ -17,16 +17,17 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { StackHeader } from '@/src/components/ui/StackHeader';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
-import { GRACE_OPTIONS } from '@/src/features/appLock/appLock';
+import { GRACE_OPTIONS, graceLabel } from '@/src/features/appLock/appLock';
 import { useAppLock } from '@/src/features/appLock/AppLockProvider';
 import { deviceCanLock, unlockMethodName } from '@/src/features/appLock/deviceAuth';
+import { t } from '@/src/i18n';
 
 export default function AppLockScreen() {
   const { colors } = useTheme();
   const { settings, setEnabled, setGrace } = useAppLock();
   const enabled = settings?.enabled ?? false;
   const [canLock, setCanLock] = useState<boolean | null>(null);
-  const [method, setMethod] = useState('Passcode');
+  const [method, setMethod] = useState(() => t('appLock.methodPasscode'));
   const [busy, setBusy] = useState(false);
 
   // Re-check on return: the user may have just added a passcode in device settings.
@@ -47,15 +48,15 @@ export default function AppLockScreen() {
       const outcome = await setEnabled(next);
       if (outcome === 'unavailable') {
         setCanLock(false);
-        Alert.alert('No passcode set', 'Set a passcode in your device settings to use App lock.');
+        Alert.alert(t('appLock.noPasscode'), t('appLock.setPasscode'));
       } else if (outcome === 'lockout') {
-        Alert.alert('Too many attempts', 'Unlock your device, then try again.');
+        Alert.alert(t('appLock.tooMany'), t('appLock.unlockDevice'));
       } else if (outcome === 'failed') {
-        Alert.alert('Could not verify', 'Please try again.');
+        Alert.alert(t('appLock.couldNotVerify'), t('common.pleaseTryAgain'));
       }
     } catch (e) {
       console.error('App lock setting failed to save:', e);
-      Alert.alert('Could not save', 'App lock was not changed. Please try again.');
+      Alert.alert(t('appLock.couldNotSave'), t('appLock.notChanged'));
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,10 @@ export default function AppLockScreen() {
   return (
     <>
       <Stack.Screen
-        options={{ headerShown: true, header: () => <StackHeader title="App lock" showBack /> }}
+        options={{
+          headerShown: true,
+          header: () => <StackHeader title={t('settings.appLock')} showBack />,
+        }}
       />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
@@ -78,12 +82,12 @@ export default function AppLockScreen() {
             <View style={styles.row}>
               <View style={styles.rowText}>
                 <Text style={[styles.rowLabel, { color: colors.text }]}>
-                  {method === 'Passcode' ? 'Require passcode' : `Require ${method}`}
+                  {method === t('appLock.methodPasscode')
+                    ? t('appLock.requirePasscode')
+                    : t('appLock.requireMethod', { method })}
                 </Text>
                 <Text style={[styles.rowHint, { color: colors.secondaryText }]}>
-                  {canLock === false && !enabled
-                    ? 'Set a passcode in your device settings to use App lock.'
-                    : 'Unlock Recurr when you open it. Your device passcode works too.'}
+                  {canLock === false && !enabled ? t('appLock.setPasscode') : t('appLock.hint')}
                 </Text>
               </View>
               <Switch
@@ -92,7 +96,7 @@ export default function AppLockScreen() {
                 disabled={switchDisabled}
                 trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={colors.card}
-                accessibilityLabel="App lock"
+                accessibilityLabel={t('settings.appLock')}
                 testID="appLockSwitch"
               />
             </View>
@@ -101,7 +105,7 @@ export default function AppLockScreen() {
           {enabled && (
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-                REQUIRE UNLOCK
+                {t('appLock.requireUnlock')}
               </Text>
               <View style={[styles.card, { backgroundColor: colors.card }]}>
                 {GRACE_OPTIONS.map((option, i) => {
@@ -122,7 +126,7 @@ export default function AppLockScreen() {
                       testID={`appLockGrace_${option.ms}`}
                     >
                       <Text style={[styles.optionLabel, { color: colors.text }]}>
-                        {option.label}
+                        {graceLabel(option.ms)}
                       </Text>
                       {selected && <AppIcon icon={Tick02Icon} color={colors.tint} size={20} />}
                     </Pressable>
@@ -130,7 +134,7 @@ export default function AppLockScreen() {
                 })}
               </View>
               <Text style={[styles.note, { color: colors.secondaryText }]}>
-                How long Recurr can stay in the background before it asks you to unlock.
+                {t('appLock.graceHint')}
               </Text>
             </View>
           )}

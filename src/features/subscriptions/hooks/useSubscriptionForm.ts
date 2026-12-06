@@ -35,6 +35,7 @@ import {
   displayTrialStart,
   editedInstant,
 } from '../billingCalendar';
+import { appLocale, t } from '@/src/i18n';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -72,7 +73,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   // Default currency
   const defaultCurrency = useMemo(() => {
     try {
-      const resolved = new Intl.NumberFormat(undefined, {
+      const resolved = new Intl.NumberFormat(appLocale(), {
         style: 'currency',
         currency: 'USD',
       }).resolvedOptions().currency;
@@ -141,9 +142,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     setBillingDayText(existing.billingDay != null ? String(existing.billingDay) : '1');
     setNotes(existing.notes ?? '');
     setCurrency(existing.currency ?? defaultCurrency);
-    setStartDate(
-      existing.startDate ? displayStartDay(existing)! : normalizeToMidnight(new Date())
-    );
+    setStartDate(existing.startDate ? displayStartDay(existing)! : normalizeToMidnight(new Date()));
     setEndDate(displayEndDay(existing) ?? null);
     setPaymentMethod(existing.paymentMethod);
 
@@ -250,7 +249,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   const trialError = useMemo(() => {
     if (!trialActive) return null;
     if (trialEndDate.getTime() <= trialStartDate.getTime()) {
-      return 'The trial must end after it starts.';
+      return t('editor.trialEndAfterStart');
     }
     return null;
   }, [trialActive, trialEndDate, trialStartDate]);
@@ -290,29 +289,29 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     if (!anchor || !endDate) return null;
 
     if (endDate < anchor) {
-      return trialActive
-        ? 'End date cannot be before the first charge.'
-        : 'End date cannot be before start date.';
+      return trialActive ? t('editor.endBeforeFirstCharge') : t('editor.endBeforeStart');
     }
 
     // Check that end date is at least one billing cycle after start date
     // ("one cycle" = the second charge on the shared schedule, so month-end
     // starts clamp: Jan 31 + one month = Feb 28, not Mar 3).
-    const CYCLE_NAMES: Record<Exclude<BillingCycle, 'One-Time'>, string> = {
-      Weekly: 'one week',
-      'Bi-weekly': 'two weeks',
-      Monthly: 'one month',
-      Quarterly: 'three months',
-      Semiannual: 'six months',
-      Yearly: 'one year',
-    };
+    const CYCLE_NAMES = {
+      Weekly: 'weekly',
+      'Bi-weekly': 'biweekly',
+      Monthly: 'monthly',
+      Quarterly: 'quarterly',
+      Semiannual: 'semiannual',
+      Yearly: 'yearly',
+    } as const satisfies Record<Exclude<BillingCycle, 'One-Time'>, string>;
     // No minimum duration for one-time payments
     if (billingCycle === 'One-Time') return null;
-    const cycleName = CYCLE_NAMES[billingCycle];
+    const cycleName = t(`editor.oneCycle.${CYCLE_NAMES[billingCycle]}`);
     const minEndDate = nthBillingDate(anchor, billingCycle, 1);
 
     if (endDate < minEndDate) {
-      return `End date must be at least ${cycleName} after ${trialActive ? 'the first charge' : 'start date'}.`;
+      return trialActive
+        ? t('editor.endAtLeastAfterFirstCharge', { cycle: cycleName })
+        : t('editor.endAtLeastAfterStart', { cycle: cycleName });
     }
 
     return null;
@@ -320,11 +319,11 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
 
   // Form validation
   const validate = useCallback((): string | null => {
-    if (!serviceName.trim()) return 'Service name is required.';
-    if (!Number.isFinite(amount) || amount <= 0) return 'Enter a billing amount greater than 0.';
+    if (!serviceName.trim()) return t('editor.serviceRequired');
+    if (!Number.isFinite(amount) || amount <= 0) return t('editor.amountRequired');
     if (billingCycle !== 'One-Time') {
       if (!Number.isFinite(billingDay) || billingDay < 1 || billingDay > 31)
-        return 'Billing day must be between 1 and 31.';
+        return t('editor.billingDayRange');
       if (trialError) return trialError;
       if (dateError) return dateError;
     }
@@ -446,9 +445,9 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   // Title based on billing cycle and editing state
   const title = useMemo(() => {
     if (billingCycle === 'One-Time') {
-      return existing ? 'Edit One-Time Payment' : 'New One-Time Payment';
+      return existing ? t('editor.editOneTime') : t('editor.newOneTime');
     }
-    return existing ? 'Edit Subscription' : 'New Subscription';
+    return existing ? t('editor.editSubscription') : t('editor.newSubscription');
   }, [billingCycle, existing]);
 
   // Loading/not found states

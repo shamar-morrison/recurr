@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 interface BaseDateInputFieldProps {
   pickerValue: Date;
@@ -116,7 +117,7 @@ interface OptionalDateInputFieldProps {
 export function OptionalDateInputField({
   value,
   onChange,
-  placeholder = 'Optional',
+  placeholder = t('common.optional'),
   disabled = false,
   formatDate,
   testID,

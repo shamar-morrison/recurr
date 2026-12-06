@@ -13,6 +13,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
+import { appLanguage } from '@/src/i18n';
 
 /**
  * Notifications are one-shot: once a reminder fires, nothing schedules the
@@ -25,8 +26,8 @@ import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
  * - fired, missing, or an expired snooze -> schedule the next reminder,
  *   save its id and clear the snooze.
  *
- * Unlike rescheduleAllReminders it never cancels pending notifications, so
- * snoozes survive. Delivered free-trial warnings are never repeated (see
+ * Unlike rescheduleAllReminders it never cancels pending notifications
+ * (except one replaced because it is in another language), so snoozes survive. Delivered free-trial warnings are never repeated (see
  * the trial reminder records in notificationService).
  *
  * @returns how many subscriptions were updated (callers refresh caches).
@@ -42,7 +43,13 @@ export async function topUpReminders(
   let pendingIds: Set<string>;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    pendingIds = new Set(scheduled.map((n) => n.identifier));
+    // A reminder written in another language (the phone's changed) counts as
+    // missing: a new one replaces it. Older reminders carry no language: English.
+    pendingIds = new Set(
+      scheduled
+        .filter((n) => (n.content?.data?.language ?? 'en') === appLanguage())
+        .map((n) => n.identifier)
+    );
   } catch (error) {
     // Without knowing what's pending we could double-schedule: skip this run.
     console.warn('[reminders] topUp: could not read scheduled notifications', error);

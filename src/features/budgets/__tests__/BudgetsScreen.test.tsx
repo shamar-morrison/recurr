@@ -158,7 +158,7 @@ describe('BudgetsScreen review fixes', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1); // no waiting on the server
     await act(async () => reject(new Error('permission-denied')));
     expect(alert).toHaveBeenCalledWith(
-      "Couldn't save budgets",
+      'Couldn’t save budgets',
       expect.stringContaining('previous budgets were restored')
     );
     alert.mockRestore();

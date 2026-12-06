@@ -22,6 +22,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
+import { t } from '@/src/i18n';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,12 +64,12 @@ export default function AuthScreen() {
     const hasPassword = password.trim().length > 0;
 
     if (!normalizedEmail || !hasPassword) {
-      Alert.alert('Missing information', 'Enter your email and password to continue.');
+      Alert.alert(t('auth.missingTitle'), t('auth.missingBody'));
       return;
     }
 
     if (!EMAIL_REGEX.test(normalizedEmail)) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      Alert.alert(t('auth.invalidEmailTitle'), t('auth.invalidEmailBody'));
       return;
     }
 
@@ -118,9 +119,9 @@ export default function AuthScreen() {
                       style={styles.logo}
                       resizeMode="contain"
                     />
-                    <Text style={[styles.title, { color: colors.text }]}>Welcome to Recurr</Text>
+                    <Text style={[styles.title, { color: colors.text }]}>{t('auth.welcome')}</Text>
                     <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-                      Sign in to keep your subscriptions synced across all your devices.
+                      {t('auth.subtitle')}
                     </Text>
                   </View>
 
@@ -138,7 +139,7 @@ export default function AuthScreen() {
                       <TextInput
                         value={email}
                         onChangeText={setEmail}
-                        placeholder="Email"
+                        placeholder={t('auth.email')}
                         placeholderTextColor={colors.secondaryText}
                         keyboardType="email-address"
                         autoCapitalize="none"
@@ -168,7 +169,7 @@ export default function AuthScreen() {
                       <TextInput
                         value={password}
                         onChangeText={setPassword}
-                        placeholder="Password"
+                        placeholder={t('auth.password')}
                         placeholderTextColor={colors.secondaryText}
                         secureTextEntry={!isPasswordVisible}
                         autoCapitalize="none"
@@ -186,7 +187,9 @@ export default function AuthScreen() {
                         onPress={() => setIsPasswordVisible((prev) => !prev)}
                         disabled={Boolean(workingMethod)}
                         accessibilityRole="button"
-                        accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+                        accessibilityLabel={
+                          isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')
+                        }
                         hitSlop={8}
                         style={styles.passwordToggle}
                       >
@@ -199,7 +202,7 @@ export default function AuthScreen() {
                     </View>
 
                     <Button
-                      title="Continue with Email"
+                      title={t('auth.continueEmail')}
                       onPress={handleEmailSignIn}
                       loading={workingMethod === 'email'}
                       disabled={Boolean(workingMethod)}
@@ -209,12 +212,14 @@ export default function AuthScreen() {
 
                     <View style={styles.dividerRow}>
                       <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                      <Text style={[styles.dividerText, { color: colors.secondaryText }]}>or</Text>
+                      <Text style={[styles.dividerText, { color: colors.secondaryText }]}>
+                        {t('auth.or')}
+                      </Text>
                       <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                     </View>
 
                     <Button
-                      title="Continue with Google"
+                      title={t('auth.continueGoogle')}
                       onPress={handleGoogleSignIn}
                       loading={workingMethod === 'google'}
                       disabled={Boolean(workingMethod)}
@@ -236,25 +241,25 @@ export default function AuthScreen() {
                 </View>
 
                 <Text style={[styles.footer, { color: colors.secondaryText }]}>
-                  By continuing, you agree to our{' '}
+                  {t('auth.agreeStart')}{' '}
                   <Text
                     style={{ textDecorationLine: 'underline' }}
                     onPress={() =>
                       Linking.openURL('https://privacy-policies-psi.vercel.app/recurr/terms')
                     }
                   >
-                    Terms of Service
+                    {t('auth.terms')}
                   </Text>{' '}
-                  and{' '}
+                  {t('auth.and')}{' '}
                   <Text
                     style={{ textDecorationLine: 'underline' }}
                     onPress={() =>
                       Linking.openURL('https://privacy-policies-psi.vercel.app/recurr/privacy')
                     }
                   >
-                    Privacy Policy
+                    {t('auth.privacy')}
                   </Text>
-                  .
+                  {t('auth.agreeEnd')}
                 </Text>
               </View>
             </ScrollView>

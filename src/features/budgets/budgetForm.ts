@@ -1,4 +1,6 @@
 import { Budgets, dict, normalizeBudgets } from '@/src/features/budgets/budgets';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 /**
  * Parse a budget input. Blank or zero = no budget (null); anything that
@@ -38,13 +40,14 @@ export function budgetsFromForm(
 ): { budgets: Budgets } | { error: string } {
   const { includeCategories = true } = options;
   const overall = parseBudgetAmount(overallText);
-  if (overall === 'invalid') return { error: 'Enter a valid overall budget.' };
+  if (overall === 'invalid') return { error: t('budgets.invalidOverall') };
 
   const categories = dict<number>();
   if (includeCategories) {
     for (const [name, text] of Object.entries(categoryTexts)) {
       const amount = parseBudgetAmount(text);
-      if (amount === 'invalid') return { error: `Enter a valid budget for ${name}.` };
+      if (amount === 'invalid')
+        return { error: t('budgets.invalidCategory', { name: categoryLabel(name) }) };
       if (amount !== null) categories[name] = amount;
     }
   }

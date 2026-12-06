@@ -8,11 +8,7 @@
 import { Motion } from '@legendapp/motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack } from 'expo-router';
-import {
-  CrownIcon,
-  SparklesIcon,
-  Tick02Icon,
-} from '@hugeicons/core-free-icons';
+import { CrownIcon, SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +18,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { AppColors, GRADIENTS } from '@/constants/colors';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SHADOWS, SPACING } from '@/src/constants/theme';
 import { getPremiumFeatures } from '@/src/features/monetization/premiumFeatures';
+import { t } from '@/src/i18n';
 
 export default function PaymentSuccessScreen() {
   const handleGoHome = () => {
@@ -48,9 +45,9 @@ export default function PaymentSuccessScreen() {
               style={styles.iconContainer}
             >
               <View style={styles.successCircle}>
-              <View style={[styles.paidBadge, { backgroundColor: '#22C55E' }]}>
-                <AppIcon icon={Tick02Icon} size={36} color="#fff" />
-              </View>
+                <View style={[styles.paidBadge, { backgroundColor: '#22C55E' }]}>
+                  <AppIcon icon={Tick02Icon} size={36} color="#fff" />
+                </View>
               </View>
               <Motion.View
                 initial={{ scale: 0 }}
@@ -69,10 +66,8 @@ export default function PaymentSuccessScreen() {
               transition={{ type: 'timing', duration: 500, delay: 300 }}
               style={styles.messageContainer}
             >
-              <Text style={styles.title}>You're Premium!</Text>
-              <Text style={styles.subtitle}>
-                Thank you for your purchase. Enjoy unlimited access to all features!
-              </Text>
+              <Text style={styles.title}>{t('premium.youArePremium')}</Text>
+              <Text style={styles.subtitle}>{t('premium.thanks')}</Text>
             </Motion.View>
 
             {/* Sparkle decorations */}
@@ -112,7 +107,7 @@ export default function PaymentSuccessScreen() {
               transition={{ type: 'timing', duration: 500, delay: 600 }}
               style={styles.featuresCard}
             >
-              <Text style={styles.featuresTitle}>What's unlocked:</Text>
+              <Text style={styles.featuresTitle}>{t('premium.unlocked')}</Text>
               {getPremiumFeatures(0).map((feature) => (
                 <View key={feature.id} style={styles.featureRow}>
                   <View style={[styles.miniPaidBadge, { backgroundColor: '#22C55E' }]}>
@@ -132,7 +127,7 @@ export default function PaymentSuccessScreen() {
             style={styles.buttonContainer}
           >
             <Pressable onPress={handleGoHome} style={styles.homeButton}>
-              <Text style={styles.homeButtonText}>Go to Home</Text>
+              <Text style={styles.homeButtonText}>{t('premium.goHome')}</Text>
             </Pressable>
           </Motion.View>
         </SafeAreaView>

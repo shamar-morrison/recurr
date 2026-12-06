@@ -1,3 +1,5 @@
+import { appLocale, t } from '@/src/i18n';
+
 /**
  * Date format options for the app.
  * Users can select their preferred date display format in Settings.
@@ -57,8 +59,9 @@ export const DEFAULT_DATE_FORMAT: DateFormatId = 'MM/DD/YYYY';
  * Get the label for a date format ID.
  */
 export function getDateFormatLabel(formatId: DateFormatId): string {
+  if (formatId === 'system') return t('settings.systemDefault');
   const option = DATE_FORMAT_OPTIONS.find((o) => o.id === formatId);
-  return option?.label ?? 'System default';
+  return option?.label ?? t('settings.systemDefault');
 }
 
 /**
@@ -70,7 +73,7 @@ export function getDateFormatLabel(formatId: DateFormatId): string {
 export function formatDate(date: Date, formatId: DateFormatId = DEFAULT_DATE_FORMAT): string {
   // System default uses the device locale
   if (formatId === 'system') {
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(appLocale(), {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

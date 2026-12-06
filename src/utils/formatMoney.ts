@@ -1,3 +1,5 @@
+import { appLocale } from '@/src/i18n';
+
 /**
  * Formats a monetary amount with currency symbol using Intl.NumberFormat.
  *
@@ -15,7 +17,7 @@ export function formatMoney(
     const safe = Number.isFinite(amount) ? amount : 0;
 
     if (compact && safe >= 1000) {
-      return new Intl.NumberFormat(undefined, {
+      return new Intl.NumberFormat(appLocale(), {
         style: 'currency',
         currency: currency || 'USD',
         notation: 'compact',
@@ -23,7 +25,7 @@ export function formatMoney(
       }).format(safe);
     }
 
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: currency || 'USD',
       maximumFractionDigits: 2,

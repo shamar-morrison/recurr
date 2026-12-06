@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Localization from 'expo-localization';
 import * as Notifications from 'expo-notifications';
 
 import { scheduleSubscriptionReminder } from '@/src/features/notifications/notificationService';
@@ -10,6 +11,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
+import { syncLocale } from '@/src/i18n';
 
 const scheduleMock = Notifications.scheduleNotificationAsync as jest.Mock;
 const pendingMock = Notifications.getAllScheduledNotificationsAsync as jest.Mock;
@@ -77,12 +79,10 @@ describe('topUpReminders', () => {
 
   it('keeps a replacement when attachment committed but the cached row still has the old handle', async () => {
     const sub = await synced({ notificationId: 'old-fired' });
-    jest
-      .spyOn(repo, 'upsertSubscription')
-      .mockImplementationOnce(async (_, input) => ({
-        ...sub,
-        notificationId: input.notificationId,
-      }));
+    jest.spyOn(repo, 'upsertSubscription').mockImplementationOnce(async (_, input) => ({
+      ...sub,
+      notificationId: input.notificationId,
+    }));
     const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
     cancel.mockClear();
     expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(1);
@@ -95,6 +95,34 @@ describe('topUpReminders', () => {
     pending = ['still-pending'];
     const result = await topUpReminders([sub], { remindersEnabled: true });
     expect(result.changed).toBe(0);
+    expect(scheduleMock).not.toHaveBeenCalled();
+  });
+
+  it('replaces a pending reminder written in another language, in the new one', async () => {
+    const sub = await synced({ notificationId: 'in-english' });
+    pending = ['in-english'];
+    (Localization.getLocales as jest.Mock).mockReturnValueOnce([
+      { languageTag: 'es-MX', languageCode: 'es' },
+    ]);
+    await syncLocale();
+    afterThisTest = () => void syncLocale(); // back to English
+    const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    cancel.mockClear();
+
+    expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(1);
+    const content = scheduleMock.mock.calls[0][0].content;
+    expect(content.data.language).toBe('es');
+    expect(content.title).toContain('Se acerca la renovación');
+    expect(cancel).toHaveBeenCalledWith('in-english');
+  });
+
+  it('keeps a pending reminder already in the current language', async () => {
+    const sub = await synced({ notificationId: 'tagged' });
+    pending = ['tagged'];
+    pendingMock.mockImplementation(async () =>
+      pending.map((identifier) => ({ identifier, content: { data: { language: 'en' } } }))
+    );
+    expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(0);
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 

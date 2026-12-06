@@ -24,6 +24,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { TrendBack } from './TrendBack';
 import type { MonthlyTrend } from './trend';
+import { t } from '@/src/i18n';
 
 /** Device-local: the hint shows until the card is first flipped. */
 export const TREND_HINT_KEY = 'home:trendHintSeen:v1';
@@ -120,10 +121,10 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
     `${trend.converted ? '≈ ' : ''}${formatMoney(amount, currency)}`;
   const toCome =
     trend.thisMonth === 0
-      ? 'No charges this month'
+      ? t('spending.noCharges')
       : trend.stillToCome === 0
-        ? 'Nothing more to pay this month'
-        : `${money(trend.stillToCome)} still to come`;
+        ? t('spending.nothingMore')
+        : t('spending.stillToCome', { amount: money(trend.stillToCome) });
   const faceColors = { backgroundColor: colors.primary, shadowColor: colors.primary };
 
   return (
@@ -139,7 +140,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
         testID="spendingCardFront"
       >
         <View style={styles.labelRow}>
-          <Text style={styles.label}>This month</Text>
+          <Text style={styles.label}>{t('spending.thisMonth')}</Text>
           <View style={styles.labelRight}>
             <View style={styles.currencyBadge}>
               <Text style={styles.currencyBadgeText}>{currency}</Text>
@@ -159,7 +160,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
           <View style={styles.countCircle}>
             <Text style={[styles.countText, { color: colors.primary }]}>{activeCount}</Text>
           </View>
-          <Text style={styles.pillLabel}>Active subscriptions this month</Text>
+          <Text style={styles.pillLabel}>{t('spending.activeThisMonth')}</Text>
         </View>
         {budget}
         {showHint && (
@@ -169,7 +170,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
             importantForAccessibility={hintDismissed ? 'no-hide-descendants' : 'auto'}
             testID="spendingCardHint"
           >
-            Tap to see your trend
+            {t('spending.hint')}
           </Text>
         )}
       </Animated.View>
@@ -183,7 +184,7 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
           testID="spendingCardBack"
         >
           <View style={styles.labelRow}>
-            <Text style={styles.label}>Spending trend</Text>
+            <Text style={styles.label}>{t('spending.trend')}</Text>
             <FlipIcon flipped onPress={flip} />
           </View>
           <TrendBack
@@ -227,7 +228,7 @@ function FlipIcon({ flipped, onPress }: { flipped: boolean; onPress: () => void 
       hitSlop={8}
       style={styles.flipIcon}
       accessibilityRole="button"
-      accessibilityLabel={flipped ? 'Show this month' : 'Show spending trend'}
+      accessibilityLabel={flipped ? t('spending.showThisMonth') : t('spending.showTrend')}
       testID={flipped ? 'spendingCardFlipBack' : 'spendingCardFlip'}
     >
       <AppIcon
@@ -304,7 +305,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.bold },
-  pillLabel: { color: '#fff', fontSize: 14, fontFamily: FONT_FAMILY.semiBold },
+  pillLabel: { flexShrink: 1, color: '#fff', fontSize: 14, fontFamily: FONT_FAMILY.semiBold },
   hint: {
     color: 'rgba(255,255,255,0.8)',
     fontSize: FONT_SIZE.sm,

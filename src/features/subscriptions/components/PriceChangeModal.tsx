@@ -8,6 +8,7 @@ import { Button } from '@/src/components/ui/Button';
 import { FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import type { PriceChangeOptions } from '@/src/features/subscriptions/priceHistory';
+import { t } from '@/src/i18n';
 
 export type PriceChangeDecision = { kind: 'change'; effectiveFrom: Date } | { kind: 'correction' };
 
@@ -79,19 +80,21 @@ export function PriceChangeModal({
   return (
     <BaseModal
       visible={visible}
-      title={step === 'choose' ? 'Did the price change?' : 'When did it change?'}
+      title={step === 'choose' ? t('priceChange.title') : t('priceChange.whenTitle')}
       onClose={onCancel}
       footer={
         step === 'when' ? (
           <View style={styles.footer}>
             <Button
-              title="Save price change"
+              title={t('priceChange.save')}
               onPress={handleSave}
               disabled={!effectiveFrom}
               testID="priceChangeSave"
             />
             <Pressable onPress={() => setStep('choose')} style={styles.back}>
-              <Text style={[styles.backText, { color: colors.secondaryText }]}>Back</Text>
+              <Text style={[styles.backText, { color: colors.secondaryText }]}>
+                {t('common.back')}
+              </Text>
             </Pressable>
           </View>
         ) : undefined
@@ -105,18 +108,22 @@ export function PriceChangeModal({
         <>
           {canChange && (
             <BaseModalListItem
-              label="The price changed"
-              sublabel={`Past payments stay at ${oldPriceLabel}. ${newPriceLabel} applies from a date you choose.`}
+              label={t('priceChange.changed')}
+              sublabel={t('priceChange.changedHint', { old: oldPriceLabel, new: newPriceLabel })}
               onPress={() => setStep('when')}
               testID="priceChangeChanged"
             />
           )}
           <BaseModalListItem
-            label="Fix a mistake"
+            label={t('priceChange.fix')}
             sublabel={
               correctionSince
-                ? `${oldPriceLabel} was wrong. Payments since ${formatDate(correctionSince)} become ${newPriceLabel}. Earlier recorded prices are kept.`
-                : `${oldPriceLabel} was wrong. All past payments become ${newPriceLabel}.`
+                ? t('priceChange.fixSince', {
+                    old: oldPriceLabel,
+                    new: newPriceLabel,
+                    date: formatDate(correctionSince),
+                  })
+                : t('priceChange.fixAll', { old: oldPriceLabel, new: newPriceLabel })
             }
             onPress={() => onConfirm({ kind: 'correction' })}
             testID="priceChangeCorrection"
@@ -126,7 +133,7 @@ export function PriceChangeModal({
         <>
           {options.nextCharge && (
             <BaseModalListItem
-              label="From the next charge"
+              label={t('priceChange.fromNext')}
               sublabel={formatDate(options.nextCharge)}
               isSelected={choice === 'next'}
               onPress={() => setChoice('next')}
@@ -135,11 +142,14 @@ export function PriceChangeModal({
           )}
           {options.earliestEffective && (
             <BaseModalListItem
-              label="From an earlier date"
+              label={t('priceChange.fromEarlier')}
               sublabel={
                 earlierDate
                   ? formatDate(earlierDate)
-                  : `Between ${formatDate(options.earliestEffective)} and ${formatDate(options.latestEffective)}`
+                  : t('priceChange.between', {
+                      from: formatDate(options.earliestEffective),
+                      to: formatDate(options.latestEffective),
+                    })
               }
               isSelected={choice === 'earlier'}
               onPress={() => setShowPicker(true)}

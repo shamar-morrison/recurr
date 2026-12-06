@@ -5,17 +5,19 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import type { BudgetLine } from '@/src/features/budgets/budgets';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
 
 /** "$42.00 of $60.00 · $18.00 left" / "… · Over by $5.00" (+ trials note). */
 export function describeBudget(line: BudgetLine, currency: string): string {
-  const base = `${formatMoney(line.spent, currency)} of ${formatMoney(line.limit, currency)}`;
-  const status =
+  const spent = formatMoney(line.spent, currency);
+  const limit = formatMoney(line.limit, currency);
+  const text =
     line.state === 'over'
-      ? `Over by ${formatMoney(-line.remaining, currency)}`
-      : `${formatMoney(line.remaining, currency)} left`;
-  const trials =
-    line.trialSpent > 0 ? ` (incl. ${formatMoney(line.trialSpent, currency)} in trials)` : '';
-  return `${base} · ${status}${trials}`;
+      ? t('budgets.meterOver', { spent, limit, amount: formatMoney(-line.remaining, currency) })
+      : t('budgets.meterLeft', { spent, limit, amount: formatMoney(line.remaining, currency) });
+  return line.trialSpent > 0
+    ? t('budgets.meterTrials', { text, amount: formatMoney(line.trialSpent, currency) })
+    : text;
 }
 
 interface BudgetMeterProps {

@@ -14,6 +14,7 @@ import {
   subscribeToCustomServices,
   updateCustomService,
 } from '@/src/features/services/customServicesRepo';
+import { t } from '@/src/i18n';
 
 // Query key factory for custom services
 export const customServicesKey = (userId: string | null | undefined) =>
@@ -47,7 +48,7 @@ export function useAddCustomServiceMutation() {
 
   return useMutation({
     mutationFn: async (input: CustomServiceInput) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       return addCustomService(userId, input);
     },
     onSuccess: async () => {
@@ -100,7 +101,7 @@ export function useCustomServices() {
 
   const addMutation = useMutation({
     mutationFn: async (input: CustomServiceInput) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       return addCustomService(userId, input);
     },
     onSuccess: async (newService) => {
@@ -117,7 +118,7 @@ export function useCustomServices() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ serviceId, input }: { serviceId: string; input: CustomServiceInput }) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       return updateCustomService(userId, serviceId, input);
     },
     onSuccess: async (updatedService) => {
@@ -133,7 +134,7 @@ export function useCustomServices() {
 
   const deleteMutation = useMutation({
     mutationFn: async (serviceId: string) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       return deleteCustomService(userId, serviceId);
     },
     onSuccess: async (_, serviceId) => {

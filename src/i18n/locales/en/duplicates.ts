@@ -1,0 +1,15 @@
+export default {
+  groupTitle: 'Possible duplicate: {{name}} ×{{n}}',
+  more: ' · {{n}} more',
+  groupBody: 'If one was added by mistake, delete it. Its payment history is deleted with it.',
+  keepAll: 'Keep all',
+  keepBoth: 'Keep both',
+  review: 'Review',
+  trackMany: 'You already track {{count}} {{service}} subscriptions.',
+  identical: 'This looks identical to {{service}}, which you already track.',
+  alreadyTrack: 'You already track {{service}} · {{price}} {{cycle}}.',
+  trackedUntil: 'You tracked {{service}} until {{date}}. Resubscribe instead?',
+  tracked: 'You tracked {{service}}. Resubscribe instead?',
+  viewA11y: 'View {{service}}',
+  view: 'View',
+};

@@ -1,4 +1,3 @@
-import * as Localization from 'expo-localization';
 import { Clock01Icon } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo } from 'react';
 import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
@@ -10,6 +9,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { REMINDER_TIME_OPTIONS, ReminderHour } from '@/src/features/subscriptions/types';
+import { appLocale, t } from '@/src/i18n';
 
 type Props = {
   visible: boolean;
@@ -23,15 +23,12 @@ type Props = {
  * Uses the device's preferred 12h/24h format.
  */
 function formatHourForLocale(hour: number): string {
-  const locales = Localization.getLocales();
-  const locale = locales[0]?.languageTag ?? 'en-US';
-
   // Create a date object with the target hour
   const date = new Date();
   date.setHours(hour, 0, 0, 0);
 
   // Let Intl.DateTimeFormat decide the format based on locale
-  return date.toLocaleTimeString(locale, {
+  return date.toLocaleTimeString(appLocale(), {
     hour: 'numeric',
     minute: '2-digit',
   });
@@ -39,12 +36,7 @@ function formatHourForLocale(hour: number): string {
 
 export const ReminderTimeSelectorModal = mountOnFirstOpen(ReminderTimeSelector);
 
-function ReminderTimeSelector({
-  visible,
-  selectedHour = 12,
-  onSelect,
-  onClose,
-}: Props) {
+function ReminderTimeSelector({ visible, selectedHour = 12, onSelect, onClose }: Props) {
   const { colors } = useTheme();
 
   const handleSelect = useCallback(
@@ -62,11 +54,11 @@ function ReminderTimeSelector({
   }, []);
 
   return (
-    <BaseModal visible={visible} title="Reminder Time" onClose={onClose}>
+    <BaseModal visible={visible} title={t('editor.reminderTime')} onClose={onClose}>
       <View style={[styles.infoBox, { backgroundColor: colors.selectedBackground }]}>
         <AppIcon icon={Clock01Icon} color={colors.tint} size={20} />
         <Text style={[styles.infoText, { color: colors.secondaryText }]}>
-          Choose what time of day you'd like to receive your reminder notification.
+          {t('editor.reminderTimeHint')}
         </Text>
       </View>
 

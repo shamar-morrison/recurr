@@ -29,12 +29,13 @@ import {
   detectMixedCurrencies,
   getDateRange,
 } from '@/src/utils/spendingCalculations';
+import { t } from '@/src/i18n';
 
-const DATE_RANGE_OPTIONS: { value: DateRangeType; label: string }[] = [
-  { value: '6months', label: '6 Mo' },
-  { value: 'ytd', label: 'YTD' },
-  { value: 'year', label: 'Year' },
-  { value: 'alltime', label: 'All' },
+const DATE_RANGE_OPTIONS: { value: DateRangeType; label: () => string }[] = [
+  { value: '6months', label: () => t('spendingHistory.range6Months') },
+  { value: 'ytd', label: () => t('spendingHistory.rangeYtd') },
+  { value: 'year', label: () => t('spendingHistory.rangeYear') },
+  { value: 'alltime', label: () => t('spendingHistory.rangeAll') },
 ];
 
 // Extracted outside component to avoid recreating on every render
@@ -110,11 +111,11 @@ export default function SpendingHistoryScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Spending History', headerLeft }} />
+        <Stack.Screen options={{ title: t('spendingHistory.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
           <ActivityIndicator color={colors.tint} size="large" />
           <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
-            Calculating spending...
+            {t('spendingHistory.calculating')}
           </Text>
         </View>
       </>
@@ -125,7 +126,7 @@ export default function SpendingHistoryScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Spending History', headerLeft }} />
+      <Stack.Screen options={{ title: t('spendingHistory.title'), headerLeft }} />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={['bottom']}
@@ -139,7 +140,7 @@ export default function SpendingHistoryScreen() {
           <View
             style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
           >
-            <Text style={styles.heroLabel}>Total spending · includes estimates</Text>
+            <Text style={styles.heroLabel}>{t('spendingHistory.total')}</Text>
             <Text style={styles.heroValue}>
               {formatMoney(totalSpending, currencyInfo.primaryCurrency)}
             </Text>
@@ -151,8 +152,10 @@ export default function SpendingHistoryScreen() {
             <View style={[styles.warningBanner, { backgroundColor: colors.negativeBackground }]}>
               <AppIcon icon={AlertCircleIcon} color={colors.warning} size={20} />
               <Text style={[styles.warningText, { color: colors.text }]}>
-                You have subscriptions in multiple currencies ({currencyInfo.currencies.join(', ')}
-                ). Totals are converted to {currencyInfo.primaryCurrency}.
+                {t('spendingHistory.mixedCurrencies', {
+                  currencies: currencyInfo.currencies.join(', '),
+                  currency: currencyInfo.primaryCurrency,
+                })}
               </Text>
             </View>
           )}
@@ -179,7 +182,7 @@ export default function SpendingHistoryScreen() {
                     },
                   ]}
                 >
-                  {option.label}
+                  {option.label()}
                 </Text>
               </Pressable>
             ))}
@@ -188,7 +191,7 @@ export default function SpendingHistoryScreen() {
           {/* Include Paused Toggle */}
           <View style={[styles.toggleRow, { backgroundColor: colors.card }]}>
             <Text style={[styles.toggleLabel, { color: colors.text }]}>
-              Include paused subscriptions
+              {t('spendingHistory.includePaused')}
             </Text>
             <Switch
               value={includePaused}
@@ -201,9 +204,11 @@ export default function SpendingHistoryScreen() {
 
           {!hasData ? (
             <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>No Subscriptions</Text>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                {t('spendingHistory.emptyTitle')}
+              </Text>
               <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-                Add subscriptions to see your spending history and trends.
+                {t('spendingHistory.emptyHint')}
               </Text>
             </View>
           ) : (
@@ -315,6 +320,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.surface,
   },
   toggleLabel: {
+    flex: 1,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },

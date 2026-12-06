@@ -8,6 +8,7 @@ import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { t } from '@/src/i18n';
 
 export default function AboutScreen() {
   return (
@@ -45,10 +46,7 @@ export default function AboutScreen() {
             <View style={styles.separator} />
 
             {/* Description */}
-            <Text style={styles.description}>
-              Recurr helps you track and manage all your recurring subscriptions in one place. Never
-              miss a payment or forget about a subscription again.
-            </Text>
+            <Text style={styles.description}>{t('about.description')}</Text>
           </View>
         </SafeAreaView>
       </LinearGradient>

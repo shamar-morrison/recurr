@@ -4,6 +4,7 @@ import type { Subscription } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
 import type { DigestSettings } from './digestSettings';
+import { appLocale, t } from '@/src/i18n';
 
 export type { DigestSettings } from './digestSettings';
 export { DEFAULT_DIGEST } from './digestSettings';
@@ -95,25 +96,35 @@ export function buildDigest(
     }
   if (count === 0) return null;
   items.sort((a, b) => +a.date - +b.date || a.name.localeCompare(b.name));
-  const charges = `${count} ${count === 1 ? 'charge' : 'charges'}`;
+  const charges = t('calendar.charges', { count });
   const firstDay = paymentDay(items[0].date);
 
   if (options.hidden)
     return {
-      title: 'Your week ahead',
-      body: `${charges} due this week. Open Recurr to see them.`,
+      title: t('notifications.weekAhead'),
+      body: t('notifications.weekAheadBody', { count }),
       count,
       total,
       firstDay,
     };
 
-  const describe = (item: Item) =>
-    `${item.name} ${item.date.toLocaleDateString(undefined, { weekday: 'short' })} ` +
-    `${formatMoney(item.amount, item.currency)}${item.trialEnd ? ' (trial ends)' : ''}`;
+  const describe = (item: Item) => {
+    const line = {
+      name: item.name,
+      day: item.date.toLocaleDateString(appLocale(), { weekday: 'short' }),
+      price: formatMoney(item.amount, item.currency),
+    };
+    return item.trialEnd
+      ? t('notifications.digestTrialLine', line)
+      : t('notifications.digestLine', line);
+  };
   const listed = items.slice(0, LISTED).map(describe);
-  if (items.length > LISTED) listed.push(`+${items.length - LISTED} more`);
+  if (items.length > LISTED) listed.push(t('notifications.more', { count: items.length - LISTED }));
   return {
-    title: `This week: ${charges} · ${converted ? '≈ ' : ''}${formatMoney(total, currency)}`,
+    title: t('notifications.thisWeek', {
+      charges,
+      total: `${converted ? '≈ ' : ''}${formatMoney(total, currency)}`,
+    }),
     body: listed.join(' · '),
     count,
     total,

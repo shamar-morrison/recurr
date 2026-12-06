@@ -7,7 +7,7 @@ module.exports = {
   expo: {
     name: 'Recurr',
     slug: 'recurr',
-    version: '1.2.0',
+    version: '1.3.0',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
     scheme: 'recurr',
@@ -53,7 +53,18 @@ module.exports = {
       'react-native-iap',
       'react-native-google-auth',
       'expo-notifications',
-      'expo-localization',
+      [
+        'expo-localization',
+        {
+          // Lets Android 13+ users pick Recurr's language in system settings.
+          supportedLocales: ['en', 'es'],
+          // No right-to-left language yet: don't mirror the layout.
+          supportsRTL: false,
+          // The plugin's default, lost once options are passed: a language
+          // change doesn't restart the activity; the app re-reads it on resume.
+          allowDynamicLocaleChangesAndroid: true,
+        },
+      ],
       'expo-background-task',
       [
         'expo-image-picker',
@@ -62,10 +73,7 @@ module.exports = {
           microphonePermission: false,
         },
       ],
-      [
-        'expo-local-authentication',
-        { faceIDPermission: 'Recurr uses Face ID to unlock the app.' },
-      ],
+      ['expo-local-authentication', { faceIDPermission: 'Recurr uses Face ID to unlock the app.' }],
     ],
     experiments: {
       typedRoutes: true,
