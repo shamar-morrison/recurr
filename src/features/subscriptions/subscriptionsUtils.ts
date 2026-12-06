@@ -10,6 +10,7 @@ import {
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from './paymentDecisions';
 import { displayEndDay, displayStartDay, displayTrialStart } from './billingCalendar';
+import { t } from '@/src/i18n';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -423,9 +424,9 @@ export const TRIAL_URGENT_DAYS = 3;
 
 /** "Trial ends today" / "Trial ends tomorrow" / "Trial ends in N days". */
 export function formatTrialCountdown(daysLeft: number): string {
-  if (daysLeft <= 0) return 'Trial ends today';
-  if (daysLeft === 1) return 'Trial ends tomorrow';
-  return `Trial ends in ${daysLeft} days`;
+  if (daysLeft <= 0) return t('subs.trialEndsToday');
+  if (daysLeft === 1) return t('subs.trialEndsTomorrow');
+  return t('subs.trialEndsInDays', { count: daysLeft });
 }
 
 /**
@@ -677,7 +678,7 @@ export function calculateSubscriptionDuration(
 
   // If start date is in the future
   if (anchor.getTime() > today.getTime()) {
-    return { years: 0, months: 0, days: 0, formatted: 'Not started' };
+    return { years: 0, months: 0, days: 0, formatted: t('subs.notStarted') };
   }
 
   let years = today.getFullYear() - anchor.getFullYear();
@@ -698,9 +699,9 @@ export function calculateSubscriptionDuration(
 
   // Format the duration string
   const parts: string[] = [];
-  if (years > 0) parts.push(`${years} ${years === 1 ? 'year' : 'years'}`);
-  if (months > 0) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
-  if (days > 0 || parts.length === 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  if (years > 0) parts.push(t('subs.years', { count: years }));
+  if (months > 0) parts.push(t('subs.months', { count: months }));
+  if (days > 0 || parts.length === 0) parts.push(t('subs.days', { count: days }));
 
   return { years, months, days, formatted: parts.join(', ') };
 }

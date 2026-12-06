@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 
 import { firestore, isFirebaseConfigured } from '@/src/lib/firebase';
+import { t } from '@/src/i18n';
 
 const STORAGE_KEY_PREFIX = 'categories:v1:';
 
@@ -114,18 +115,18 @@ export async function addCustomCategory(
   const trimmedName = input.name.trim();
 
   if (!trimmedName) {
-    throw new Error('Category name cannot be empty');
+    throw new Error(t('categories.nameEmpty'));
   }
 
   if (trimmedName.length > 30) {
-    throw new Error('Category name cannot exceed 30 characters');
+    throw new Error(t('categories.nameTooLong', { max: 30 }));
   }
 
   const local = await readLocal(userId);
 
   // Check for duplicates (case-insensitive)
   if (local.some((cat) => cat.name.toLowerCase() === trimmedName.toLowerCase())) {
-    throw new Error('Category already exists');
+    throw new Error(t('categories.exists'));
   }
 
   const newCategory: CustomCategory = {
@@ -178,18 +179,18 @@ export async function updateCustomCategory(
   const trimmedName = input.name.trim();
 
   if (!trimmedName) {
-    throw new Error('Category name cannot be empty');
+    throw new Error(t('categories.nameEmpty'));
   }
 
   if (trimmedName.length > 30) {
-    throw new Error('Category name cannot exceed 30 characters');
+    throw new Error(t('categories.nameTooLong', { max: 30 }));
   }
 
   const local = await readLocal(userId);
   const existing = local.find((cat) => cat.id === categoryId);
 
   if (!existing) {
-    throw new Error('Category not found');
+    throw new Error(t('categories.notFound'));
   }
 
   // Check for duplicates (case-insensitive, excluding current)
@@ -199,7 +200,7 @@ export async function updateCustomCategory(
       (cat) => cat.name.toLowerCase() === trimmedName.toLowerCase() && cat.id !== categoryId
     )
   ) {
-    throw new Error('Category already exists');
+    throw new Error(t('categories.exists'));
   }
 
   const updated: CustomCategory = {

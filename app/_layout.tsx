@@ -8,12 +8,13 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { syncLocale, useTranslation } from '@/src/i18n';
+import { syncLocale, t } from '@/src/i18n';
 
 import { AppErrorBoundary } from '@/src/components/AppErrorBoundary';
 import { FONT_FAMILY } from '@/src/constants/theme';
@@ -40,12 +41,17 @@ const queryClient = new QueryClient({
 
 function RootLayoutNav() {
   const { isDark } = useTheme();
-  const { t } = useTranslation();
-
   // The phone's (or Recurr's own) language can change while in the background.
+  // Text, dates and money are read as screens render, so start over in it;
+  // if reloading isn't possible, rebuild the screens instead.
+  const [localeKey, setLocaleKey] = React.useState(0);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') syncLocale();
+      if (state !== 'active') return;
+      syncLocale().then((changed) => {
+        if (!changed) return;
+        Updates.reloadAsync().catch(() => setLocaleKey((k) => k + 1));
+      });
     });
     return () => sub.remove();
   }, []);
@@ -60,6 +66,7 @@ function RootLayoutNav() {
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
+        key={localeKey}
         screenOptions={{
           headerBackTitle: t('common.back'),
           headerTitleStyle: { fontFamily: FONT_FAMILY.bold },

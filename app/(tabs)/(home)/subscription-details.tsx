@@ -78,6 +78,8 @@ import {
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { displayEndDay, displayStartDay } from '@/src/features/subscriptions/billingCalendar';
+import { t } from '@/src/i18n';
+import { statusLabel as statusName } from '@/src/i18n/labels';
 
 type RouteParams = {
   id: string;
@@ -235,12 +237,12 @@ export default function SubscriptionDetailsScreen() {
     if (!subscription) return;
 
     Alert.alert(
-      'Delete subscription?',
-      `This will permanently remove ${subscription.serviceName} and all its data.`,
+      t('details.deleteTitle'),
+      t('details.deleteBody', { name: subscription.serviceName }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -259,8 +261,8 @@ export default function SubscriptionDetailsScreen() {
               router.back();
             } catch (e) {
               console.log('[subscription-details] delete failed', e);
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert(`Couldn't Delete`, msg);
+              const msg = e instanceof Error ? e.message : t('common.unknownError');
+              Alert.alert(t('details.couldntDelete'), msg);
             }
           },
         },
@@ -298,17 +300,14 @@ export default function SubscriptionDetailsScreen() {
     if (!subscription || !derivedData) return;
     const fields = cancelFields(subscription);
     const until = formatDate(new Date(fields.endDate));
-    const todayNote =
-      derivedData.daysUntil === 0
-        ? " Today's charge is assumed to have been taken; if it was refunded, edit the end date."
-        : '';
+    const body = t('details.cancelBody', { until, name: subscription.serviceName });
     Alert.alert(
-      derivedData.trial?.active ? 'Cancelled this trial?' : 'Cancelled this subscription?',
-      `You'll keep access until ${until}. No further charges will be counted and its reminder will be turned off. Make sure you've cancelled with ${subscription.serviceName} too.${todayNote}`,
+      derivedData.trial?.active ? t('details.cancelTrialTitle') : t('details.cancelTitle'),
+      derivedData.daysUntil === 0 ? `${body} ${t('details.cancelTodayNote')}` : body,
       [
-        { text: 'Not yet', style: 'cancel' },
+        { text: t('details.notYet'), style: 'cancel' },
         {
-          text: 'I cancelled it',
+          text: t('details.iCancelledIt'),
           onPress: async () => {
             try {
               await upsertMutation.mutateAsync({
@@ -323,8 +322,8 @@ export default function SubscriptionDetailsScreen() {
               }
             } catch (e) {
               console.log('[subscription-details] cancel failed', e);
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert(`Couldn't update`, msg);
+              const msg = e instanceof Error ? e.message : t('common.unknownError');
+              Alert.alert(t('details.couldntUpdate'), msg);
             }
           },
         },
@@ -337,8 +336,8 @@ export default function SubscriptionDetailsScreen() {
     try {
       await saveWithReminder({ ...subscription, ...undoCancelFields(subscription) });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert(`Couldn't update`, msg);
+      const msg = e instanceof Error ? e.message : t('common.unknownError');
+      Alert.alert(t('details.couldntUpdate'), msg);
     }
   }, [saveWithReminder, subscription]);
 
@@ -347,8 +346,8 @@ export default function SubscriptionDetailsScreen() {
     try {
       await saveWithReminder({ ...subscription, ...resubscribeFields(subscription) });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert(`Couldn't update`, msg);
+      const msg = e instanceof Error ? e.message : t('common.unknownError');
+      Alert.alert(t('details.couldntUpdate'), msg);
     }
   }, [saveWithReminder, subscription]);
 
@@ -358,25 +357,21 @@ export default function SubscriptionDetailsScreen() {
     const undone = undoLastPriceChange(subscription);
     if (!undone) return;
     const restored = formatMoney(undone.amount, undone.currency);
-    Alert.alert(
-      'Undo price change?',
-      `${restored} becomes the current price again, and payments since the change go back to ${restored}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Undo',
-          onPress: async () => {
-            try {
-              await upsertMutation.mutateAsync({ ...subscription, ...undone });
-            } catch (e) {
-              console.log('[subscription-details] undo price change failed', e);
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert(`Couldn't update`, msg);
-            }
-          },
+    Alert.alert(t('details.undoPriceTitle'), t('details.undoPriceBody', { price: restored }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.undo'),
+        onPress: async () => {
+          try {
+            await upsertMutation.mutateAsync({ ...subscription, ...undone });
+          } catch (e) {
+            console.log('[subscription-details] undo price change failed', e);
+            const msg = e instanceof Error ? e.message : t('common.unknownError');
+            Alert.alert(t('details.couldntUpdate'), msg);
+          }
         },
-      ]
-    );
+      },
+    ]);
   }, [subscription, upsertMutation]);
 
   const handleSeeAllPayments = useCallback(() => {
@@ -390,7 +385,7 @@ export default function SubscriptionDetailsScreen() {
     if (websiteUrl) {
       Linking.openURL(websiteUrl).catch((err) => {
         console.log('[subscription-details] failed to open URL', err);
-        Alert.alert('Error', 'Could not open website');
+        Alert.alert(t('common.error'), t('details.couldntOpenWebsite'));
       });
     }
   }, [websiteUrl]);
@@ -412,7 +407,7 @@ export default function SubscriptionDetailsScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Details', headerLeft }} />
+        <Stack.Screen options={{ title: t('details.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
           <ActivityIndicator color={colors.tint} size="large" />
         </View>
@@ -424,10 +419,10 @@ export default function SubscriptionDetailsScreen() {
   if (isError || !subscription || !derivedData) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Details', headerLeft }} />
+        <Stack.Screen options={{ title: t('details.title'), headerLeft }} />
         <View style={[styles.centered, { backgroundColor: colors.background }]}>
-          <Text style={[styles.errorText, { color: colors.text }]}>Subscription not found</Text>
-          <Button title="Go Back" onPress={() => router.back()} size="sm" />
+          <Text style={[styles.errorText, { color: colors.text }]}>{t('details.notFound')}</Text>
+          <Button title={t('details.goBack')} onPress={() => router.back()} size="sm" />
         </View>
       </>
     );
@@ -442,13 +437,13 @@ export default function SubscriptionDetailsScreen() {
     )?.websiteUrl,
   });
   const openLink = (url: string) =>
-    Linking.openURL(url).catch(() => Alert.alert('Error', 'Could not open the link'));
+    Linking.openURL(url).catch(() => Alert.alert(t('common.error'), t('details.couldntOpenLink')));
   const statusLabel =
     cancel.kind === 'cancelled'
-      ? 'Cancelled'
+      ? t('details.cancelled')
       : cancel.kind === 'ended'
-        ? 'Ended'
-        : subscription.status;
+        ? t('details.ended')
+        : statusName(subscription.status);
   const statusColor =
     cancel.kind === 'ended'
       ? colors.secondaryText
@@ -504,13 +499,13 @@ export default function SubscriptionDetailsScreen() {
               <View style={styles.trialBannerText}>
                 <Text style={[styles.trialBannerTitle, { color: statusColor }]}>
                   {cancel.kind === 'cancelled'
-                    ? `Access until ${formatDate(cancel.accessUntil)}`
-                    : `Ended on ${formatDate(cancel.endedOn)}`}
+                    ? t('details.accessUntil', { date: formatDate(cancel.accessUntil) })
+                    : t('details.endedOn', { date: formatDate(cancel.endedOn) })}
                 </Text>
                 <Text style={[styles.trialBannerBody, { color: colors.text }]}>
                   {cancel.kind === 'cancelled'
-                    ? 'No further charges will be counted.'
-                    : 'No longer charged.'}
+                    ? t('details.noFurtherCharges')
+                    : t('details.noLongerCharged')}
                 </Text>
               </View>
             </View>
@@ -529,12 +524,17 @@ export default function SubscriptionDetailsScreen() {
                 <Text style={[styles.trialBannerTitle, { color: trialAccent }]}>
                   {formatTrialCountdown(activeTrial.daysLeft)}
                   {activeTrial.dayNumber && activeTrial.totalDays
-                    ? ` · Day ${activeTrial.dayNumber} of ${activeTrial.totalDays}`
+                    ? t('details.trialDay', {
+                        day: activeTrial.dayNumber,
+                        total: activeTrial.totalDays,
+                      })
                     : ''}
                 </Text>
                 <Text style={[styles.trialBannerBody, { color: colors.text }]}>
-                  First charge {formatMoney(subscription.amount, subscription.currency)} on{' '}
-                  {formatDate(activeTrial.endsAt)}
+                  {t('details.firstChargeOn', {
+                    price: formatMoney(subscription.amount, subscription.currency),
+                    date: formatDate(activeTrial.endsAt),
+                  })}
                 </Text>
               </View>
             </View>
@@ -544,7 +544,7 @@ export default function SubscriptionDetailsScreen() {
         {/* Billing Information Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            BILLING INFORMATION
+            {t('details.billingSection')}
           </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
@@ -552,7 +552,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={DollarCircleIcon} />}
               iconColor="#10B981"
               iconBg="#D1FAE5"
-              label="Price"
+              label={t('details.price')}
               value={formatMoney(subscription.amount, subscription.currency)}
             />
 
@@ -563,7 +563,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={RepeatIcon} />}
               iconColor="#6366F1"
               iconBg="#E0E7FF"
-              label="Billing cycle"
+              label={t('details.billingCycle')}
               value={billingCycleLabel}
             />
 
@@ -574,13 +574,13 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={HourglassIcon} />}
               iconColor="#F59E0B"
               iconBg="#FEF3C7"
-              label={activeTrial ? 'Trial ends in' : 'Due in'}
+              label={activeTrial ? t('details.trialEndsIn') : t('details.dueIn')}
               value={
                 derivedData.daysUntil === null
                   ? '—'
                   : derivedData.daysUntil === 0
-                    ? 'Today'
-                    : `${derivedData.daysUntil} ${derivedData.daysUntil === 1 ? 'day' : 'days'}`
+                    ? t('details.today')
+                    : t('details.days', { count: derivedData.daysUntil })
               }
             />
 
@@ -591,7 +591,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
-              label={activeTrial ? 'First charge' : 'Next payment'}
+              label={activeTrial ? t('details.firstCharge') : t('details.nextPayment')}
               value={derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'}
             />
 
@@ -603,8 +603,8 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={CheckmarkCircle02Icon} />}
                   iconColor="#0EA5E9"
                   iconBg="#E0F2FE"
-                  label="Still using"
-                  value={`Confirmed ${formatDate(new Date(stillUsing.at))}`}
+                  label={t('details.stillUsing')}
+                  value={t('details.confirmedOn', { date: formatDate(new Date(stillUsing.at)) })}
                 />
               </>
             )}
@@ -615,7 +615,7 @@ export default function SubscriptionDetailsScreen() {
         {subscription.priceHistory?.length ? (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              PRICE HISTORY
+              {t('details.priceHistorySection')}
             </Text>
             <PriceHistorySection
               subscription={subscription}
@@ -627,14 +627,16 @@ export default function SubscriptionDetailsScreen() {
 
         {/* Statistics Section */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>STATISTICS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('details.statisticsSection')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={DollarCircleIcon} />}
               iconColor="#059669"
               iconBg="#D1FAE5"
-              label="Spent (incl. estimates)"
+              label={t('details.spent')}
               value={formatMoney(derivedData.totalSpent, subscription.currency)}
             />
 
@@ -646,7 +648,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={DollarCircleIcon} />}
                   iconColor="#059669"
                   iconBg="#D1FAE5"
-                  label="Saved since cancelling"
+                  label={t('details.saved')}
                   value={formatMoney(derivedData.savings, subscription.currency)}
                   valueColor={colors.positive}
                 />
@@ -660,7 +662,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={ListViewIcon} />}
               iconColor="#EC4899"
               iconBg="#FCE7F3"
-              label="Payments (incl. estimates)"
+              label={t('details.payments')}
               value={String(derivedData.paymentCount)}
             />
 
@@ -671,8 +673,8 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={Clock01Icon} />}
               iconColor="#06B6D4"
               iconBg="#CFFAFE"
-              label="Subscribed for"
-              value={activeTrial ? 'On free trial' : derivedData.duration.formatted}
+              label={t('details.subscribedFor')}
+              value={activeTrial ? t('details.onFreeTrial') : derivedData.duration.formatted}
             />
 
             <Divider colors={colors} />
@@ -682,7 +684,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#8B5CF6"
               iconBg="#EDE9FE"
-              label="Start date"
+              label={t('details.startDate')}
               value={formatDate(derivedData.startDate)}
             />
 
@@ -694,7 +696,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={GiftIcon} />}
                   iconColor="#7C3AED"
                   iconBg="#EDE9FE"
-                  label="Trial started"
+                  label={t('details.trialStarted')}
                   value={formatDate(derivedData.trial.startedAt)}
                 />
               </>
@@ -708,7 +710,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={GiftIcon} />}
                   iconColor="#7C3AED"
                   iconBg="#EDE9FE"
-                  label="Trial ended"
+                  label={t('details.trialEnded')}
                   value={formatDate(derivedData.trial.endsAt)}
                 />
               </>
@@ -722,7 +724,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={Calendar03Icon} />}
                   iconColor="#EF4444"
                   iconBg="#FEE2E2"
-                  label="End date"
+                  label={t('details.endDate')}
                   value={formatDate(displayEndDay(subscription)!)}
                 />
               </>
@@ -735,7 +737,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={Calendar03Icon} />}
               iconColor="#6366F1"
               iconBg="#E0E7FF"
-              label="Last payment"
+              label={t('details.lastPayment')}
               value={derivedData.lastPayment ? formatDate(derivedData.lastPayment) : '—'}
             />
 
@@ -748,7 +750,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={ArrowUpRightIcon} />}
                   iconColor="#3B82F6"
                   iconBg="#DBEAFE"
-                  label="Website"
+                  label={t('details.website')}
                   value={websiteUrl.replace('https://', '')}
                   valueColor={colors.tint}
                   onPress={handleOpenWebsite}
@@ -764,7 +766,7 @@ export default function SubscriptionDetailsScreen() {
               icon={<AppIcon icon={ListViewIcon} />}
               iconColor="#A855F7"
               iconBg="#F3E8FF"
-              label="See all payments"
+              label={t('details.seeAllPayments')}
               onPress={handleSeeAllPayments}
               showChevron
             />
@@ -773,7 +775,7 @@ export default function SubscriptionDetailsScreen() {
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            RECEIPTS & FILES
+            {t('details.receiptsSection')}
           </Text>
           <AttachmentsPanel subscriptionId={subscription.id} formatDay={formatDate} />
         </View>
@@ -782,7 +784,7 @@ export default function SubscriptionDetailsScreen() {
         {cancel.kind === 'active' && subscription.billingCycle !== 'One-Time' && (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              HOW TO CANCEL
+              {t('details.howToCancelSection')}
             </Text>
             <View style={[styles.card, { backgroundColor: colors.card }]}>
               {help.direct ? (
@@ -792,7 +794,7 @@ export default function SubscriptionDetailsScreen() {
                   iconColor="#DC2626"
                   iconBg="#FEE2E2"
                   label={help.direct.label}
-                  value="Sign in may be needed"
+                  value={t('details.signInMayBeNeeded')}
                   onPress={() => openLink(help.direct!.url)}
                   showChevron
                 />
@@ -802,8 +804,8 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={ArrowUpRightIcon} />}
                   iconColor="#3B82F6"
                   iconBg="#DBEAFE"
-                  label={`Open ${help.website.replace(/^https?:\/\//, '')}`}
-                  value="Account → Subscription"
+                  label={t('details.openSite', { site: help.website.replace(/^https?:\/\//, '') })}
+                  value={t('details.accountSubscription')}
                   onPress={() => openLink(help.website!)}
                   showChevron
                 />
@@ -824,21 +826,23 @@ export default function SubscriptionDetailsScreen() {
               ))}
             </View>
             <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
-              After cancelling, tap “I cancelled this subscription” below.
+              {t('details.afterCancelling')}
             </Text>
           </View>
         )}
 
         {/* Action Buttons */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>ACTIONS</Text>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            {t('details.actionsSection')}
+          </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <SettingRow
               colors={colors}
               icon={<AppIcon icon={NoteEditIcon} />}
               iconColor="#3B82F6"
               iconBg="#DBEAFE"
-              label="Edit Subscription"
+              label={t('details.edit')}
               onPress={handleEdit}
               showChevron
             />
@@ -851,7 +855,9 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={CancelCircleIcon} />}
                   iconColor="#D97706"
                   iconBg="#FEF3C7"
-                  label={activeTrial ? 'I cancelled this trial' : 'I cancelled this subscription'}
+                  label={
+                    activeTrial ? t('details.iCancelledTrial') : t('details.iCancelledSubscription')
+                  }
                   onPress={handleCancel}
                   showChevron
                 />
@@ -865,7 +871,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={CancelCircleIcon} />}
                   iconColor="#6B7280"
                   iconBg="#F3F4F6"
-                  label="Undo cancellation"
+                  label={t('details.undoCancellation')}
                   onPress={handleUndoCancel}
                   showChevron
                 />
@@ -879,7 +885,7 @@ export default function SubscriptionDetailsScreen() {
                   icon={<AppIcon icon={PlayCircle02Icon} />}
                   iconColor="#10B981"
                   iconBg="#D1FAE5"
-                  label="Resubscribe"
+                  label={t('details.resubscribe')}
                   onPress={handleResubscribe}
                   showChevron
                 />
@@ -901,7 +907,7 @@ export default function SubscriptionDetailsScreen() {
                 )}
               </View>
               <Text style={[styles.rowLabel, { color: AppColors.negative }]} numberOfLines={1}>
-                Delete Subscription
+                {t('details.delete')}
               </Text>
             </Pressable>
           </View>

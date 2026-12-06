@@ -6,6 +6,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 interface DropdownFieldProps {
   value: string;
@@ -32,7 +33,7 @@ export function DropdownField({
 }: DropdownFieldProps) {
   const { colors } = useTheme();
   const hasValue = Boolean(value);
-  const displayText = hasValue ? value : placeholder || 'Select...';
+  const displayText = hasValue ? value : placeholder || t('common.select');
 
   return (
     <Pressable

@@ -1,5 +1,6 @@
 import { CANCEL_LINKS } from '@/src/constants/cancelLinks';
 import { getServiceByName } from '@/src/constants/services';
+import { t } from '@/src/i18n';
 
 export const APP_STORE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
 export const GOOGLE_PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
@@ -33,11 +34,13 @@ export function cancelHelp(
     ? null
     : (customWebsite ?? (service?.domain ? `https://${service.domain}` : null));
 
-  const apple = { label: 'Billed through the App Store', url: APP_STORE_SUBSCRIPTIONS_URL };
-  const google = { label: 'Billed through Google Play', url: GOOGLE_PLAY_SUBSCRIPTIONS_URL };
+  const apple = { label: t('subs.billedAppStore'), url: APP_STORE_SUBSCRIPTIONS_URL };
+  const google = { label: t('subs.billedGooglePlay'), url: GOOGLE_PLAY_SUBSCRIPTIONS_URL };
 
   return {
-    direct: directUrl ? { label: `Cancel on ${service!.name}`, url: directUrl } : null,
+    direct: directUrl
+      ? { label: t('subs.cancelOn', { name: service!.name }), url: directUrl }
+      : null,
     website,
     stores: platform === 'android' ? [google, apple] : [apple, google],
   };

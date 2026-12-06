@@ -64,7 +64,8 @@ import { StillUsingCard } from '@/src/features/stillUsing/StillUsingCard';
 import { useStillUsing } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
-import { appLocale } from '@/src/i18n';
+import { appLocale, t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
 const BUDGET_HINT_DISMISSED_KEY = '@recurr/budget_hint_dismissed';
@@ -220,7 +221,7 @@ export default function SubscriptionsHomeScreen() {
         <Pressable
           onPress={() => router.push('/(tabs)/(home)/calendar')}
           style={styles.headerButton}
-          accessibilityLabel="Calendar"
+          accessibilityLabel={t('home.calendar')}
           testID="subscriptionsHeaderCalendar"
         >
           <AppIcon icon={Calendar03Icon} color={colors.tint} size={20} />
@@ -228,7 +229,7 @@ export default function SubscriptionsHomeScreen() {
         <Pressable
           onPress={handleAdd}
           style={styles.headerButton}
-          accessibilityLabel="Add subscription"
+          accessibilityLabel={t('home.addSubscription')}
           testID="subscriptionsHeaderAdd"
         >
           <AppIcon icon={Add01Icon} color={colors.tint} size={20} />
@@ -240,10 +241,10 @@ export default function SubscriptionsHomeScreen() {
   // Short on purpose: it shares a line with the badges. For trials the next
   // charge is the trial end (startDate = trialEndsAt); the TRIAL badge says so.
   const getBillingText = useCallback((isPaused: boolean, daysUntilBilling: number): string => {
-    if (isPaused) return 'Paused';
-    if (daysUntilBilling === 0) return 'Today';
-    if (daysUntilBilling === 1) return 'Tomorrow';
-    return `in ${daysUntilBilling} days`;
+    if (isPaused) return t('home.paused');
+    if (daysUntilBilling === 0) return t('home.today');
+    if (daysUntilBilling === 1) return t('home.tomorrow');
+    return t('home.inDays', { count: daysUntilBilling });
   }, []);
 
   /** Paused -> warning, trial ending soon -> warning, otherwise muted. */
@@ -260,11 +261,11 @@ export default function SubscriptionsHomeScreen() {
     (item: (typeof filteredItems)[number]) => {
       const end = listItemEndState(item);
       if (end.kind === 'ended') {
-        return { text: 'Ended', color: colors.secondaryText, dim: true, showTrial: false };
+        return { text: t('home.ended'), color: colors.secondaryText, dim: true, showTrial: false };
       }
       if (end.kind === 'cancelled') {
         return {
-          text: `Until ${formatShortDate(end.accessUntil.toISOString())}`,
+          text: t('home.until', { date: formatShortDate(end.accessUntil.toISOString()) }),
           color: colors.warning,
           dim: false,
           showTrial: false,
@@ -406,7 +407,7 @@ export default function SubscriptionsHomeScreen() {
           testID="endedSectionToggle"
         >
           <Text style={[styles.endedTitle, { color: colors.secondaryText }]}>
-            Ended ({endedItems.length})
+            {t('home.endedSection', { count: endedItems.length })}
           </Text>
           <AppIcon
             icon={showEnded ? ArrowUp01Icon : ArrowDown01Icon}
@@ -441,19 +442,19 @@ export default function SubscriptionsHomeScreen() {
                 <BudgetMeter
                   line={overallBudget}
                   currency={settings.currency}
-                  label="Monthly cost vs budget"
+                  label={t('home.budgetLabel')}
                   onPrimary
                 />
               </Pressable>
             ) : !budgetHintDismissed && items.length > 0 ? (
               <View style={styles.budgetHintRow}>
                 <Pressable onPress={() => router.push('/budgets')} testID="homeBudgetHint">
-                  <Text style={styles.budgetHintText}>Set a monthly budget →</Text>
+                  <Text style={styles.budgetHintText}>{t('home.setBudget')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={dismissBudgetHint}
                   hitSlop={8}
-                  accessibilityLabel="Dismiss budget hint"
+                  accessibilityLabel={t('home.dismissBudgetHint')}
                   testID="homeBudgetHintDismiss"
                 >
                   <Text style={styles.budgetHintDismiss}>✕</Text>
@@ -470,8 +471,11 @@ export default function SubscriptionsHomeScreen() {
               testID="freeTierLimitText"
             >
               {configLoading
-                ? 'Checking limit…'
-                : `Free tier: ${Math.min(items.length, freeTierLimit)}/${freeTierLimit} subscriptions`}
+                ? t('home.checkingLimit')
+                : t('home.freeTier', {
+                    used: Math.min(items.length, freeTierLimit),
+                    limit: freeTierLimit,
+                  })}
             </Text>
             {atFreeLimit ? (
               <Pressable
@@ -479,7 +483,9 @@ export default function SubscriptionsHomeScreen() {
                 style={[styles.limitCta, { backgroundColor: colors.badgeBackground }]}
                 testID="unlockPremiumCta"
               >
-                <Text style={[styles.limitCtaText, { color: colors.tint }]}>Unlock</Text>
+                <Text style={[styles.limitCtaText, { color: colors.tint }]}>
+                  {t('home.unlock')}
+                </Text>
                 <AppIcon icon={CrownIcon} color={colors.tint} size={16} />
               </Pressable>
             ) : null}
@@ -510,7 +516,7 @@ export default function SubscriptionsHomeScreen() {
             <AppIcon icon={Search01Icon} color={colors.secondaryText} size={18} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
-              placeholder="Search subscriptions..."
+              placeholder={t('home.search')}
               placeholderTextColor={colors.secondaryText}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -580,7 +586,7 @@ export default function SubscriptionsHomeScreen() {
                     { color: sortBy === 'Date' ? colors.tint : colors.text },
                   ]}
                 >
-                  Next Bill Date
+                  {t('home.sortDate')}
                 </Text>
                 {sortBy === 'Date' && <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />}
               </Pressable>
@@ -597,7 +603,7 @@ export default function SubscriptionsHomeScreen() {
                     { color: sortBy === 'CostDesc' ? colors.tint : colors.text },
                   ]}
                 >
-                  Highest Cost
+                  {t('home.sortCostDesc')}
                 </Text>
                 {sortBy === 'CostDesc' && (
                   <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />
@@ -616,7 +622,7 @@ export default function SubscriptionsHomeScreen() {
                     { color: sortBy === 'CostAsc' ? colors.tint : colors.text },
                   ]}
                 >
-                  Lowest Cost
+                  {t('home.sortCostAsc')}
                 </Text>
                 {sortBy === 'CostAsc' && (
                   <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />
@@ -635,7 +641,7 @@ export default function SubscriptionsHomeScreen() {
                     { color: sortBy === 'Name' ? colors.tint : colors.text },
                   ]}
                 >
-                  Name (A-Z)
+                  {t('home.sortName')}
                 </Text>
                 {sortBy === 'Name' && <AppIcon icon={Tick02Icon} color={colors.tint} size={16} />}
               </Pressable>
@@ -646,7 +652,9 @@ export default function SubscriptionsHomeScreen() {
         <View style={styles.filters}>
           <View style={styles.filtersLeft}>
             <AppIcon icon={SlidersHorizontalIcon} color={colors.secondaryText} size={16} />
-            <Text style={[styles.filtersLabel, { color: colors.secondaryText }]}>Filter</Text>
+            <Text style={[styles.filtersLabel, { color: colors.secondaryText }]}>
+              {t('home.filter')}
+            </Text>
           </View>
           <ScrollView
             {...HORIZONTAL_SCROLL_PROPS}
@@ -669,7 +677,7 @@ export default function SubscriptionsHomeScreen() {
                   <Text
                     style={[styles.chipText, active ? { color: '#fff' } : { color: colors.text }]}
                   >
-                    {chip}
+                    {chip === 'All' ? t('home.all') : categoryLabel(chip)}
                   </Text>
                 </Pressable>
               );
@@ -681,18 +689,16 @@ export default function SubscriptionsHomeScreen() {
           <View style={styles.loadingBox} testID="subscriptionsLoading">
             <ActivityIndicator color={colors.tint} />
             <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
-              Loading subscriptions…
+              {t('home.loading')}
             </Text>
           </View>
         ) : null}
 
         {subscriptionsQuery.isError ? (
           <View style={styles.errorBox} testID="subscriptionsError">
-            <Text style={[styles.errorTitle, { color: colors.text }]}>
-              {`Couldn't`} load subscriptions
-            </Text>
+            <Text style={[styles.errorTitle, { color: colors.text }]}>{t('home.loadError')}</Text>
             <Text style={[styles.errorText, { color: colors.secondaryText }]}>
-              Pull to refresh. If it keeps happening, try signing out and back in.
+              {t('home.loadErrorHint')}
             </Text>
           </View>
         ) : null}
@@ -706,18 +712,16 @@ export default function SubscriptionsHomeScreen() {
                 <AppIcon icon={CancelCircleIcon} color={colors.tint} size={40} />
               )
             }
-            title={filter === 'All' && !searchQuery ? 'Add your first subscription' : 'No matches'}
+            title={filter === 'All' && !searchQuery ? t('home.emptyTitle') : t('home.noMatches')}
             description={
-              filter === 'All' && !searchQuery
-                ? `Start with your top 3. We'll estimate your monthly spend automatically.`
-                : 'Try adjusting your search or filters.'
+              filter === 'All' && !searchQuery ? t('home.emptyHint') : t('home.noMatchesHint')
             }
             size="md"
             action={
               filter === 'All' && !searchQuery ? (
                 <Button
                   size="sm"
-                  title="Add Subscription"
+                  title={t('home.addSubscriptionButton')}
                   onPress={handleAdd}
                   testID="subscriptionsAddFirst"
                 />
@@ -763,7 +767,7 @@ export default function SubscriptionsHomeScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Subscriptions', headerRight }} />
+      <Stack.Screen options={{ title: t('home.title'), headerRight }} />
 
       <View
         style={[styles.container, { backgroundColor: colors.background }]}

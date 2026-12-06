@@ -1,8 +1,29 @@
 import type { Translation } from '../en';
 import type { Strings } from '../types';
+import budgets from './budgets';
+import categories from './categories';
 import common from './common';
+import details from './details';
+import duplicates from './duplicates';
+import home from './home';
 import labels from './labels';
+import paymentErrors from './paymentErrors';
+import spending from './spending';
+import stillUsing from './stillUsing';
+import subs from './subs';
 
-const es: Strings<Translation> = { common, labels };
+const es: Strings<Translation> = {
+  budgets,
+  categories,
+  common,
+  details,
+  duplicates,
+  home,
+  labels,
+  paymentErrors,
+  spending,
+  stillUsing,
+  subs,
+};
 
 export default es;

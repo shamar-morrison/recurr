@@ -7,7 +7,16 @@ export default {
     quarterly: 'Quarterly',
     semiannual: 'Semiannual',
     yearly: 'Yearly',
-    oneTime: 'One-time',
+    oneTime: 'One-Time',
+  },
+  cyclePhrase: {
+    oneTime: 'One-Time',
+    weekly: 'Weekly',
+    biweekly: 'Every 2 weeks',
+    monthly: 'Monthly',
+    quarterly: 'Every 3 months',
+    semiannual: 'Every 6 months',
+    yearly: 'Yearly',
   },
   category: {
     streaming: 'Streaming',

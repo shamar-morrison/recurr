@@ -81,7 +81,7 @@ describe('labels for stored values', () => {
   });
 
   it('shows English by default', () => {
-    expect(cycleLabel('One-Time')).toBe('One-time');
+    expect(cycleLabel('One-Time')).toBe('One-Time');
     expect(categoryLabel('AI')).toBe('AI');
   });
 });

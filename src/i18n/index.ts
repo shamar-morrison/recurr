@@ -1,19 +1,16 @@
 import 'intl-pluralrules';
 
 import { createInstance } from 'i18next';
-import { initReactI18next } from 'react-i18next';
 
 import { appLanguage, refreshLocale } from './locale';
 import en from './locales/en';
 import es from './locales/es';
 
 export { appLanguage, appLocale } from './locale';
-/** Import from here, not react-i18next, so i18n is always set up first. */
-export { useTranslation } from 'react-i18next';
 
 const i18n = createInstance();
 
-i18n.use(initReactI18next).init({
+i18n.init({
   resources: { en: { translation: en }, es: { translation: es } },
   lng: appLanguage(),
   fallbackLng: 'en',
@@ -26,11 +23,12 @@ export const t = i18n.t.bind(i18n);
 
 /**
  * Follows a change of the phone's (or the app's per-app) language. Call when
- * the app comes to the foreground. Returns true when the locale changed.
+ * the app comes to the foreground; true when it changed, and then the screens
+ * must re-render (text from `t` and dates/money from appLocale are read once).
  */
-export function syncLocale(): boolean {
+export async function syncLocale(): Promise<boolean> {
   if (!refreshLocale()) return false;
-  void i18n.changeLanguage(appLanguage());
+  await i18n.changeLanguage(appLanguage());
   return true;
 }
 

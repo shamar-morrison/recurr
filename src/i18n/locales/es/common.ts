@@ -9,11 +9,18 @@ const common: Strings<typeof en> = {
   done: 'Listo',
   edit: 'Editar',
   error: 'Error',
+  notSignedIn: 'No has iniciado sesión',
   ok: 'Aceptar',
   remove: 'Quitar',
   retry: 'Reintentar',
   save: 'Guardar',
   saving: 'Guardando…',
+  optional: 'Opcional',
+  select: 'Seleccionar...',
+  trialBadge: 'PRUEBA',
+  premiumBadge: 'PREMIUM',
+  undo: 'Deshacer',
+  unknownError: 'Error desconocido',
   tryAgain: 'Intentar de nuevo',
 };
 export default common;

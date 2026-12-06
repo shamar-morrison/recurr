@@ -19,6 +19,7 @@ import {
   SubscriptionInput,
   SubscriptionListItem,
 } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
 
 export const subscriptionsKey = (userId: string | null | undefined) =>
   ['subscriptions', userId ?? 'anon'] as const;
@@ -96,7 +97,7 @@ export function useUpsertSubscriptionMutation() {
 
   return useMutation({
     mutationFn: async (input: SubscriptionInput) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       return upsertSubscription(userId, input);
     },
     onSuccess: (savedSub, input) => {
@@ -130,7 +131,7 @@ export function useDeleteSubscriptionMutation() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      if (!userId) throw new Error('Not signed in');
+      if (!userId) throw new Error(t('common.notSignedIn'));
       await deleteSubscription(userId, id);
       // Best effort and not waited for: a failure only leaves unused files.
       deleteSubscriptionAttachments(userId, id).catch((e) =>

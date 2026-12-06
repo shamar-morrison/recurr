@@ -11,6 +11,15 @@ const labels: Strings<typeof en> = {
     yearly: 'Anual',
     oneTime: 'Pago único',
   },
+  cyclePhrase: {
+    oneTime: 'Pago único',
+    weekly: 'Semanal',
+    biweekly: 'Cada 2 semanas',
+    monthly: 'Mensual',
+    quarterly: 'Cada 3 meses',
+    semiannual: 'Cada 6 meses',
+    yearly: 'Anual',
+  },
   category: {
     streaming: 'Streaming',
     music: 'Música',
