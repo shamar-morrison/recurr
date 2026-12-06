@@ -28,7 +28,7 @@ import {
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
 import { useDayKey } from '@/src/hooks/useDayKey';
-import { appLocale } from '@/src/i18n';
+import { appLocale, t } from '@/src/i18n';
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 export default function WeeklyDigestScreen() {
@@ -45,10 +45,7 @@ export default function WeeklyDigestScreen() {
     try {
       await setWeeklyDigest(next);
     } catch {
-      Alert.alert(
-        'Could not save',
-        'Your weekly summary setting was not changed. Please try again.'
-      );
+      Alert.alert(t('appLock.couldNotSave'), t('digest.notChanged'));
     }
   };
 
@@ -59,14 +56,10 @@ export default function WeeklyDigestScreen() {
     setBusy(true);
     try {
       if (on && !(await requestNotificationPermissions({ silent: true }))) {
-        Alert.alert(
-          'Notifications are off',
-          'Allow notifications for Recurr to get a weekly summary.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: openAppNotificationSettings },
-          ]
-        );
+        Alert.alert(t('digest.notificationsOff'), t('digest.allowNotifications'), [
+          { text: t('common.notNow'), style: 'cancel' },
+          { text: t('common.openSettings'), onPress: openAppNotificationSettings },
+        ]);
         return;
       }
     } finally {
@@ -107,7 +100,7 @@ export default function WeeklyDigestScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
-          header: () => <StackHeader title="Weekly summary" showBack />,
+          header: () => <StackHeader title={t('settings.weeklySummary')} showBack />,
         }}
       />
       <SafeAreaView
@@ -120,20 +113,24 @@ export default function WeeklyDigestScreen() {
               style={[styles.card, styles.warning, { backgroundColor: colors.negativeBackground }]}
               testID="digestNotificationsOff"
             >
-              <Text style={[styles.rowLabel, { color: colors.text }]}>Notifications are off</Text>
-              <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                Your weekly summary can’t arrive until notifications are allowed for Recurr.
+              <Text style={[styles.rowLabel, { color: colors.text }]}>
+                {t('digest.notificationsOff')}
               </Text>
-              <Button title="Turn on notifications" onPress={openAppNotificationSettings} />
+              <Text style={[styles.hint, { color: colors.secondaryText }]}>
+                {t('digest.cantArrive')}
+              </Text>
+              <Button title={t('digest.turnOn')} onPress={openAppNotificationSettings} />
             </View>
           )}
 
           <View style={[styles.card, { backgroundColor: colors.card }]}>
             <View style={styles.row}>
               <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, { color: colors.text }]}>Weekly summary</Text>
+                <Text style={[styles.rowLabel, { color: colors.text }]}>
+                  {t('settings.weeklySummary')}
+                </Text>
                 <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                  One notification with the week’s charges. Weeks without charges are skipped.
+                  {t('digest.hint')}
                 </Text>
               </View>
               <Switch
@@ -142,7 +139,7 @@ export default function WeeklyDigestScreen() {
                 disabled={busy}
                 trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={colors.card}
-                accessibilityLabel="Weekly summary"
+                accessibilityLabel={t('settings.weeklySummary')}
                 testID="digestSwitch"
               />
             </View>
@@ -151,7 +148,9 @@ export default function WeeklyDigestScreen() {
           {digest.enabled && (
             <>
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>DAY</Text>
+                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                  {t('digest.day')}
+                </Text>
                 <View style={styles.days}>
                   {DAYS.map((day) => {
                     const selected = digest.weekday === day;
@@ -183,7 +182,9 @@ export default function WeeklyDigestScreen() {
               </View>
 
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>TIME</Text>
+                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                  {t('digest.time')}
+                </Text>
                 <Pressable
                   onPress={() => setPicking(true)}
                   style={[styles.card, styles.row, { backgroundColor: colors.card }]}
@@ -192,11 +193,10 @@ export default function WeeklyDigestScreen() {
                   <Text style={[styles.rowLabel, { color: colors.text, flex: 1 }]}>
                     {digestTimeLabel(digest.hour, digest.minute)}
                   </Text>
-                  <Text style={[styles.change, { color: colors.tint }]}>Change</Text>
+                  <Text style={[styles.change, { color: colors.tint }]}>{t('digest.change')}</Text>
                 </Pressable>
                 <Text style={[styles.hint, styles.note, { color: colors.secondaryText }]}>
-                  Before noon, a summary covers that day and the next six. Later, it covers the next
-                  seven days.
+                  {t('digest.windowNote')}
                 </Text>
               </View>
 
@@ -206,13 +206,14 @@ export default function WeeklyDigestScreen() {
                   testID="digestPreview"
                 >
                   <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                    Next summary:{' '}
-                    {next.fireAt.toLocaleDateString(appLocale(), {
-                      weekday: 'long',
-                      month: 'long',
-                      day: 'numeric',
-                    })}{' '}
-                    at {digestTimeLabel(next.fireAt.getHours(), next.fireAt.getMinutes())}
+                    {t('digest.next', {
+                      day: next.fireAt.toLocaleDateString(appLocale(), {
+                        weekday: 'long',
+                        month: 'long',
+                        day: 'numeric',
+                      }),
+                      time: digestTimeLabel(next.fireAt.getHours(), next.fireAt.getMinutes()),
+                    })}
                   </Text>
                   {next.content ? (
                     <>
@@ -223,7 +224,7 @@ export default function WeeklyDigestScreen() {
                     </>
                   ) : (
                     <Text style={[styles.rowLabel, { color: colors.text }]}>
-                      No charges that week, so it will be skipped.
+                      {t('digest.skipped')}
                     </Text>
                   )}
                 </View>

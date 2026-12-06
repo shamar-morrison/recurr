@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { t } from '@/src/i18n';
 
 /** How long the app may stay in the background before it asks to unlock. */
+/** "Immediately" / "After 5 minutes". */
+export const graceLabel = (ms: number) =>
+  ms === 0 ? t('appLock.immediately') : t('appLock.afterMinutes', { count: ms / 60_000 });
+
 export const GRACE_OPTIONS = [
   { ms: 0, label: 'Immediately' },
   { ms: 60_000, label: 'After 1 minute' },

@@ -12,6 +12,7 @@ import {
   type AppLockSettings,
 } from './appLock';
 import { authenticate, type AuthOutcome } from './deviceAuth';
+import { t } from '@/src/i18n';
 
 type AppLockState = {
   /** Null until the device setting has loaded. */
@@ -125,25 +126,21 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
   const unlock = useCallback(async () => {
     if (authenticating.current) return;
     setMessage(null);
-    const outcome = await runAuth('Unlock Recurr');
+    const outcome = await runAuth(t('appLock.unlockRecurr'));
     if (outcome === 'success') {
       setLocked(false);
     } else if (outcome === 'unavailable') {
       // The device can't verify anyone any more: don't lock the user out.
       await turnOff(true);
-      Alert.alert(
-        'App lock turned off',
-        'This device no longer has a passcode or biometrics, so App lock was turned off. ' +
-          'Set a passcode in your device settings to use it again.'
-      );
+      Alert.alert(t('appLock.turnedOff'), t('appLock.turnedOffBody'));
     } else if (outcome === 'lockout') {
-      setMessage('Too many attempts. Unlock your device, then try again.');
+      setMessage(t('appLock.tooManyMessage'));
     }
   }, [runAuth, turnOff]);
 
   const setEnabled = useCallback(
     async (enabled: boolean) => {
-      const outcome = await runAuth(enabled ? 'Turn on App lock' : 'Turn off App lock');
+      const outcome = await runAuth(enabled ? t('appLock.turnOn') : t('appLock.turnOff'));
       // A device that can't verify anyone can't be protected: let the lock go.
       if (!enabled && outcome === 'unavailable') {
         await turnOff(true);

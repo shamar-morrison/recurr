@@ -1,9 +1,12 @@
+import about from './about';
+import appLock from './appLock';
 import budgets from './budgets';
 import calendar from './calendar';
 import categories from './categories';
 import charts from './charts';
 import common from './common';
 import details from './details';
+import digest from './digest';
 import duplicates from './duplicates';
 import editor from './editor';
 import files from './files';
@@ -14,6 +17,7 @@ import labels from './labels';
 import paymentErrors from './paymentErrors';
 import paymentLog from './paymentLog';
 import priceChange from './priceChange';
+import reminders from './reminders';
 import services from './services';
 import settings from './settings';
 import spending from './spending';
@@ -22,12 +26,15 @@ import stillUsing from './stillUsing';
 import subs from './subs';
 
 const en = {
+  about,
+  appLock,
   budgets,
   calendar,
   categories,
   charts,
   common,
   details,
+  digest,
   duplicates,
   editor,
   files,
@@ -38,6 +45,7 @@ const en = {
   paymentErrors,
   paymentLog,
   priceChange,
+  reminders,
   services,
   settings,
   spending,
