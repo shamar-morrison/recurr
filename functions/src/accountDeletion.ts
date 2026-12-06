@@ -2,11 +2,12 @@
  * Account deletion Cloud Function (V1 callable).
  *
  * Mirrors ShowSeek's deleteAccount flow, adapted for Recurr's data model:
- * - Deletes users/{uid} recursively (subscriptions, categories, customServices)
+ * - Deletes the user's files in Storage (receipts and other attachments)
+ * - Deletes users/{uid} recursively (subscriptions, categories, customServices, attachments)
  * - Deletes purchase_tokens docs belonging to the user (admin-only collection)
  * - Deletes the Firebase Auth user (idempotent on user-not-found)
  *
- * Order matters: Firestore first, Auth second, so a retry after a partial
+ * Order matters: Storage and Firestore first, Auth last, so a retry after a partial
  * failure can still find the uid in the request auth context.
  */
 
@@ -48,6 +49,18 @@ async function deleteFirestoreUserTree(userId: string): Promise<void> {
   await deletePurchaseTokensForUser(userId);
 }
 
+/** The default bucket; its name follows the project's when the config doesn't give one. */
+function defaultBucket() {
+  const name =
+    admin.app().options.storageBucket ?? `${process.env.GCLOUD_PROJECT}.firebasestorage.app`;
+  return admin.storage().bucket(name);
+}
+
+/** The app uploads to the project's default bucket too (its Firebase config). */
+async function deleteStorageForUser(userId: string): Promise<void> {
+  await defaultBucket().deleteFiles({ prefix: `users/${userId}/` });
+}
+
 async function deleteAuthUserIfPresent(userId: string): Promise<void> {
   try {
     await admin.auth().deleteUser(userId);
@@ -61,6 +74,7 @@ async function deleteAuthUserIfPresent(userId: string): Promise<void> {
 }
 
 export async function deleteAccountHandler(userId: string): Promise<DeleteAccountResponse> {
+  await deleteStorageForUser(userId);
   await deleteFirestoreUserTree(userId);
   await deleteAuthUserIfPresent(userId);
 

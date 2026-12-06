@@ -54,6 +54,7 @@ import {
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { cancelHelp } from '@/src/features/subscriptions/cancelHelp';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
+import { AttachmentsPanel } from '@/src/features/attachments/components/AttachmentsPanel';
 import { PriceHistorySection } from '@/src/features/subscriptions/components/PriceHistorySection';
 import { undoLastPriceChange } from '@/src/features/subscriptions/priceHistory';
 import { useDayKey } from '@/src/hooks/useDayKey';
@@ -751,6 +752,13 @@ export default function SubscriptionDetailsScreen() {
               showChevron
             />
           </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+            RECEIPTS & FILES
+          </Text>
+          <AttachmentsPanel subscriptionId={subscription.id} formatDay={formatDate} />
         </View>
 
         {/* How to cancel (active recurring subscriptions) */}

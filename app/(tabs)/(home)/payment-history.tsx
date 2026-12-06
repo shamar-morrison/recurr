@@ -1,5 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft01Icon, Clock01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
+import {
+  ArrowLeft01Icon,
+  Attachment01Icon,
+  Clock01Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +40,7 @@ import {
 import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { useDayKey } from '@/src/hooks/useDayKey';
+import { useAttachments } from '@/src/features/attachments/useAttachments';
 
 const Separator = () => <View style={styles.separator} />;
 
@@ -59,6 +65,13 @@ export default function PaymentHistoryScreen() {
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
   const logs = subscription?.paymentLogs;
+  const { attachments } = useAttachments(subscriptionId);
+  const receipts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of attachments)
+      if (a.chargeDate) counts.set(a.chargeDate, (counts.get(a.chargeDate) ?? 0) + 1);
+    return counts;
+  }, [attachments]);
   const save = async (edit: PaymentEdit) => {
     if (!editor || !user || editor.uid !== user.uid || editor.subId !== subscriptionId)
       throw new Error('Reopen the payment to continue.');
@@ -144,6 +157,7 @@ export default function PaymentHistoryScreen() {
     ({ item }: { item: PaymentHistoryEntry }) => {
       const isPast = item.isPast;
       const log = logs?.[paymentDay(item.date)];
+      const receiptCount = receipts.get(paymentDay(item.date)) ?? 0;
       const isNewPrice = newPriceDates.has(item.date.getTime());
 
       return (
@@ -186,6 +200,18 @@ export default function PaymentHistoryScreen() {
                   </Text>
                 )}
               </Text>
+              {receiptCount > 0 && (
+                <View
+                  style={styles.receipts}
+                  accessibilityLabel={`${receiptCount} ${receiptCount === 1 ? 'receipt' : 'receipts'}`}
+                  testID={`paymentReceipts_${paymentDay(item.date)}`}
+                >
+                  <AppIcon icon={Attachment01Icon} size={14} color={colors.secondaryText} />
+                  <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
+                    {receiptCount}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
           <Text
@@ -198,7 +224,7 @@ export default function PaymentHistoryScreen() {
         </Pressable>
       );
     },
-    [colors, formatDate, newPriceDates, logs, user, subscriptionId]
+    [colors, formatDate, newPriceDates, logs, user, subscriptionId, receipts]
   );
 
   const keyExtractor = useCallback((item: PaymentHistoryEntry) => paymentDay(item.date), []);
@@ -305,6 +331,7 @@ export default function PaymentHistoryScreen() {
           item={editor.item}
           expected={editor.expected}
           formatDate={formatDate}
+          subscriptionId={subscriptionId}
           onSave={save}
           onClose={() => setEditor(null)}
         />
@@ -317,6 +344,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  receipts: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   content: {
     padding: SPACING.xl,
   },

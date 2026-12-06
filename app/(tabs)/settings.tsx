@@ -141,7 +141,7 @@ export default function SettingsScreen() {
     setReminderDays,
     setCurrency,
     setDateFormat,
-    setPremiumMock,
+    resetPremiumForTesting,
   } = useAuth();
 
   const { themeMode, setThemeMode, colors } = useTheme();
@@ -367,7 +367,7 @@ export default function SettingsScreen() {
               await consumePurchaseForTesting();
 
               // 2. Reset premium status in Firestore
-              await setPremiumMock(false);
+              await resetPremiumForTesting();
 
               Alert.alert('Success', 'Purchase reset. You can now test the purchase flow again.');
             } catch (error) {
