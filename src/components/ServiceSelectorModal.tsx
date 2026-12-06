@@ -181,7 +181,7 @@ function ServiceSelector({ visible, selectedService = '', onSelect, onClose }: P
 
       const leftElement = (
         <View>
-            <ServiceLogo serviceName={item.name} domain={item.domain} size={32} />
+          <ServiceLogo serviceName={item.name} domain={item.domain} size={32} />
         </View>
       );
 

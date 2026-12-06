@@ -11,6 +11,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { Button } from '@/src/components/ui/Button';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 interface EditorActionButtonsProps {
   isEditing: boolean;
@@ -45,7 +46,7 @@ export function EditorActionButtons({
       {/* Save Button */}
       <View style={styles.section}>
         <Button
-          title={isEditing ? 'Update Subscription' : 'Save Subscription'}
+          title={isEditing ? t('editor.update') : t('editor.save')}
           onPress={onSave}
           loading={processingAction === 'save'}
           disabled={isProcessing || isSaveDisabled}
@@ -58,7 +59,7 @@ export function EditorActionButtons({
       {isEditing && (
         <View style={styles.section}>
           <Button
-            title={isPaused ? 'Resume Subscription' : 'Pause Subscription'}
+            title={isPaused ? t('editor.resume') : t('editor.pause')}
             onPress={onPauseResume}
             style={{
               backgroundColor: colors.warning || '#F59E0B',
@@ -100,7 +101,9 @@ export function EditorActionButtons({
             ) : (
               <AppIcon icon={Delete02Icon} color={colors.negative} size={20} />
             )}
-            <Text style={[styles.deleteText, { color: colors.negative }]}>Delete Subscription</Text>
+            <Text style={[styles.deleteText, { color: colors.negative }]}>
+              {t('details.delete')}
+            </Text>
           </Pressable>
         </View>
       )}

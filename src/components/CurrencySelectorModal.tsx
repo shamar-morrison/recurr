@@ -15,12 +15,7 @@ type Props = {
 
 export const CurrencySelectorModal = mountOnFirstOpen(CurrencySelector);
 
-function CurrencySelector({
-  visible,
-  selectedCurrency = '',
-  onSelect,
-  onClose,
-}: Props) {
+function CurrencySelector({ visible, selectedCurrency = '', onSelect, onClose }: Props) {
   const [search, setSearch] = useState('');
 
   // Reset search when modal opens

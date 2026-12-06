@@ -3,6 +3,7 @@ import type {
   PaymentMethod,
   Subscription,
   SubscriptionCategory,
+  TrialLength,
 } from '@/src/features/subscriptions/types';
 
 import { t } from './index';
@@ -63,3 +64,17 @@ export const paymentMethodLabel = (method: PaymentMethod): string =>
 
 export const statusLabel = (status: Subscription['status']): string =>
   STATUS[status] ? t(`labels.status.${STATUS[status]}`) : status;
+
+/** "None" / "3 days before" / "2 weeks before" / "1 month before". */
+export function reminderLabel(days: number | null | undefined): string {
+  if (!days) return t('labels.reminder.none');
+  if (days === 30) return t('labels.reminder.monthBefore');
+  if (days % 7 === 0) return t('labels.reminder.weeksBefore', { count: days / 7 });
+  return t('labels.reminder.daysBefore', { count: days });
+}
+
+/** "7 days" / "1 month". */
+export const trialLengthLabel = (length: TrialLength): string =>
+  'days' in length
+    ? t('subs.days', { count: length.days })
+    : t('subs.months', { count: length.months });

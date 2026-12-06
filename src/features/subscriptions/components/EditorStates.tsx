@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { t } from '@/src/i18n';
 
 /**
  * Loading state shown when fetching existing subscription data.
@@ -14,7 +15,9 @@ export function EditorLoadingState() {
   return (
     <View style={styles.loading} testID="subscriptionEditorLoading">
       <ActivityIndicator color={colors.tint} />
-      <Text style={[styles.loadingText, { color: colors.secondaryText }]}>Loading…</Text>
+      <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
+        {t('common.loading')}
+      </Text>
     </View>
   );
 }
@@ -42,16 +45,16 @@ export function EditorNotFoundState({ onGoBack }: EditorNotFoundStateProps) {
       style={[styles.notFound, { backgroundColor: colors.card, borderColor: colors.border }]}
       testID="subscriptionEditorNotFound"
     >
-      <Text style={[styles.notFoundTitle, { color: colors.text }]}>Subscription not found</Text>
+      <Text style={[styles.notFoundTitle, { color: colors.text }]}>{t('details.notFound')}</Text>
       <Text style={[styles.notFoundText, { color: colors.secondaryText }]}>
-        It may have been deleted on another device.
+        {t('editor.deletedElsewhere')}
       </Text>
       <Pressable
         onPress={handleGoBack}
         style={[styles.primary, { backgroundColor: colors.tint }]}
         testID="subscriptionEditorNotFoundBack"
       >
-        <Text style={styles.primaryText}>Go back</Text>
+        <Text style={styles.primaryText}>{t('details.goBack')}</Text>
       </Pressable>
     </View>
   );

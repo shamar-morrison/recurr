@@ -1,6 +1,8 @@
 export default {
   back: 'Back',
   cancel: 'Cancel',
+  clear: 'Clear',
+  loading: 'Loading…',
   close: 'Close',
   delete: 'Delete',
   done: 'Done',

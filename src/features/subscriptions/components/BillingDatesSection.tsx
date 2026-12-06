@@ -7,6 +7,7 @@ import { FormSection } from '@/src/components/ui/FormSection';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { BillingCycle } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
 
 interface BillingDatesSectionProps {
   billingCycle: BillingCycle;
@@ -52,7 +53,7 @@ export function BillingDatesSection({
   const billingDayError =
     billingDayText.trim() !== '' &&
     (isNaN(billingDayNumber) || billingDayNumber < 1 || billingDayNumber > 31)
-      ? 'Must be between 1 and 31'
+      ? t('editor.billingDayError')
       : null;
 
   const handleStartDateChange = useCallback(
@@ -79,7 +80,7 @@ export function BillingDatesSection({
 
   if (billingCycle === 'One-Time') {
     return (
-      <FormSection label="Payment date">
+      <FormSection label={t('editor.paymentDate')}>
         <Pressable
           style={[
             styles.dateInput,
@@ -109,10 +110,7 @@ export function BillingDatesSection({
       {!isTrial && (
         <>
           {/* Billing Day */}
-          <FormSection
-            label="Billing day"
-            helperText="Day of month (1–31). We'll calculate the next renewal date."
-          >
+          <FormSection label={t('editor.billingDay')} helperText={t('editor.billingDayHelp')}>
             <TextInput
               value={billingDayText}
               onChangeText={onBillingDayChange}
@@ -136,7 +134,7 @@ export function BillingDatesSection({
           </FormSection>
 
           {/* Start Date */}
-          <FormSection label="Start date">
+          <FormSection label={t('editor.startDate')}>
             <Pressable
               style={[
                 styles.dateInput,
@@ -164,14 +162,16 @@ export function BillingDatesSection({
       {/* End Date - uses custom header with Clear button */}
       <View style={styles.section}>
         <View style={styles.row}>
-          <Text style={[styles.label, { color: colors.secondaryText }]}>End date</Text>
+          <Text style={[styles.label, { color: colors.secondaryText }]}>{t('editor.endDate')}</Text>
           {endDate && (
             <Pressable
               onPress={() => onEndDateChange(null)}
               disabled={disabled}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
-              <Text style={{ color: colors.secondaryText, fontSize: FONT_SIZE.sm - 1 }}>Clear</Text>
+              <Text style={{ color: colors.secondaryText, fontSize: FONT_SIZE.sm - 1 }}>
+                {t('common.clear')}
+              </Text>
             </Pressable>
           )}
         </View>
@@ -186,7 +186,7 @@ export function BillingDatesSection({
           testID="subscriptionEditorEndDate"
         >
           <Text style={[styles.dateText, { color: endDate ? colors.text : colors.secondaryText }]}>
-            {endDate ? formatDate(endDate) : 'Optional'}
+            {endDate ? formatDate(endDate) : t('common.optional')}
           </Text>
         </Pressable>
         {showEndDatePicker && (

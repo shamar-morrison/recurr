@@ -20,6 +20,14 @@ const labels: Strings<typeof en> = {
     semiannual: 'Cada 6 meses',
     yearly: 'Anual',
   },
+  reminder: {
+    none: 'Ninguno',
+    daysBefore_one: '{{count}} día antes',
+    daysBefore_other: '{{count}} días antes',
+    weeksBefore_one: '{{count}} semana antes',
+    weeksBefore_other: '{{count}} semanas antes',
+    monthBefore: '1 mes antes',
+  },
   category: {
     streaming: 'Streaming',
     music: 'Música',

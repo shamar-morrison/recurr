@@ -30,6 +30,8 @@ import type {
   CustomCategoryInput,
 } from '@/src/features/subscriptions/categoriesRepo';
 import { isDefaultCategory, type DefaultCategory } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
 const icons: Record<DefaultCategory, IconSvgElement> = {
   Streaming: PlayCircle02Icon,
@@ -88,7 +90,9 @@ const CategoryPicker = mountOnFirstOpen(function CategoryPicker({
   const [search, setSearch] = useState('');
   const matches = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return query ? categories.filter((name) => name.toLowerCase().includes(query)) : categories;
+    return query
+      ? categories.filter((name) => categoryLabel(name).toLowerCase().includes(query))
+      : categories;
   }, [categories, search]);
   const customColors = useMemo(
     () => new Map(customCategories.map((c) => [c.name, c.color])),
@@ -98,9 +102,9 @@ const CategoryPicker = mountOnFirstOpen(function CategoryPicker({
   return (
     <BaseModal
       visible={visible}
-      title="Select Category"
+      title={t('editor.selectCategory')}
       showSearch
-      searchPlaceholder="Search categories…"
+      searchPlaceholder={t('editor.searchCategories')}
       searchValue={search}
       onSearchChange={setSearch}
       onDismiss={onDismiss}
@@ -110,7 +114,7 @@ const CategoryPicker = mountOnFirstOpen(function CategoryPicker({
       }}
       footer={
         <Button
-          title="Create category"
+          title={t('editor.createCategory')}
           disabled={isLoading}
           onPress={() => {
             setSearch('');
@@ -127,12 +131,12 @@ const CategoryPicker = mountOnFirstOpen(function CategoryPicker({
         initialNumToRender={10}
         ListEmptyComponent={
           <Text style={{ color: colors.secondaryText }}>
-            {isLoading ? 'Loading categories…' : 'No matching categories'}
+            {isLoading ? t('editor.loadingCategories') : t('editor.noMatchingCategories')}
           </Text>
         }
         renderItem={({ item }) => (
           <BaseModalListItem
-            label={item}
+            label={categoryLabel(item)}
             isSelected={item === value}
             leftElement={<CategoryIcon name={item} color={customColors.get(item)} />}
             onPress={() => {
@@ -160,8 +164,8 @@ export function CategoryField({
   return (
     <>
       <DropdownField
-        value={value}
-        accessibilityLabel={`Category: ${value}`}
+        value={value ? categoryLabel(value) : value}
+        accessibilityLabel={t('editor.categoryA11y', { name: categoryLabel(value) })}
         disabled={disabled}
         icon={
           <CategoryIcon

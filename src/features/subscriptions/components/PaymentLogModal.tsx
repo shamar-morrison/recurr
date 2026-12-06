@@ -10,6 +10,7 @@ import { formatMoney } from '@/src/utils/formatMoney';
 import { calendarDay, paymentDay, readDecision, type PaymentEdit } from '../paymentDecisions';
 import type { PaymentDecision } from '../types';
 import type { PaymentHistoryEntry } from '../subscriptionsUtils';
+import { t } from '@/src/i18n';
 
 export function PaymentLogModal({
   item,
@@ -42,9 +43,9 @@ export function PaymentLogModal({
     setError('');
     try {
       if (kind === 'paid' && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(amount.trim()))
-        throw new Error('Enter an amount of zero or more.');
+        throw new Error(t('paymentErrors.amountZeroOrMore'));
       if (kind === 'paid' && paymentDay(date) > paymentDay(new Date()))
-        throw new Error('Choose today or an earlier paid date.');
+        throw new Error(t('paymentLog.notFuture'));
       const next =
         kind === 'undo'
           ? null
@@ -62,7 +63,7 @@ export function PaymentLogModal({
       await onSave({ due: paymentDay(item.date), expected, next });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Payment could not be saved.');
+      setError(e instanceof Error ? e.message : t('paymentLog.saveFailed'));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -75,39 +76,42 @@ export function PaymentLogModal({
   return (
     <BaseModal
       visible
-      title="Log payment"
+      title={t('paymentLog.title')}
       onClose={() => {
         if (!lock.current) onClose();
       }}
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={{ color: colors.secondaryText }}>
-          Scheduled {formatDate(item.date)} · {formatMoney(item.amount, item.currency)}
+          {t('paymentLog.scheduled', {
+            date: formatDate(item.date),
+            price: formatMoney(item.amount, item.currency),
+          })}
         </Text>
-        <Text style={{ color: colors.text }}>Amount paid</Text>
+        <Text style={{ color: colors.text }}>{t('paymentLog.amountPaid')}</Text>
         <TextInput
           style={input}
-          accessibilityLabel="Amount paid"
+          accessibilityLabel={t('paymentLog.amountPaid')}
           keyboardType="decimal-pad"
           value={amount}
           onChangeText={setAmount}
           editable={!busy}
         />
-        <Text style={{ color: colors.text }}>Currency code</Text>
+        <Text style={{ color: colors.text }}>{t('paymentLog.currencyCode')}</Text>
         <TextInput
           style={input}
-          accessibilityLabel="Currency code"
+          accessibilityLabel={t('paymentLog.currencyCode')}
           autoCapitalize="characters"
           maxLength={3}
           value={currency}
           onChangeText={setCurrency}
           editable={!busy}
         />
-        <Text style={{ color: colors.text }}>Paid on</Text>
+        <Text style={{ color: colors.text }}>{t('paymentLog.paidOn')}</Text>
         <DateInputField value={date} onChange={setDate} formatDate={formatDate} disabled={busy} />
         {subscriptionId && (
           <>
-            <Text style={{ color: colors.text }}>Receipts</Text>
+            <Text style={{ color: colors.text }}>{t('paymentLog.receipts')}</Text>
             <AttachmentsPanel
               subscriptionId={subscriptionId}
               chargeDate={paymentDay(item.date)}
@@ -120,16 +124,20 @@ export function PaymentLogModal({
             {error}
           </Text>
         )}
-        <Button title="Confirm paid" onPress={() => submit('paid')} disabled={busy} />
         <Button
-          title="Skip this payment"
+          title={t('paymentLog.confirmPaid')}
+          onPress={() => submit('paid')}
+          disabled={busy}
+        />
+        <Button
+          title={t('paymentLog.skip')}
           variant="secondary"
           onPress={() => submit('skipped')}
           disabled={busy}
         />
         {expected && (
           <Button
-            title="Undo log"
+            title={t('paymentLog.undo')}
             variant="outline"
             onPress={() => submit('undo')}
             disabled={busy}

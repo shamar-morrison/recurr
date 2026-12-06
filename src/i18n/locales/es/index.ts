@@ -5,9 +5,12 @@ import categories from './categories';
 import common from './common';
 import details from './details';
 import duplicates from './duplicates';
+import editor from './editor';
 import home from './home';
 import labels from './labels';
 import paymentErrors from './paymentErrors';
+import paymentLog from './paymentLog';
+import priceChange from './priceChange';
 import spending from './spending';
 import stillUsing from './stillUsing';
 import subs from './subs';
@@ -18,9 +21,12 @@ const es: Strings<Translation> = {
   common,
   details,
   duplicates,
+  editor,
   home,
   labels,
   paymentErrors,
+  paymentLog,
+  priceChange,
   spending,
   stillUsing,
   subs,

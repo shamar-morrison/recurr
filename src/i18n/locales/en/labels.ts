@@ -18,6 +18,14 @@ export default {
     semiannual: 'Every 6 months',
     yearly: 'Yearly',
   },
+  reminder: {
+    none: 'None',
+    daysBefore_one: '{{count}} day before',
+    daysBefore_other: '{{count}} days before',
+    weeksBefore_one: '{{count}} week before',
+    weeksBefore_other: '{{count}} weeks before',
+    monthBefore: '1 month before',
+  },
   category: {
     streaming: 'Streaming',
     music: 'Music',

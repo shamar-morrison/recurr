@@ -8,8 +8,9 @@ import { ReminderSelectorModal } from '@/src/components/ReminderSelectorModal';
 import { ReminderTimeSelectorModal } from '@/src/components/ReminderTimeSelectorModal';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
-import { REMINDER_OPTIONS, ReminderDays, ReminderHour } from '@/src/features/subscriptions/types';
-import { appLocale } from '@/src/i18n';
+import { ReminderDays, ReminderHour } from '@/src/features/subscriptions/types';
+import { appLocale, t } from '@/src/i18n';
+import { reminderLabel } from '@/src/i18n/labels';
 
 interface ReminderSectionProps {
   reminderDays: ReminderDays;
@@ -39,10 +40,7 @@ export function ReminderSection({
 }: ReminderSectionProps) {
   const { colors } = useTheme();
 
-  const reminderLabel = useMemo(() => {
-    const option = REMINDER_OPTIONS.find((o) => o.value === reminderDays);
-    return option?.label ?? 'None';
-  }, [reminderDays]);
+  const reminderText = useMemo(() => reminderLabel(reminderDays), [reminderDays]);
 
   const reminderTimeLabel = useMemo(() => {
     const date = new Date();
@@ -73,7 +71,7 @@ export function ReminderSection({
             size={18}
             fill={reminderDays === null ? 'transparent' : colors.tint}
           />
-          <Text style={[styles.dropdownText, { color: colors.text }]}>{reminderLabel}</Text>
+          <Text style={[styles.dropdownText, { color: colors.text }]}>{reminderText}</Text>
         </View>
         <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />
       </Pressable>
@@ -90,7 +88,7 @@ export function ReminderSection({
               },
             ]}
           >
-            What time
+            {t('editor.whatTime')}
           </Text>
           <Pressable
             style={[

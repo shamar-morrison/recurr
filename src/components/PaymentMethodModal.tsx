@@ -18,6 +18,8 @@ import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { useTheme } from '@/src/context/ThemeContext';
 import { PaymentMethod } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { paymentMethodLabel } from '@/src/i18n/labels';
 
 type PaymentMethodConfig = {
   label: PaymentMethod;
@@ -56,7 +58,7 @@ function PaymentMethodPicker({ visible, selectedMethod, onSelect, onClose }: Pro
   );
 
   return (
-    <BaseModal visible={visible} title="Payment Method" onClose={onClose}>
+    <BaseModal visible={visible} title={t('editor.paymentMethod')} onClose={onClose}>
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {PAYMENT_METHOD_CONFIG.map((config) => {
           const isSelected = config.label === selectedMethod;
@@ -64,7 +66,7 @@ function PaymentMethodPicker({ visible, selectedMethod, onSelect, onClose }: Pro
           return (
             <BaseModalListItem
               key={config.label}
-              label={config.label}
+              label={paymentMethodLabel(config.label)}
               isSelected={isSelected}
               onPress={() => handleSelect(config.label)}
               leftElement={<AppIcon icon={config.icon} color={selectedColor} size={24} />}

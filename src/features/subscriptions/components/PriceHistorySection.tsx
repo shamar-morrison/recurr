@@ -6,6 +6,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { PricePeriod, priceTimeline } from '@/src/features/subscriptions/priceHistory';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
 
 interface PriceHistorySectionProps {
   subscription: Subscription;
@@ -15,7 +16,7 @@ interface PriceHistorySectionProps {
 
 /** "+$2.50 (+16%)", "−£1.00 (−9%)", or "Currency changed". */
 function describeChange(newer: PricePeriod, older: PricePeriod): string {
-  if (newer.currency !== older.currency) return 'Currency changed';
+  if (newer.currency !== older.currency) return t('priceChange.currencyChanged');
   const diff = newer.amount - older.amount;
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
   const pct = older.amount > 0 ? Math.round((Math.abs(diff) / older.amount) * 100) : null;
@@ -86,7 +87,7 @@ export function PriceHistorySection({
               <Text style={[styles.range, { color: colors.secondaryText }]}>
                 {period.until
                   ? `${formatDate(period.from)} – ${formatDate(dayBefore(period.until))}`
-                  : `Since ${formatDate(period.from)}`}
+                  : t('priceChange.since', { date: formatDate(period.from) })}
               </Text>
             </View>
           );
@@ -98,7 +99,7 @@ export function PriceHistorySection({
         style={({ pressed }) => [styles.undo, pressed && { opacity: 0.6 }]}
         testID="priceHistoryUndo"
       >
-        <Text style={[styles.undoText, { color: colors.tint }]}>Undo last price change</Text>
+        <Text style={[styles.undoText, { color: colors.tint }]}>{t('priceChange.undoLast')}</Text>
       </Pressable>
     </View>
   );

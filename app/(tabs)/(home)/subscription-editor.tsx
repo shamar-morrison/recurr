@@ -72,6 +72,8 @@ import {
   Subscription,
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { t } from '@/src/i18n';
+import { cycleLabel } from '@/src/i18n/labels';
 
 type RouteParams = {
   id?: string;
@@ -189,10 +191,7 @@ export default function SubscriptionEditorScreen() {
         void queryClient.invalidateQueries({ queryKey: ['subscriptions', saved.userId] });
         void queryClient.invalidateQueries({ queryKey: ['subscription', saved.userId, saved.id] });
       } else if (reminder === 'failed') {
-        Alert.alert(
-          'Reminder setup issue',
-          'The subscription was saved. Check its reminder settings.'
-        );
+        Alert.alert(t('editor.reminderIssueTitle'), t('editor.reminderIssueBody'));
       }
     },
     [queryClient]
@@ -231,7 +230,7 @@ export default function SubscriptionEditorScreen() {
     if (decision.kind === 'correction') return undefined;
     const history = applyPriceChange(form.priceChangeSchedule, decision.effectiveFrom);
     if (!history) {
-      Alert.alert('Check the date', 'That date can’t be used for this price change.');
+      Alert.alert(t('editor.checkDateTitle'), t('editor.checkDateBody'));
       return false;
     }
     return history;
@@ -301,9 +300,9 @@ export default function SubscriptionEditorScreen() {
       });
       if (!warnings.length) return true;
       return confirmAsync(
-        'Over budget',
+        t('editor.overBudget'),
         budgetWarningMessage(warnings, settings.currency),
-        'Save anyway'
+        t('editor.saveAnyway')
       );
     },
     [
@@ -321,7 +320,7 @@ export default function SubscriptionEditorScreen() {
   const saveSubscription = useCallback(async () => {
     const error = form.validate();
     if (error) {
-      Alert.alert('Check your details', error);
+      Alert.alert(t('editor.checkDetails'), error);
       return;
     }
 
@@ -362,10 +361,7 @@ export default function SubscriptionEditorScreen() {
         if (!freshSub) {
           // Deleted elsewhere while editing — saving would recreate it
           // from stale state. (finally below resets the processing state.)
-          Alert.alert(
-            'No longer available',
-            'This subscription was deleted and can no longer be saved.'
-          );
+          Alert.alert(t('editor.noLongerAvailable'), t('editor.deletedCantSave'));
           return;
         }
         preservedSnooze = resolvePreservedSnooze({
@@ -431,8 +427,8 @@ export default function SubscriptionEditorScreen() {
       saved = true;
     } catch (e) {
       console.log('[subscription-editor] save failed', e);
-      const msg = e instanceof Error ? e.message : 'Unknown error';
-      Alert.alert(`Couldn't Save`, msg);
+      const msg = e instanceof Error ? e.message : t('common.unknownError');
+      Alert.alert(t('editor.couldntSave'), msg);
     } finally {
       if (!saved) setProcessingAction(null);
     }
@@ -454,12 +450,12 @@ export default function SubscriptionEditorScreen() {
     if (!form.existing) return;
 
     Alert.alert(
-      'Delete subscription?',
-      `This will remove ${form.existing.serviceName} from your list.`,
+      t('details.deleteTitle'),
+      t('editor.deleteBody', { name: form.existing.serviceName }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             setProcessingAction('delete');
@@ -480,8 +476,8 @@ export default function SubscriptionEditorScreen() {
               router.back();
             } catch (e) {
               console.log('[subscription-editor] delete failed', e);
-              const msg = e instanceof Error ? e.message : 'Unknown error';
-              Alert.alert(`Couldn't Delete`, msg);
+              const msg = e instanceof Error ? e.message : t('common.unknownError');
+              Alert.alert(t('details.couldntDelete'), msg);
               setProcessingAction(null);
             }
           },
@@ -531,10 +527,7 @@ export default function SubscriptionEditorScreen() {
         }
         if (!freshSub) {
           // Deleted elsewhere — persisting would recreate it from stale state.
-          Alert.alert(
-            'No longer available',
-            'This subscription was deleted and can no longer be updated.'
-          );
+          Alert.alert(t('editor.noLongerAvailable'), t('editor.deletedCantUpdate'));
           setProcessingAction(null);
           return;
         }
@@ -603,30 +596,29 @@ export default function SubscriptionEditorScreen() {
         router.back();
       } catch (e) {
         console.log('[subscription-editor] pause/resume failed', e);
-        Alert.alert('Error', 'Failed to update subscription status');
+        Alert.alert(t('common.error'), t('editor.statusFailed'));
         setProcessingAction(null);
       }
     };
 
     if (form.hasChanges) {
-      Alert.alert(
-        'Unsaved Changes',
-        'You have unsaved changes. Do you want to save them before updating the status?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: `Save & ${form.existing.status === 'Paused' ? 'Resume' : 'Pause'}`,
-            onPress: () => {
-              const error = form.validate();
-              if (error) {
-                Alert.alert('Check your details', error);
-                return;
-              }
-              void runExclusive(() => performPauseResume(true));
-            },
+      Alert.alert(t('editor.unsavedTitle'), t('editor.unsavedBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text:
+            form.existing.status === 'Paused'
+              ? t('editor.saveAndResume')
+              : t('editor.saveAndPause'),
+          onPress: () => {
+            const error = form.validate();
+            if (error) {
+              Alert.alert(t('editor.checkDetails'), error);
+              return;
+            }
+            void runExclusive(() => performPauseResume(true));
           },
-        ]
-      );
+        },
+      ]);
     } else {
       void runExclusive(() => performPauseResume(false));
     }
@@ -661,7 +653,9 @@ export default function SubscriptionEditorScreen() {
   // Resuming is always allowed.
   const pauseDisabledReason =
     form.trialBlocksPause && form.existing?.status !== 'Paused'
-      ? `Pausing here won’t stop ${form.existing?.serviceName ?? 'the provider'} charging you when the trial ends. Cancel with them, or delete this trial instead.`
+      ? form.existing?.serviceName
+        ? t('editor.trialBlocksPause', { name: form.existing.serviceName })
+        : t('editor.trialBlocksPauseNoName')
       : null;
 
   return (
@@ -703,7 +697,7 @@ export default function SubscriptionEditorScreen() {
           {!form.showLoading && !form.showNotFound && (
             <>
               {/* Service */}
-              <FormSection label="Service">
+              <FormSection label={t('editor.service')}>
                 <Pressable
                   onPress={() => setShowServiceModal(true)}
                   style={[
@@ -733,7 +727,7 @@ export default function SubscriptionEditorScreen() {
                           : { color: colors.text },
                       ]}
                     >
-                      {form.serviceName || 'Netflix, Spotify, iCloud…'}
+                      {form.serviceName || t('editor.servicePlaceholder')}
                     </Text>
                   </View>
                 </Pressable>
@@ -752,7 +746,7 @@ export default function SubscriptionEditorScreen() {
               </FormSection>
 
               {/* Category */}
-              <FormSection label="Category">
+              <FormSection label={t('editor.category')}>
                 <CategoryField
                   value={form.category}
                   onSelect={form.setCategory}
@@ -767,7 +761,9 @@ export default function SubscriptionEditorScreen() {
               {/* Cost, Currency, Frequency Grid */}
               <View style={styles.grid}>
                 <View style={[styles.section, styles.gridItem]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Cost</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText }]}>
+                    {t('editor.cost')}
+                  </Text>
                   <TextInput
                     value={form.amountText}
                     onChangeText={form.handleAmountChange}
@@ -789,7 +785,9 @@ export default function SubscriptionEditorScreen() {
                 </View>
 
                 <View style={[styles.section, styles.gridItem]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Currency</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText }]}>
+                    {t('editor.currency')}
+                  </Text>
                   <Pressable
                     style={[
                       styles.dropdownButton,
@@ -808,7 +806,9 @@ export default function SubscriptionEditorScreen() {
                 </View>
 
                 <View style={[styles.section, styles.gridItem]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Frequency</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText }]}>
+                    {t('editor.frequency')}
+                  </Text>
                   <Pressable
                     style={[
                       styles.dropdownButton,
@@ -820,7 +820,7 @@ export default function SubscriptionEditorScreen() {
                     testID="subscriptionEditorFrequency"
                   >
                     <Text style={[styles.dropdownText, { color: colors.text }]}>
-                      {form.billingCycle}
+                      {cycleLabel(form.billingCycle)}
                     </Text>
                     <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />
                   </Pressable>
@@ -868,7 +868,7 @@ export default function SubscriptionEditorScreen() {
                   {lowerFields.ready ? (
                     <>
                       {/* Reminders */}
-                      <FormSection label="Reminders">
+                      <FormSection label={t('editor.reminders')}>
                         <ReminderSection
                           reminderDays={form.reminderDays}
                           reminderHour={form.reminderHour}
@@ -895,12 +895,12 @@ export default function SubscriptionEditorScreen() {
                       </View>
 
                       {/* Notes */}
-                      <FormSection label="Notes">
+                      <FormSection label={t('editor.notes')}>
                         <TextInput
                           value={form.notes}
                           onChangeText={form.setNotes}
                           multiline
-                          placeholder="Additional details..."
+                          placeholder={t('editor.notesPlaceholder')}
                           placeholderTextColor={colors.secondaryText}
                           style={[
                             styles.input,

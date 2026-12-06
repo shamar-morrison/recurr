@@ -173,7 +173,9 @@ function CategoryEditor({
                     disabled={isSaving}
                     testID={`categoryEditorColor_${color}`}
                   >
-                    {selectedColor === color && <AppIcon icon={Tick02Icon} color="#fff" size={18} />}
+                    {selectedColor === color && (
+                      <AppIcon icon={Tick02Icon} color="#fff" size={18} />
+                    )}
                   </Pressable>
                 ))}
               </View>

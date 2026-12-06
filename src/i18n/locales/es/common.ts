@@ -4,6 +4,8 @@ import type en from '../en/common';
 const common: Strings<typeof en> = {
   back: 'Atrás',
   cancel: 'Cancelar',
+  clear: 'Borrar',
+  loading: 'Cargando…',
   close: 'Cerrar',
   delete: 'Eliminar',
   done: 'Listo',

@@ -9,6 +9,8 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { REMINDER_OPTIONS, ReminderDays } from '@/src/features/subscriptions/types';
+import { t } from '@/src/i18n';
+import { reminderLabel } from '@/src/i18n/labels';
 
 type Props = {
   visible: boolean;
@@ -19,12 +21,7 @@ type Props = {
 
 export const ReminderSelectorModal = mountOnFirstOpen(ReminderSelector);
 
-function ReminderSelector({
-  visible,
-  selectedReminder = null,
-  onSelect,
-  onClose,
-}: Props) {
+function ReminderSelector({ visible, selectedReminder = null, onSelect, onClose }: Props) {
   const { colors } = useTheme();
 
   const handleSelect = useCallback(
@@ -35,11 +32,11 @@ function ReminderSelector({
   );
 
   return (
-    <BaseModal visible={visible} title="Set Reminder" onClose={onClose}>
+    <BaseModal visible={visible} title={t('editor.setReminder')} onClose={onClose}>
       <View style={[styles.infoBox, { backgroundColor: colors.selectedBackground }]}>
         <AppIcon icon={Notification01Icon} color={colors.tint} size={20} />
         <Text style={[styles.infoText, { color: colors.secondaryText }]}>
-          Get notified before your subscription renews so you never miss a payment.
+          {t('editor.setReminderHint')}
         </Text>
       </View>
 
@@ -49,7 +46,7 @@ function ReminderSelector({
           return (
             <BaseModalListItem
               key={option.label}
-              label={option.label}
+              label={reminderLabel(option.value)}
               isSelected={isSelected}
               onPress={() => handleSelect(option.value)}
             />
