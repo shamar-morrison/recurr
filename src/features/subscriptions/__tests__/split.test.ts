@@ -1,10 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
-import {
-  calculateSpendingByCategory,
-  calculateSpendingByMonth,
-} from '@/src/utils/spendingCalculations';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 import { budgetStatus } from '@/src/features/budgets/budgets';
 import { cancelFields, savingsSinceCancellation } from '../cancellation';
 import {
@@ -120,16 +117,12 @@ describe('your share in every total', () => {
     ]);
   });
 
-  it('total spent, spending history and categories count your share', () => {
+  it('total spent and spending history count your share', () => {
     const sub = family();
     // Jan 10, Feb 10, Mar 10 at $20, a quarter each.
     expect(calculateTotalSpent(sub, NOW)).toBe(15);
-    const range = [d(2026, 1, 1), d(2026, 3, 31)] as const;
-    const byMonth = calculateSpendingByMonth([sub], ...range, { primaryCurrency: 'USD' });
-    expect(byMonth.map((m) => m.amount)).toEqual([5, 5, 5]);
-    expect(calculateSpendingByCategory([sub], ...range, { primaryCurrency: 'USD' })[0].amount).toBe(
-      15
-    );
+    expect(paidBetween([sub], d(2026, 1, 1), d(2026, 3, 31), 'USD', NOW)).toBe(15);
+    expect(paidBetween([sub], d(2026, 2, 1), d(2026, 2, 28), 'USD', NOW)).toBe(5);
   });
 
   it('applies the share to every price in the price history', () => {

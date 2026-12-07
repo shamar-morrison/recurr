@@ -18,6 +18,7 @@ import { monthlySplitSavings } from '@/src/features/subscriptions/split';
 import { describeBudget } from '@/src/features/budgets/BudgetMeter';
 import { SpendingSummaryCard } from '@/src/features/insights/SpendingSummaryCard';
 import { spendingSummary } from '@/src/features/insights/spendingSummary';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 import {
   BudgetLine,
   budgetStatus,
@@ -27,7 +28,6 @@ import {
 } from '@/src/features/budgets/budgets';
 import { savingsSinceCancellation } from '@/src/features/subscriptions/cancellation';
 import { convertCurrency } from '@/src/lib/currencyConversion';
-import { calculateTotalSpending } from '@/src/utils/spendingCalculations';
 import {
   ArrowDown01Icon,
   ArrowRight01Icon,
@@ -172,9 +172,9 @@ export default function InsightsScreen() {
   // Costs and categories are what the subscriptions cost from today on (see
   // spendingSummary), so the card and the By category list always agree.
   // "Paid in the last 12 months" is the one look back: the trailing 12-month
-  // window (inclusive of today, exclusive of the same date last year), from
-  // the payment schedule regenerated from each subscription, each payment at
-  // the price in effect on its date (priceAt / priceHistory).
+  // window (inclusive of today, exclusive of the same date last year),
+  // counted like Spending History (paidBetween): logged payments on the day
+  // paid, estimates for the rest, each at the price in effect then.
   const [dayKey, setDayKey] = useState(() => startOfToday());
   // Tabs stay mounted, so recompute the window when the screen regains focus
   // (midnight rollover / background-across-days would otherwise show stale).
@@ -200,9 +200,13 @@ export default function InsightsScreen() {
   );
 
   const insights = useMemo(() => {
-    const paidLast12Months = calculateTotalSpending(subs, range.startDate, range.endDate, {
-      primaryCurrency: currency,
-    });
+    const paidLast12Months = paidBetween(
+      subs,
+      range.startDate,
+      range.endDate,
+      currency,
+      new Date(dayKey)
+    );
 
     const categoryRows: CategoryRow[] = summary.byCategory.map((c) => ({
       category: c.category as SubscriptionCategory,
@@ -275,7 +279,17 @@ export default function InsightsScreen() {
       upcoming,
       next7Days,
     };
-  }, [items, subs, range, summary, customCategories, currency, isPremium, budgets.categories]);
+  }, [
+    items,
+    subs,
+    range,
+    dayKey,
+    summary,
+    customCategories,
+    currency,
+    isPremium,
+    budgets.categories,
+  ]);
 
   return (
     <SafeAreaView

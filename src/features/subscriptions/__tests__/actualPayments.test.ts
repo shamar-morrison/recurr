@@ -8,10 +8,7 @@ import {
   displacedPayment,
   isScheduledCharge,
 } from '../subscriptionsUtils';
-import {
-  calculateSpendingByMonth,
-  calculateSpendingByCategory,
-} from '@/src/utils/spendingCalculations';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 import { savingsSinceCancellation } from '../cancellation';
 import type { PaymentDecision } from '../types';
 const date = (month: number, day: number) => new Date(localDate(2024, month, day));
@@ -28,13 +25,12 @@ it('replaces the March estimate with April spending and preserves the next renew
   expect(calculateTotalSpent(logged, date(3, 31))).toBe(0);
   expect(calculateTotalSpent(logged, date(4, 2))).toBe(9);
   expect(getLastPaymentDate(logged, date(4, 2))).toEqual(date(4, 2));
-  expect(calculateSpendingByMonth([logged], date(3, 1), date(4, 10)).map((m) => m.amount)).toEqual([
-    0, 9,
-  ]);
-  expect(
-    calculateSpendingByCategory([{ ...logged, status: 'Paused' }], date(4, 1), date(4, 10))[0]
-      .amount
-  ).toBe(9);
+  // Spending History counts it in April, when it was paid.
+  const spent = (subs: (typeof logged)[], from: Date, to: Date) =>
+    paidBetween(subs, from, to, 'USD', date(4, 10));
+  expect(spent([logged], date(3, 1), date(3, 31))).toBe(0);
+  expect(spent([logged], date(4, 1), date(4, 10))).toBe(9);
+  expect(spent([{ ...logged, status: 'Paused' }], date(4, 1), date(4, 10))).toBe(9);
   expect(toListItem(logged, date(3, 31))).toMatchObject({
     monthlyEquivalent: 12,
     nextBillingDateISO: date(4, 30).toISOString(),

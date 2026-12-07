@@ -21,7 +21,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
-import { calculateTotalSpending } from '@/src/utils/spendingCalculations';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 
 const NOW = new Date(localDate(2026, 3, 15, 10)); // Sun 15 Mar 2026
 const d = (y: number, m: number, day: number) => new Date(localDate(y, m, day));
@@ -67,8 +67,8 @@ describe('history and totals keep old prices after a change', () => {
     expect(calculateTotalSpent(changed, NOW)).toBeCloseTo(12 * 15.49 + 3 * 17.99, 2);
   });
 
-  it('Insights totals use the old price for old months', () => {
-    const total = calculateTotalSpending([changed], d(2025, 1, 1), d(2025, 12, 31));
+  it('Insights and Spending History totals use the old price for old months', () => {
+    const total = paidBetween([changed], d(2025, 1, 1), d(2025, 12, 31), 'USD', NOW);
     expect(total).toBeCloseTo(12 * 15.49, 2);
   });
 

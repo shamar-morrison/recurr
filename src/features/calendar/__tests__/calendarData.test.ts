@@ -6,7 +6,7 @@ import {
   toListItem,
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
-import { calculateSpendingByMonth } from '@/src/utils/spendingCalculations';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import {
   calendarBounds,
@@ -257,16 +257,15 @@ describe('consistency with existing views', () => {
         : s
     );
     for (const month of [0, 1, 2]) {
-      const spending = calculateSpendingByMonth(
+      const spending = paidBetween(
         logged,
         d(2026, month + 1, 1),
         d(2026, month + 2, 0),
-        {
-          primaryCurrency: 'USD',
-        }
+        'USD',
+        NOW
       );
       const summary = summarizeMonth(monthCharges(logged, 2026, month, NOW), 'USD');
-      expect(summary.total).toBeCloseTo(spending[0].amount, 6);
+      expect(summary.total).toBeCloseTo(spending, 6);
     }
   });
 });
