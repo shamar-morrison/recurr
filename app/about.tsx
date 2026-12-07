@@ -1,52 +1,79 @@
+import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack } from 'expo-router';
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { BRAND_GRADIENT, PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { t } from '@/src/i18n';
 
+/**
+ * The app icon, full screen: the icon's own gradient with its white R, so
+ * nothing here can differ in shade from the icon or the splash screen.
+ */
 export default function AboutScreen() {
+  const version = Constants.expoConfig?.version;
+  const link = (url: string, label: string, testID: string) => (
+    <Pressable
+      onPress={() => Linking.openURL(url).catch(() => {})}
+      accessibilityRole="link"
+      hitSlop={8}
+      testID={testID}
+    >
+      <Text style={styles.link}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID="aboutScreen">
       <Stack.Screen options={{ headerShown: false }} />
       <LinearGradient
-        colors={['#6365E9', '#593CEF']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
+        colors={BRAND_GRADIENT.colors}
+        locations={BRAND_GRADIENT.locations}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={styles.container}
       >
-        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-          {/* Back Button */}
+        <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
           <View style={styles.header}>
-            <Pressable onPress={() => router.back()} style={styles.backButton}>
+            <Pressable
+              onPress={() => router.back()}
+              style={styles.backButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back')}
+              testID="aboutBack"
+            >
               <AppIcon icon={ArrowLeft01Icon} size={24} color="#FFFFFF" />
             </Pressable>
           </View>
 
-          {/* Content */}
           <View style={styles.content}>
-            {/* App Icon */}
-            <View style={styles.iconContainer}>
-              <Image
-                source={require('@/assets/images/icon.png')}
-                style={styles.appIcon}
-                resizeMode="cover"
-              />
-            </View>
-
-            {/* App Name */}
-            <Text style={styles.appName}>Recurr</Text>
-
-            {/* Separator */}
-            <View style={styles.separator} />
-
-            {/* Description */}
+            <Image
+              source={require('@/assets/images/splash-icon.png')}
+              style={styles.logo}
+              accessibilityIgnoresInvertColors
+              accessible={false}
+            />
+            <Text style={styles.appName} accessibilityRole="header">
+              Recurr
+            </Text>
+            {version ? (
+              <Text style={styles.version} testID="aboutVersion">
+                {t('about.version', { version })}
+              </Text>
+            ) : null}
             <Text style={styles.description}>{t('about.description')}</Text>
+          </View>
+
+          <View style={styles.links}>
+            {link(PRIVACY_URL, t('auth.privacy'), 'aboutPrivacy')}
+            <Text style={styles.dot}>·</Text>
+            {link(TERMS_URL, t('auth.terms'), 'aboutTerms')}
           </View>
         </SafeAreaView>
       </LinearGradient>
@@ -56,12 +83,6 @@ export default function AboutScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-  },
-  gradient: {
-    flex: 1,
-  },
-  safeArea: {
     flex: 1,
   },
   header: {
@@ -81,47 +102,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: SPACING.xxl,
-    paddingBottom: 60,
   },
-  iconContainer: {
-    width: 140,
-    height: 140,
-    borderRadius: BORDER_RADIUS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    marginBottom: SPACING.xl,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 12,
-    overflow: 'hidden',
-  },
-  appIcon: {
-    width: 140,
-    height: 140,
-    borderRadius: BORDER_RADIUS.surface,
+  // The R fills ~41% of this image, as in the icon.
+  logo: {
+    width: 240,
+    height: 240,
   },
   appName: {
-    fontSize: 36,
+    fontSize: 40,
     fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
     color: '#FFFFFF',
-    marginBottom: SPACING.lg,
   },
-  separator: {
-    width: 60,
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-    borderRadius: BORDER_RADIUS.round,
-    marginBottom: SPACING.lg,
+  version: {
+    marginTop: SPACING.xs,
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.medium,
+    color: 'rgba(255, 255, 255, 0.8)',
   },
   description: {
+    marginTop: SPACING.xl,
     fontSize: FONT_SIZE.lg,
     lineHeight: 26,
+    fontFamily: FONT_FAMILY.medium,
     textAlign: 'center',
-    color: 'rgba(255, 255, 255, 0.9)',
-    maxWidth: 320,
+    color: 'rgba(255, 255, 255, 0.92)',
+    maxWidth: 340,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    columnGap: SPACING.md,
+    rowGap: SPACING.xs,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.xl,
+  },
+  link: {
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.semiBold,
+    color: '#FFFFFF',
+    paddingVertical: SPACING.xs,
+  },
+  dot: {
+    color: 'rgba(255, 255, 255, 0.6)',
+    fontSize: FONT_SIZE.md,
   },
 });

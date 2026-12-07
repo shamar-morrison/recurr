@@ -23,6 +23,7 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { t } from '@/src/i18n';
+import { PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -244,18 +245,14 @@ export default function AuthScreen() {
                   {t('auth.agreeStart')}{' '}
                   <Text
                     style={{ textDecorationLine: 'underline' }}
-                    onPress={() =>
-                      Linking.openURL('https://privacy-policies-psi.vercel.app/recurr/terms')
-                    }
+                    onPress={() => Linking.openURL(TERMS_URL)}
                   >
                     {t('auth.terms')}
                   </Text>{' '}
                   {t('auth.and')}{' '}
                   <Text
                     style={{ textDecorationLine: 'underline' }}
-                    onPress={() =>
-                      Linking.openURL('https://privacy-policies-psi.vercel.app/recurr/privacy')
-                    }
+                    onPress={() => Linking.openURL(PRIVACY_URL)}
                   >
                     {t('auth.privacy')}
                   </Text>
