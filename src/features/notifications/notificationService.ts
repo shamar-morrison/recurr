@@ -35,6 +35,10 @@ Notifications.setNotificationHandler({
  * Registered via `setNotificationCategoryAsync` so scheduled reminders
  * show "Snooze 1 day" / "Snooze 3 days" actions on both platforms.
  */
+
+/** Android channel for renewal and free-trial reminders (created in the notification setup). */
+export const BILLING_CHANNEL_ID = 'billing-reminders';
+
 export const BILLING_REMINDER_CATEGORY_ID = 'billing-reminder-actions';
 export const SNOOZE_1_DAY_ACTION_ID = 'snooze-1-day';
 export const SNOOZE_3_DAYS_ACTION_ID = 'snooze-3-days';
@@ -522,19 +526,18 @@ export async function scheduleSubscriptionReminder(
           type: 'billing_reminder',
           // Written in this language: top-up replaces it after a language change.
           language: appLanguage(),
+          // Marks reminders scheduled on the right channel (see topUpReminders).
+          channel: BILLING_CHANNEL_ID,
           ...(plan.isTrialEnd && { trial: true }),
         },
         sound: 'default',
         categoryIdentifier,
-        ...(Platform.OS === 'android' && {
-          android: {
-            channelId: 'billing-reminders',
-          },
-        }),
       },
+      // Android takes the channel from the trigger, not the content.
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: reminderDate,
+        channelId: BILLING_CHANNEL_ID,
       },
     });
 
@@ -682,19 +685,16 @@ export async function snoozeSubscriptionReminderUntil(
           type: 'billing_reminder',
           snoozed: true,
           snoozedUntil: snoozeDate.getTime(),
+          channel: BILLING_CHANNEL_ID,
           ...(isTrial && { trial: true }),
         },
         sound: 'default',
         categoryIdentifier: isTrial ? TRIAL_REMINDER_CATEGORY_ID : BILLING_REMINDER_CATEGORY_ID,
-        ...(Platform.OS === 'android' && {
-          android: {
-            channelId: 'billing-reminders',
-          },
-        }),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: snoozeDate,
+        channelId: BILLING_CHANNEL_ID,
       },
     });
 
@@ -912,7 +912,7 @@ export function setupNotificationHandler(): () => void {
 
   // Configure Android channel if needed - required for Android 13+ permission prompt
   if (Platform.OS === 'android') {
-    Notifications.setNotificationChannelAsync('billing-reminders', {
+    Notifications.setNotificationChannelAsync(BILLING_CHANNEL_ID, {
       name: t('settings.billingReminders'),
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],

@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 
 import {
   hasNotificationPermissions,
@@ -31,16 +31,12 @@ export async function scheduleTestNotification() {
         body: 'Your Test Service subscription renews in 2 days on Jan 1st.',
         sound: 'default',
         data: { type: 'test_reminder' },
-        ...(Platform.OS === 'android' && {
-          android: {
-            channelId: 'billing-reminders',
-          },
-        }),
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 5,
         repeats: false,
+        channelId: 'billing-reminders',
       },
     });
   } catch (error) {

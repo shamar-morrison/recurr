@@ -62,6 +62,13 @@ describe('snoozing', () => {
     expect(triggerDate()).toEqual(new Date(localDate(2026, 3, 16, 8)));
   });
 
+  it('puts the snoozed reminder on the billing channel', async () => {
+    await snoozeSubscriptionReminder(makeSubscription(), 1);
+    const request = scheduleMock.mock.calls[0][0];
+    expect(request.trigger.channelId).toBe('billing-reminders');
+    expect(request.content.data.channel).toBe('billing-reminders');
+  });
+
   it('refuses a snooze date in the past', async () => {
     const res = await snoozeSubscriptionReminderUntil(makeSubscription(), NOW - 1000);
     expect(res).toEqual({ notificationId: null, snoozedUntil: null });
