@@ -1,5 +1,5 @@
 import { HelpCircleIcon } from '@hugeicons/core-free-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -15,6 +15,13 @@ type Props = {
   onNotAnymore: (subscriptionId: string) => void;
   onLater: (subscriptionId: string) => void;
 };
+
+/**
+ * How long the card waits after a tap before it goes. Removing it at once
+ * moves the list up under the finger, and on Android that same tap could
+ * open the subscription that slid into its place.
+ */
+export const LEAVE_MS = 150;
 
 const day = (date: Date) =>
   date.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
@@ -35,9 +42,20 @@ export function describeCheck({ sub, reason, charge }: StillUsingCheck): string 
 /** One "Still using?" question at a time on the home screen, with a count of the rest. */
 export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props) {
   const { colors } = useTheme();
+  // The question being answered; its buttons are off until it goes.
+  const [leaving, setLeaving] = useState<string | null>(null);
   const check = checks[0];
   if (!check) return null;
   const { sub } = check;
+  const isLeaving = leaving === sub.id;
+  const answer = (pass: (subscriptionId: string) => void) => () => {
+    setLeaving(sub.id);
+    setTimeout(() => {
+      // Cleared, so the same subscription can be asked about again later.
+      setLeaving(null);
+      pass(sub.id);
+    }, LEAVE_MS);
+  };
 
   return (
     <View
@@ -58,9 +76,11 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
       <Text style={[styles.body, { color: colors.secondaryText }]}>{describeCheck(check)}</Text>
       <View style={styles.actions}>
         <Pressable
-          onPress={() => onLater(sub.id)}
+          onPress={answer(onLater)}
+          disabled={isLeaving}
           hitSlop={8}
           accessibilityRole="button"
+          accessibilityState={{ disabled: isLeaving }}
           testID="stillUsingLater"
         >
           <Text style={[styles.secondary, { color: colors.secondaryText }]}>
@@ -68,17 +88,21 @@ export function StillUsingCard({ checks, onKeep, onNotAnymore, onLater }: Props)
           </Text>
         </Pressable>
         <Pressable
-          onPress={() => onNotAnymore(sub.id)}
+          onPress={answer(onNotAnymore)}
+          disabled={isLeaving}
           hitSlop={8}
           accessibilityRole="button"
+          accessibilityState={{ disabled: isLeaving }}
           testID="stillUsingNo"
         >
           <Text style={[styles.secondary, { color: colors.text }]}>{t('stillUsing.no')}</Text>
         </Pressable>
         <Pressable
-          onPress={() => onKeep(sub.id)}
+          onPress={answer(onKeep)}
+          disabled={isLeaving}
           hitSlop={8}
           accessibilityRole="button"
+          accessibilityState={{ disabled: isLeaving }}
           testID="stillUsingKeep"
         >
           <Text style={[styles.primary, { color: colors.tint }]}>{t('stillUsing.keep')}</Text>
