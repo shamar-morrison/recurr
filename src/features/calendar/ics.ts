@@ -1,7 +1,7 @@
 import { chargesBetween } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
-import { formatMoney } from '@/src/utils/formatMoney';
+import { priceWithShare } from '@/src/features/subscriptions/split';
 import { t } from '@/src/i18n';
 import { categoryLabel } from '@/src/i18n/labels';
 
@@ -86,7 +86,7 @@ export function buildIcs(subs: Subscription[], now: Date = new Date()): string {
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${icsDate(charge.date)}`,
         `DTEND;VALUE=DATE:${icsDate(end)}`,
-        `SUMMARY:${escapeText(`${sub.serviceName} · ${formatMoney(charge.amount, charge.currency)}`)}`,
+        `SUMMARY:${escapeText(`${sub.serviceName} · ${priceWithShare(charge.fullAmount, charge.amount, charge.currency)}`)}`,
         `DESCRIPTION:${escapeText(notes.join('\n'))}`,
         `CATEGORIES:${escapeText(categoryLabel(sub.category))}`,
         'TRANSP:TRANSPARENT',

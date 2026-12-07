@@ -36,6 +36,7 @@ import {
   editedInstant,
 } from '../billingCalendar';
 import { appLocale, t } from '@/src/i18n';
+import { useSplitField } from './useSplitField';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -276,6 +277,10 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     return Number.isFinite(n) ? n : 0;
   }, [amountText]);
 
+  // Shared cost (see split.ts).
+  const splitField = useSplitField(editingId ? existing : null);
+  const splitError = splitField.error;
+
   const billingDay = useMemo(() => {
     // A trial's first charge fixes the billing day.
     if (trialActive) return trialEndDate.getDate();
@@ -321,6 +326,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
   const validate = useCallback((): string | null => {
     if (!serviceName.trim()) return t('editor.serviceRequired');
     if (!Number.isFinite(amount) || amount <= 0) return t('editor.amountRequired');
+    if (splitError) return splitError;
     if (billingCycle !== 'One-Time') {
       if (!Number.isFinite(billingDay) || billingDay < 1 || billingDay > 31)
         return t('editor.billingDayRange');
@@ -328,7 +334,7 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
       if (dateError) return dateError;
     }
     return null;
-  }, [amount, billingCycle, billingDay, dateError, serviceName, trialError]);
+  }, [amount, billingCycle, billingDay, dateError, serviceName, splitError, trialError]);
 
   // Price changes on an existing subscription may need "price changed or
   // fix a mistake?" (see priceHistory.ts). Judged on the EDITED schedule
@@ -373,9 +379,11 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
       endToSave !== existing.endDate ||
       paymentMethod !== existing.paymentMethod ||
       reminderDays !== existing.reminderDays ||
-      reminderHour !== existing.reminderHour
+      reminderHour !== existing.reminderHour ||
+      splitField.changed
     );
   }, [
+    splitField.changed,
     amount,
     billingCycle,
     billingDay,
@@ -509,6 +517,18 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
     trialBlocksPause,
     trialError,
     effectiveStartDate,
+
+    // Shared cost
+    isSplit: splitField.isSplit,
+    setIsSplit: splitField.setIsSplit,
+    splitPeople: splitField.people,
+    setSplitPeople: splitField.setPeople,
+    splitCustom: splitField.custom,
+    setSplitCustom: splitField.setCustom,
+    splitPercentText: splitField.percentText,
+    setSplitPercentText: splitField.setPercentText,
+    splitError,
+    split: splitField.split,
 
     // Price changes
     priceChanged,

@@ -130,3 +130,13 @@ it('exports an empty calendar when nothing is upcoming', () => {
     ].join('\r\n')
   );
 });
+
+it('names the full bill and your share for a split cost', () => {
+  const sub = makeSubscription({
+    serviceName: 'Spotify',
+    amount: 20,
+    startDate: localDate(2026, 1, 15),
+    split: { people: 2, myPercent: 30 },
+  });
+  expect(events(buildIcs([sub], NOW))[0].SUMMARY).toBe('Spotify · $20.00 (your share $6.00)');
+});

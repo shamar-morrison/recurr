@@ -34,6 +34,7 @@ import services from './services';
 import settings from './settings';
 import spending from './spending';
 import spendingHistory from './spendingHistory';
+import split from './split';
 import stillUsing from './stillUsing';
 import subs from './subs';
 import subsErrors from './subsErrors';
@@ -73,6 +74,7 @@ const es: Strings<Translation> = {
   settings,
   spending,
   spendingHistory,
+  split,
   stillUsing,
   subs,
   subsErrors,

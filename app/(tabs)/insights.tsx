@@ -14,6 +14,7 @@ import {
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
+import { monthlySplitSavings } from '@/src/features/subscriptions/split';
 import { describeBudget } from '@/src/features/budgets/BudgetMeter';
 import {
   BudgetLine,
@@ -38,6 +39,7 @@ import {
   ChartBarLineIcon,
   ChartLineIcon,
   CrownIcon,
+  UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
@@ -267,10 +269,13 @@ export default function InsightsScreen() {
       0
     );
 
+    const savedBySplitting = monthlySplitSavings(items, currency);
+
     return {
       monthlyTotal,
       yearlyTotal,
       savedByCancelling,
+      savedBySplitting,
       categoryRows,
       mostExpensive,
       upcoming,
@@ -428,6 +433,25 @@ export default function InsightsScreen() {
                     </Text>
                     <Text style={[styles.highlightValue, { color: colors.positive }]}>
                       {formatMoney(insights.savedByCancelling, currency)}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Saved by splitting costs */}
+              {insights.savedBySplitting > 0.005 ? (
+                <View
+                  style={[styles.highlightCard, { backgroundColor: colors.cardAlt }]}
+                  testID="insightsSavedBySplitting"
+                >
+                  <View style={[styles.highlightIconContainer, { backgroundColor: '#E0F2FE' }]}>
+                    <AppIcon icon={UserGroupIcon} size={18} color="#0EA5E9" />
+                  </View>
+                  <View style={styles.highlightContent}>
+                    <Text style={[styles.highlightValue, { color: colors.positive }]}>
+                      {t('split.savesPerMonth', {
+                        amount: formatMoney(insights.savedBySplitting, currency),
+                      })}
                     </Text>
                   </View>
                 </View>

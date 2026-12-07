@@ -38,6 +38,7 @@ import {
   PaymentMethodField,
   ReminderSection,
   TrialSection,
+  SplitSection,
 } from '@/src/features/subscriptions/components';
 import {
   PriceChangeDecision,
@@ -73,6 +74,7 @@ import {
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { t } from '@/src/i18n';
+import { priceWithShare, shareOf } from '@/src/features/subscriptions/split';
 import { cycleLabel } from '@/src/i18n/labels';
 
 type RouteParams = {
@@ -265,6 +267,7 @@ export default function SubscriptionEditorScreen() {
         endDate: form.billingCycle === 'One-Time' ? undefined : form.endToSave,
         trialStartedAt: form.trialStartToSave,
         trialEndsAt: form.isTrial ? form.startToSave : null,
+        split: form.split,
         status,
       };
     },
@@ -397,6 +400,7 @@ export default function SubscriptionEditorScreen() {
         paymentMethod: form.paymentMethod,
         reminderDays: form.reminderDays,
         reminderHour: form.reminderHour,
+        split: form.split,
         status: form.existing?.status ?? (form.existing?.isArchived ? 'Archived' : 'Active'),
         priceHistory,
         // Editing normally re-computes the reminder from scratch (snooze
@@ -584,6 +588,8 @@ export default function SubscriptionEditorScreen() {
               : (freshSub?.snoozedUntil ?? null),
           status: newStatus,
           priceHistory,
+          // A status-only change keeps the stored split (fresh read, not the snapshot).
+          split: shouldMerge ? form.split : (freshSub.split ?? null),
         };
 
         await persistEdit(
@@ -829,6 +835,31 @@ export default function SubscriptionEditorScreen() {
 
               {sectionsReady ? (
                 <>
+                  {/* Shared cost */}
+                  <SplitSection
+                    isSplit={form.isSplit}
+                    onToggle={form.setIsSplit}
+                    people={form.splitPeople}
+                    onPeopleChange={form.setSplitPeople}
+                    custom={form.splitCustom}
+                    onCustomChange={form.setSplitCustom}
+                    percentText={form.splitPercentText}
+                    onPercentChange={form.setSplitPercentText}
+                    preview={
+                      form.split && form.amount > 0
+                        ? t('split.preview', {
+                            share: formatMoney(
+                              form.amount * shareOf({ split: form.split }),
+                              form.currency
+                            ),
+                            total: formatMoney(form.amount, form.currency),
+                          })
+                        : null
+                    }
+                    error={form.splitError}
+                    disabled={isProcessing}
+                  />
+
                   {/* Free trial (recurring only) */}
                   {form.billingCycle !== 'One-Time' && (
                     <TrialSection
@@ -841,7 +872,15 @@ export default function SubscriptionEditorScreen() {
                       onSelectPreset={form.selectTrialPreset}
                       isPresetSelected={form.isTrialPresetSelected}
                       formatDate={formatDate}
-                      amountLabel={form.amount > 0 ? formatMoney(form.amount, form.currency) : null}
+                      amountLabel={
+                        form.amount > 0
+                          ? priceWithShare(
+                              form.amount,
+                              form.amount * shareOf({ split: form.split }),
+                              form.currency
+                            )
+                          : null
+                      }
                       trialHasEnded={form.trialHasEnded}
                       reminderDefaulted={form.trialReminderDefaulted}
                       trialError={form.trialError}

@@ -42,6 +42,17 @@ export type PriceHistoryEntry = {
   until: number;
 };
 
+/**
+ * A cost shared with other people. `amount` stays the full bill; totals
+ * count only your share (see shareOf).
+ */
+export type CostSplit = {
+  /** People sharing, you included (2–20). */
+  people: number;
+  /** Your custom share, a whole percent (1–99); null = an equal split. */
+  myPercent?: number | null;
+};
+
 export type PaymentMethod =
   | 'Credit Card'
   | 'Debit Card'
@@ -89,6 +100,8 @@ export type Subscription = {
   /** Previous prices, oldest first (see PriceHistoryEntry). Empty = never changed. */
   priceHistory?: PriceHistoryEntry[];
   paymentLogs?: PaymentLogs;
+  /** Shared with other people; null or absent = not shared. */
+  split?: CostSplit | null;
   /**
    * Epoch ms the user marked it cancelled ("I cancelled"). Cancelling sets
    * endDate to the last day of the paid period; this tells a cancellation
@@ -160,6 +173,11 @@ export type SubscriptionListItem = {
   billingCycle: BillingCycle;
   billingDay: number;
   notes?: string;
+  /** Your share of each charge: `amount` unless the cost is split. */
+  myAmount: number;
+  /** Set when the cost is shared (see shareOf). */
+  split: CostSplit | null;
+  /** Your share, per month (0 when no further charge is due). */
   monthlyEquivalent: number;
   nextBillingDateISO: string;
   nextBillingInDays: number;

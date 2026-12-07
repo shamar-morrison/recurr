@@ -115,5 +115,6 @@ const restore: Strings<typeof en> = {
   notEnoughSlots: 'No hay espacios suficientes. Selecciona menos filas.',
   interrupted: 'Restauración interrumpida.',
   invalidCsv: 'CSV no válido',
+  splitWithoutPeople: 'My Share % necesita Split People.',
 };
 export default restore;

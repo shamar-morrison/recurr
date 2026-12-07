@@ -73,6 +73,23 @@ describe('buildDigest', () => {
     });
   });
 
+  it('totals your share of split costs and names the full bill beside it', () => {
+    const digest = build([
+      sub({
+        id: 's',
+        serviceName: 'Spotify',
+        amount: 20,
+        startDate: localDate(2026, 1, 25),
+        split: { people: 4, myPercent: null },
+      }),
+    ]);
+    expect(digest).toMatchObject({
+      title: 'This week: 1 charge · $5.00',
+      body: 'Spotify Thu $20.00 (your share $5.00)',
+      total: 5,
+    });
+  });
+
   it('collapses a long list after four charges', () => {
     const many = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, i) =>
       sub({ id: name, serviceName: name, amount: 1, startDate: localDate(2026, 1, 22 + i) })

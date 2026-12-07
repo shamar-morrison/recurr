@@ -7,6 +7,7 @@ import {
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
 import { serviceKey } from '@/src/features/duplicates/duplicates';
+import { normalizeSplit } from '@/src/features/subscriptions/split';
 import { t } from '@/src/i18n';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
@@ -45,6 +46,7 @@ function comparable(s: Subscription, legacy: boolean) {
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
     originalTerm: day(displayPriorEnd(s)?.getTime()),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
+    split: normalizeSplit(s.split),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
     payments: Object.keys(s.paymentLogs ?? {}).length
       ? Object.entries(s.paymentLogs!)
@@ -95,10 +97,14 @@ export function previewBackup(
   const fileOwners = new Map<string, string | null>();
   const newCategories = new Map<string, string>();
   const entries = parsed.rows.map((row) => {
-    const original = comparable(row.sub, row.legacy),
-      signature = JSON.stringify(
-        row.sub.localOriginId ? [original, row.sub.localOriginId] : original
-      );
+    const original = comparable(row.sub, row.legacy);
+    // Unshared rows leave the split out, keeping the signature (and csv_sheet_
+    // id) they had before shared costs. Comparisons below still include it.
+    const { split: _split, ...unshared } = original;
+    const fingerprint = original.split ? original : unshared;
+    const signature = JSON.stringify(
+      row.sub.localOriginId ? [fingerprint, row.sub.localOriginId] : fingerprint
+    );
     let id = destinationId(row.sourceId);
     if (!id) {
       const n = occurrences.get(signature) ?? 0;

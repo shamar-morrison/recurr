@@ -3,6 +3,7 @@ import { chargesBetween } from '@/src/features/subscriptions/subscriptionsUtils'
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { convertCurrency } from '@/src/lib/currencyConversion';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { priceWithShare } from '@/src/features/subscriptions/split';
 import type { DigestSettings } from './digestSettings';
 import { appLocale, t } from '@/src/i18n';
 
@@ -61,7 +62,15 @@ export interface DigestContent {
 
 // No billing cycle repeats within a week, so each subscription has at most
 // one charge in a digest.
-type Item = { name: string; date: Date; amount: number; currency: string; trialEnd: boolean };
+type Item = {
+  name: string;
+  date: Date;
+  /** Your share; `fullAmount` is the bill. */
+  amount: number;
+  fullAmount: number;
+  currency: string;
+  trialEnd: boolean;
+};
 
 /**
  * The digest for the week after `fireAt`, or null for a week without charges.
@@ -90,6 +99,7 @@ export function buildDigest(
         name: sub.serviceName.trim(),
         date: c.date,
         amount: c.amount,
+        fullAmount: c.fullAmount,
         currency: c.currency,
         trialEnd: c.trialEnd,
       });
@@ -112,7 +122,7 @@ export function buildDigest(
     const line = {
       name: item.name,
       day: item.date.toLocaleDateString(appLocale(), { weekday: 'short' }),
-      price: formatMoney(item.amount, item.currency),
+      price: priceWithShare(item.fullAmount, item.amount, item.currency),
     };
     return item.trialEnd
       ? t('notifications.digestTrialLine', line)

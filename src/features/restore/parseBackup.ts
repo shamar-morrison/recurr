@@ -8,6 +8,12 @@ import {
 import { readCSV } from './csv';
 import { readPaymentLogs, paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { displacedPayment } from '@/src/features/subscriptions/subscriptionsUtils';
+import {
+  MAX_SPLIT_PEOPLE,
+  MAX_SPLIT_PERCENT,
+  MIN_SPLIT_PEOPLE,
+  MIN_SPLIT_PERCENT,
+} from '@/src/features/subscriptions/split';
 import { t } from '@/src/i18n';
 
 export type DateOrder = 'DMY' | 'MDY';
@@ -280,6 +286,18 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         ? (PAYMENT_METHODS.find((m) => m === method) ?? fail(t('restore.unknownMethod')))
         : undefined;
       if (!get('category') && versioned) fail(t('restore.categoryMissing'));
+      // Shared cost: a head count, and a custom share (blank = an equal split).
+      const people = get('split people'),
+        percent = get('my share %');
+      if (percent && !people) fail(t('restore.splitWithoutPeople'));
+      const split = people
+        ? {
+            people: integer(people, MIN_SPLIT_PEOPLE, MAX_SPLIT_PEOPLE, 'Split people'),
+            myPercent: percent
+              ? integer(percent, MIN_SPLIT_PERCENT, MAX_SPLIT_PERCENT, 'My share %')
+              : null,
+          }
+        : undefined;
       const sub: Subscription = {
         id: sourceId,
         localOriginId,
@@ -309,6 +327,7 @@ export function parseBackup(text: string, order?: DateOrder): ParsedBackup {
         priceHistory,
         paymentLogs,
         billingGaps,
+        split,
         paymentMethod,
         notes: raw.get('notes') || undefined,
         reminderDays: get('reminder days')

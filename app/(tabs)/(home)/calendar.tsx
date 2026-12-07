@@ -368,15 +368,22 @@ function ChargeRow({
           </Text>
         </View>
       </View>
-      <Text
-        style={[
-          styles.chargeAmount,
-          { color: skipped ? colors.secondaryText : colors.text },
-          skipped && styles.struck,
-        ]}
-      >
-        {formatMoney(charge.amount, charge.currency)}
-      </Text>
+      <View style={styles.chargeAmounts}>
+        <Text
+          style={[
+            styles.chargeAmount,
+            { color: skipped ? colors.secondaryText : colors.text },
+            skipped && styles.struck,
+          ]}
+        >
+          {formatMoney(charge.amount, charge.currency)}
+        </Text>
+        {charge.fullAmount !== charge.amount && (
+          <Text style={[styles.chargeStatus, { color: colors.secondaryText }]}>
+            {t('split.fullBill', { amount: formatMoney(charge.fullAmount, charge.currency) })}
+          </Text>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -448,6 +455,10 @@ const styles = StyleSheet.create({
   chargeName: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.semiBold },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   chargeStatus: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium },
+  chargeAmounts: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
   chargeAmount: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.bold },
   struck: { textDecorationLine: 'line-through' },
 });

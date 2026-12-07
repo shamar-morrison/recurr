@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 
 import { DateFormatId, formatDate as formatDateBase } from '@/src/constants/dateFormats';
 import { Subscription } from '@/src/features/subscriptions/types';
+import { normalizeSplit, shareOf } from '@/src/features/subscriptions/split';
 import {
   displayTrialStart,
   displayEndDay,
@@ -48,6 +49,9 @@ function escapeCSV(value: string | number | boolean | null | undefined): string 
   return str;
 }
 
+/** Your share of the bill to the cent, the same in the CSV and the Markdown report. */
+const myShareRounded = (sub: Subscription) => Math.round(sub.amount * shareOf(sub) * 100) / 100;
+
 /**
  * CSV column headers
  */
@@ -73,6 +77,10 @@ export const CSV_HEADERS = [
   'Trial Ends',
   'Price History',
   'Cancelled At',
+  // Shared costs: head count, custom share (blank = equal) and your share of the bill.
+  'Split People',
+  'My Share %',
+  'My Share',
 ];
 
 /**
@@ -110,6 +118,7 @@ export function generateCSV(
 
   // Data rows
   for (const sub of subscriptions) {
+    const split = normalizeSplit(sub.split);
     const row = [
       escapeCSV(sub.id),
       escapeCSV(sub.serviceName),
@@ -156,6 +165,9 @@ export function generateCSV(
           ? instant(sub.cancelledAt)
           : formatTimestamp(sub.cancelledAt ?? undefined, dateFormat)
       ),
+      escapeCSV(split?.people ?? ''),
+      escapeCSV(split?.myPercent ?? ''),
+      escapeCSV(split ? myShareRounded(sub) : ''),
       ...(backup
         ? [
             withLogs ? 3 : 2,
@@ -206,6 +218,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
     t('exportReport.billingDay'),
     t('exportReport.paymentMethod'),
     t('exportReport.trialEnds'),
+    t('split.share'),
   ];
   lines.push(`| ${columns.join(' | ')} |`);
   lines.push(`|${columns.map((c) => '-'.repeat(c.length + 2)).join('|')}|`);
@@ -213,6 +226,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
   // Table rows
   for (const sub of subscriptions) {
     const amount = `${sub.currency} ${sub.amount.toFixed(2)}`;
+    const split = normalizeSplit(sub.split);
     // Escape pipe characters to prevent table formatting issues
     const escapeCell = (val: string | number) => String(val).replace(/\|/g, '\\|');
     const row = [
@@ -223,6 +237,13 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
       escapeCell(sub.billingDay),
       escapeCell(sub.paymentMethod ? paymentMethodLabel(sub.paymentMethod) : '-'),
       escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString(appLocale()) : '-'),
+      escapeCell(
+        split
+          ? `${sub.currency} ${myShareRounded(sub).toFixed(2)} (${t('split.splitWays', {
+              count: split.people,
+            })})`
+          : '-'
+      ),
     ];
     lines.push(`| ${row.join(' | ')} |`);
   }

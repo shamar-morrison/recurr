@@ -296,3 +296,15 @@ it('takes schedules and logs from the committed transaction, not a stale cache',
   });
   expect((await getSubscription(local.userId, local.id))?.paymentLogs).toEqual({});
 });
+
+it('writes the split on a metadata edit and clears it when turned off', async () => {
+  const local = makeSubscription({ id: 'shared', startDate: localDate(2024, 1, 1), billingDay: 1 });
+  const key = 'users/user-1/subscriptions/shared';
+  await AsyncStorage.setItem('subscriptions:v1:user-1', JSON.stringify([local]));
+  mockRecords.set(key, local);
+  mockOnline = true;
+  await upsertSubscription(local.userId, { ...local, split: { people: 3, myPercent: null } });
+  expect(mockRecords.get(key)?.split).toEqual({ people: 3, myPercent: null });
+  await upsertSubscription(local.userId, { ...local, split: null });
+  expect(mockRecords.get(key)?.split).toBeNull();
+});

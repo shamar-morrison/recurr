@@ -13,7 +13,13 @@ jest.mock('@/src/features/attachments/components/AttachmentsPanel', () => {
     ),
   };
 });
-const item = { date: new Date(2024, 2, 31), currency: 'USD', amount: 12, isPast: true };
+const item = {
+  date: new Date(2024, 2, 31),
+  currency: 'USD',
+  amount: 12,
+  myAmount: 12,
+  isPast: true,
+};
 it('records a free renewal as paid and leaves the editor open on a failed save', async () => {
   const onSave = jest
       .fn()
