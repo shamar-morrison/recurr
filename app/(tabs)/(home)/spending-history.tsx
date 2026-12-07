@@ -1,345 +1,226 @@
-import { router, Stack } from 'expo-router';
-import { AlertCircleIcon, ArrowLeft01Icon } from '@hugeicons/core-free-icons';
-import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
+import { router } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CategoryBreakdownChart } from '@/src/components/charts/CategoryBreakdownChart';
-import { SpendingBarChart } from '@/src/components/charts/SpendingBarChart';
-import { SpendingTrendChart } from '@/src/components/charts/SpendingTrendChart';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { useAuth } from '@/src/features/auth/AuthProvider';
+import { BySubscription, ByCategory } from '@/src/features/spendingHistory/Breakdowns';
+import { type HistoryRange, spendingHistory } from '@/src/features/spendingHistory/history';
+import { MonthChart } from '@/src/features/spendingHistory/MonthChart';
+import { MonthDetail } from '@/src/features/spendingHistory/MonthDetail';
+import { SummaryCard } from '@/src/features/spendingHistory/SummaryCard';
+import { WhatChanged } from '@/src/features/spendingHistory/WhatChanged';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { useSubscriptionsQuery } from '@/src/features/subscriptions/subscriptionsHooks';
-import { formatMoney } from '@/src/utils/formatMoney';
+import type { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { useDayKey } from '@/src/hooks/useDayKey';
-import {
-  calculateSpendingByCategory,
-  calculateSpendingByMonth,
-  DateRangeType,
-  detectMixedCurrencies,
-  getDateRange,
-} from '@/src/utils/spendingCalculations';
 import { t } from '@/src/i18n';
+import { categoryLabel } from '@/src/i18n/labels';
 
-const DATE_RANGE_OPTIONS: { value: DateRangeType; label: () => string }[] = [
+const RANGES: { value: HistoryRange; label: () => string }[] = [
   { value: '6months', label: () => t('spendingHistory.range6Months') },
-  { value: 'ytd', label: () => t('spendingHistory.rangeYtd') },
+  { value: '12months', label: () => t('spendingHistory.range12Months') },
   { value: 'year', label: () => t('spendingHistory.rangeYear') },
-  { value: 'alltime', label: () => t('spendingHistory.rangeAll') },
+  { value: 'all', label: () => t('spendingHistory.rangeAll') },
 ];
-
-// Extracted outside component to avoid recreating on every render
-const HeaderBackButton = React.memo(function HeaderBackButton({
-  backgroundColor,
-  iconColor,
-}: {
-  backgroundColor: string;
-  iconColor: string;
-}) {
-  return (
-    <Pressable
-      onPress={() => router.back()}
-      style={[styles.headerButton, { backgroundColor }]}
-      testID="spendingHistoryBack"
-    >
-      <AppIcon icon={ArrowLeft01Icon} color={iconColor} size={22} />
-    </Pressable>
-  );
-});
 
 export default function SpendingHistoryScreen() {
   const { colors } = useTheme();
+  const { settings } = useAuth();
+  const currency = settings.currency ?? 'USD';
   const { customCategories } = useCategories();
-
-  const [selectedRange, setSelectedRange] = useState<DateRangeType>('6months');
-  const [includePaused, setIncludePaused] = useState(false);
-
   const { data: subscriptions, isLoading } = useSubscriptionsQuery();
-
   const today = useDayKey();
-  const dateRange = useMemo(
-    () => getDateRange(selectedRange, new Date(today)),
-    [selectedRange, today]
-  );
 
-  const currencyInfo = useMemo(() => {
-    if (!subscriptions)
-      return { hasMixedCurrencies: false, currencies: [], primaryCurrency: 'USD' };
-    return detectMixedCurrencies(subscriptions);
-  }, [subscriptions]);
+  const [range, setRange] = useState<HistoryRange>('6months');
+  const [category, setCategory] = useState<string | null>(null);
+  // The month picked on the chart; this month until one is, or if it isn't in the range.
+  const [picked, setPicked] = useState<{ year: number; month: number } | null>(null);
 
-  const monthlyData = useMemo(() => {
-    if (!subscriptions) return [];
-    return calculateSpendingByMonth(subscriptions, dateRange.startDate, dateRange.endDate, {
-      includePaused,
-    });
-  }, [subscriptions, dateRange, includePaused]);
-
-  const categoryData = useMemo(() => {
-    if (!subscriptions) return [];
-    return calculateSpendingByCategory(subscriptions, dateRange.startDate, dateRange.endDate, {
-      includePaused,
-      customCategories,
-    });
-  }, [subscriptions, dateRange, includePaused, customCategories]);
-
-  const totalSpending = useMemo(() => {
-    if (!monthlyData || monthlyData.length === 0) return 0;
-    return monthlyData.reduce((sum, month) => sum + month.amount, 0);
-  }, [monthlyData]);
-
-  const headerLeft = useMemo(
+  const history = useMemo(
     () =>
-      function SpendingHeaderLeft() {
-        return (
-          <HeaderBackButton backgroundColor={colors.tertiaryBackground} iconColor={colors.text} />
-        );
-      },
-    [colors.tertiaryBackground, colors.text]
+      spendingHistory(subscriptions ?? [], range, currency, {
+        category,
+        now: new Date(today),
+      }),
+    [subscriptions, range, currency, category, today]
+  );
+  const found = history.months.findIndex(
+    (m) => m.year === picked?.year && m.month === picked.month
+  );
+  const selected = found >= 0 ? found : history.months.length - 1;
+
+  const open = useCallback((id: string) => {
+    router.push({ pathname: '/(tabs)/(home)/subscription-details', params: { id } });
+  }, []);
+  const colorOf = useCallback(
+    (name: string) => customCategories.find((c) => c.name === name)?.color,
+    [customCategories]
   );
 
   if (isLoading) {
     return (
-      <>
-        <Stack.Screen options={{ title: t('spendingHistory.title'), headerLeft }} />
-        <View style={[styles.centered, { backgroundColor: colors.background }]}>
-          <ActivityIndicator color={colors.tint} size="large" />
-          <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
-            {t('spendingHistory.calculating')}
-          </Text>
-        </View>
-      </>
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.tint} size="large" />
+        <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
+          {t('spendingHistory.calculating')}
+        </Text>
+      </View>
     );
   }
 
-  const hasData = subscriptions && subscriptions.length > 0;
+  const hasSubscriptions = (subscriptions?.length ?? 0) > 0;
+  const month = history.months[selected];
 
   return (
-    <>
-      <Stack.Screen options={{ title: t('spendingHistory.title'), headerLeft }} />
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        edges={['bottom']}
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['bottom']}
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        testID="spendingHistoryScroll"
       >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          testID="spendingHistoryScroll"
+        <View
+          style={[styles.ranges, { backgroundColor: colors.card }]}
+          accessibilityRole="tablist"
+          accessibilityLabel={t('spendingHistory.rangeA11y')}
         >
-          {/* Total Spending Hero */}
-          <View
-            style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
-          >
-            <Text style={styles.heroLabel}>{t('spendingHistory.total')}</Text>
-            <Text style={styles.heroValue}>
-              {formatMoney(totalSpending, currencyInfo.primaryCurrency)}
-            </Text>
-            <Text style={styles.heroPeriod}>{dateRange.label}</Text>
-          </View>
-
-          {/* Mixed Currency Warning */}
-          {currencyInfo.hasMixedCurrencies && (
-            <View style={[styles.warningBanner, { backgroundColor: colors.negativeBackground }]}>
-              <AppIcon icon={AlertCircleIcon} color={colors.warning} size={20} />
-              <Text style={[styles.warningText, { color: colors.text }]}>
-                {t('spendingHistory.mixedCurrencies', {
-                  currencies: currencyInfo.currencies.join(', '),
-                  currency: currencyInfo.primaryCurrency,
-                })}
-              </Text>
-            </View>
-          )}
-
-          {/* Date Range Selector */}
-          <View style={[styles.rangeSelector, { backgroundColor: colors.card }]}>
-            {DATE_RANGE_OPTIONS.map((option) => (
+          {RANGES.map((option) => {
+            const on = range === option.value;
+            return (
               <Pressable
                 key={option.value}
-                onPress={() => setSelectedRange(option.value)}
-                style={[
-                  styles.rangeOption,
-                  selectedRange === option.value && {
-                    backgroundColor: colors.primary,
-                  },
-                ]}
+                onPress={() => setRange(option.value)}
+                style={[styles.range, on && { backgroundColor: colors.primary }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
                 testID={`range_${option.value}`}
               >
                 <Text
                   style={[
-                    styles.rangeOptionText,
-                    {
-                      color: selectedRange === option.value ? '#fff' : colors.secondaryText,
-                    },
+                    styles.rangeText,
+                    { color: on ? colors.onPrimary : colors.secondaryText },
                   ]}
                 >
                   {option.label()}
                 </Text>
               </Pressable>
-            ))}
-          </View>
+            );
+          })}
+        </View>
 
-          {/* Include Paused Toggle */}
-          <View style={[styles.toggleRow, { backgroundColor: colors.card }]}>
-            <Text style={[styles.toggleLabel, { color: colors.text }]}>
-              {t('spendingHistory.includePaused')}
+        {!hasSubscriptions ? (
+          <View style={[styles.empty, { backgroundColor: colors.card }]}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              {t('spendingHistory.emptyTitle')}
             </Text>
-            <Switch
-              value={includePaused}
-              onValueChange={setIncludePaused}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#fff"
-              testID="includePausedToggle"
-            />
+            <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
+              {t('spendingHistory.emptyHint')}
+            </Text>
           </View>
+        ) : (
+          <>
+            {category !== null && (
+              <Pressable
+                onPress={() => setCategory(null)}
+                style={[styles.filter, { backgroundColor: colors.selectedBackground }]}
+                accessibilityRole="button"
+                accessibilityHint={t('spendingHistory.clearFilter')}
+                testID="historyFilter"
+              >
+                <Text style={[styles.filterText, { color: colors.text }]}>
+                  {t('spendingHistory.filtering', {
+                    category: categoryLabel(category as SubscriptionCategory),
+                  })}
+                </Text>
+                <AppIcon icon={Cancel01Icon} color={colors.text} size={16} />
+              </Pressable>
+            )}
 
-          {!hasData ? (
-            <View style={[styles.emptyState, { backgroundColor: colors.card }]}>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                {t('spendingHistory.emptyTitle')}
+            <SummaryCard history={history} range={range} currency={currency} />
+
+            {history.total === 0 && history.months.every((m) => m.charges.length === 0) ? (
+              <Text
+                style={[styles.nothing, { color: colors.secondaryText }]}
+                testID="historyNothing"
+              >
+                {t('spendingHistory.nothingInPeriod')}
               </Text>
-              <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
-                {t('spendingHistory.emptyHint')}
-              </Text>
-            </View>
-          ) : (
-            <>
-              {/* Spending Trend Chart */}
-              <SpendingTrendChart data={monthlyData} currency={currencyInfo.primaryCurrency} />
+            ) : (
+              <>
+                <MonthChart
+                  months={history.months}
+                  average={history.average}
+                  selected={selected}
+                  onSelect={(index) => {
+                    const { year, month: m } = history.months[index];
+                    setPicked({ year, month: m });
+                  }}
+                  currency={currency}
+                />
+                {month && <MonthDetail month={month} currency={currency} onOpen={open} />}
+                <BySubscription rows={history.bySubscription} currency={currency} onOpen={open} />
+              </>
+            )}
 
-              {/* Monthly Bar Chart */}
-              <SpendingBarChart data={monthlyData} currency={currencyInfo.primaryCurrency} />
-
-              {/* Category Breakdown */}
-              <CategoryBreakdownChart data={categoryData} currency={currencyInfo.primaryCurrency} />
-            </>
-          )}
-
-          <View style={styles.footerSpace} />
-        </ScrollView>
-      </SafeAreaView>
-    </>
+            <ByCategory
+              rows={history.byCategory}
+              selected={category}
+              onSelect={setCategory}
+              currency={currency}
+              colorOf={colorOf}
+            />
+            <WhatChanged events={history.events} onOpen={open} />
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: SPACING.lg,
-    gap: SPACING.lg,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.md,
-  },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.medium,
-  },
-  hero: {
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.xxl,
-    alignItems: 'center',
-    gap: SPACING.xs,
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-  },
-  heroLabel: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  heroValue: {
-    color: '#fff',
-    fontSize: 36,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -1,
-  },
-  heroPeriod: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: FONT_SIZE.sm,
-    fontFamily: FONT_FAMILY.medium,
-  },
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.md,
-    padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.surface,
-  },
-  warningText: {
-    flex: 1,
-    fontSize: FONT_SIZE.sm,
-    fontFamily: FONT_FAMILY.medium,
-    lineHeight: 20,
-  },
-  rangeSelector: {
+  container: { flex: 1 },
+  content: { padding: SPACING.lg, paddingBottom: SPACING.xxxl, gap: SPACING.lg },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.md },
+  loadingText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.medium },
+  ranges: {
     flexDirection: 'row',
     borderRadius: BORDER_RADIUS.control,
     padding: SPACING.xs,
+    gap: SPACING.xs,
   },
-  rangeOption: {
+  range: {
     flex: 1,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+    borderRadius: BORDER_RADIUS.control,
     alignItems: 'center',
-    paddingVertical: SPACING.md,
-    borderRadius: BORDER_RADIUS.compact,
+    justifyContent: 'center',
   },
-  rangeOptionText: {
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.bold,
-  },
-  toggleRow: {
+  rangeText: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.semiBold, textAlign: 'center' },
+  filter: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: SPACING.lg,
-    borderRadius: BORDER_RADIUS.surface,
+    gap: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: BORDER_RADIUS.round,
   },
-  toggleLabel: {
-    flex: 1,
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-  },
-  emptyState: {
+  filterText: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.semiBold },
+  nothing: { textAlign: 'center', fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.medium },
+  empty: {
     borderRadius: BORDER_RADIUS.surface,
     padding: SPACING.xxl,
     alignItems: 'center',
     gap: SPACING.sm,
   },
-  emptyTitle: {
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.bold,
-  },
-  emptyText: {
-    fontSize: FONT_SIZE.md,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  footerSpace: {
-    height: SPACING.xl,
-  },
+  emptyTitle: { fontSize: FONT_SIZE.xl, fontFamily: FONT_FAMILY.bold },
+  emptyText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.medium, textAlign: 'center' },
 });

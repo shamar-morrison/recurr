@@ -1,6 +1,6 @@
-import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getCategoryColors } from '@/constants/colors';
@@ -16,6 +16,9 @@ import {
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { monthlySplitSavings } from '@/src/features/subscriptions/split';
 import { describeBudget } from '@/src/features/budgets/BudgetMeter';
+import { SpendingSummaryCard } from '@/src/features/insights/SpendingSummaryCard';
+import { spendingSummary } from '@/src/features/insights/spendingSummary';
+import { paidBetween } from '@/src/features/spendingHistory/history';
 import {
   BudgetLine,
   budgetStatus,
@@ -25,10 +28,6 @@ import {
 } from '@/src/features/budgets/budgets';
 import { savingsSinceCancellation } from '@/src/features/subscriptions/cancellation';
 import { convertCurrency } from '@/src/lib/currencyConversion';
-import {
-  calculateSpendingByCategory,
-  calculateTotalSpending,
-} from '@/src/utils/spendingCalculations';
 import {
   ArrowDown01Icon,
   ArrowRight01Icon,
@@ -44,6 +43,7 @@ import {
 
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { appLocale, t } from '@/src/i18n';
 
 const INITIAL_CATEGORIES_SHOWN = 5;
@@ -170,22 +170,14 @@ export default function InsightsScreen() {
   const { customCategories } = useCategories();
   const currency = settings.currency ?? 'USD';
 
-  // Trailing 12-month window (inclusive of today, exclusive of the same
-  // date last year — exactly 12 months, not 12 months + 1 day). Every figure
-  // on this screen derives from the payment schedule regenerated from each
-  // subscription (converted to the user's currency) — not from billing-cycle
-  // estimates — so hero totals and the breakdown always agree. Each payment
-  // uses the price in effect on its date (priceAt / priceHistory), so a
-  // recorded price change keeps earlier months at the old price; a "fix a
-  // mistake" edit or a billing-cycle change still restates past months.
-  const [dayKey, setDayKey] = useState(() => startOfToday());
-  // Tabs stay mounted, so recompute the window when the screen regains focus
-  // (midnight rollover / background-across-days would otherwise show stale).
-  useFocusEffect(
-    useCallback(() => {
-      setDayKey(startOfToday());
-    }, [])
-  );
+  // Costs and categories are what the subscriptions cost from today on (see
+  // spendingSummary), so the card and the By category list always agree.
+  // "Paid in the last 12 months" is the one look back: the trailing 12-month
+  // window (inclusive of today, exclusive of the same date last year),
+  // counted like Spending History (paidBetween): logged payments on the day
+  // paid, estimates for the rest, each at the price in effect then.
+  // Tabs stay mounted: moves on at midnight, on focus and back from the background.
+  const dayKey = useDayKey();
   const range = useMemo(() => {
     const endDate = new Date(dayKey);
     endDate.setHours(23, 59, 59, 999);
@@ -196,23 +188,25 @@ export default function InsightsScreen() {
     return { startDate, endDate };
   }, [dayKey]);
 
+  // dayKey moves "today" on.
+  const summary = useMemo(
+    () => spendingSummary(subs, currency, new Date(dayKey)),
+    [subs, currency, dayKey]
+  );
+
   const insights = useMemo(() => {
-    const yearlyTotal = calculateTotalSpending(subs, range.startDate, range.endDate, {
-      primaryCurrency: currency,
-    });
-    const monthlyTotal = yearlyTotal / 12;
+    const paidLast12Months = paidBetween(
+      subs,
+      range.startDate,
+      range.endDate,
+      currency,
+      new Date(dayKey)
+    );
 
-    const spendingByCategory = calculateSpendingByCategory(subs, range.startDate, range.endDate, {
-      customCategories,
-      primaryCurrency: currency,
-    });
-
-    const categoryRows: CategoryRow[] = spendingByCategory.map((c) => ({
-      category: c.category,
-      // Displayed as monthly averages so rows sum to the Monthly hero;
-      // ratios (and hence percentages) are identical to the yearly figures.
-      monthlyTotal: c.amount / 12,
-      customColor: c.customColor,
+    const categoryRows: CategoryRow[] = summary.byCategory.map((c) => ({
+      category: c.category as SubscriptionCategory,
+      monthlyTotal: c.monthly,
+      customColor: customCategories.find((custom) => custom.name === c.category)?.color,
     }));
 
     // Include custom categories even if they have no subscriptions
@@ -272,8 +266,7 @@ export default function InsightsScreen() {
     const savedBySplitting = monthlySplitSavings(items, currency);
 
     return {
-      monthlyTotal,
-      yearlyTotal,
+      paidLast12Months,
       savedByCancelling,
       savedBySplitting,
       categoryRows,
@@ -281,7 +274,17 @@ export default function InsightsScreen() {
       upcoming,
       next7Days,
     };
-  }, [items, subs, range, customCategories, currency, isPremium, budgets.categories]);
+  }, [
+    items,
+    subs,
+    range,
+    dayKey,
+    summary,
+    customCategories,
+    currency,
+    isPremium,
+    budgets.categories,
+  ]);
 
   return (
     <SafeAreaView
@@ -298,42 +301,12 @@ export default function InsightsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} testID="insightsScroll">
-        <View
-          style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
-        >
-          <View style={styles.heroTop}>
-            <View style={styles.heroTitleRow}>
-              <Text style={styles.heroTitle}>{t('insights.spending')}</Text>
-              {isPremium ? (
-                <View style={styles.premiumPill} testID="insightsPremiumPill">
-                  <AppIcon icon={CrownIcon} color="#fff" size={14} />
-                  <Text style={styles.premiumPillText}>{t('insights.premium')}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={styles.heroSubtitle}>{t('insights.includesEstimates')}</Text>
-          </View>
-
-          {subscriptionsQuery.isLoading ? (
-            <View style={styles.loadingRow} testID="insightsLoading">
-              <ActivityIndicator color={colors.tint} />
-              <Text style={styles.loadingText}>{t('insights.calculating')}</Text>
-            </View>
-          ) : (
-            <View style={styles.totals}>
-              <View style={styles.totalCard} testID="insightsMonthlyTotal">
-                <Text style={styles.totalLabel}>{t('insights.monthly')}</Text>
-                <Text style={styles.totalValue}>
-                  {formatMoney(insights.monthlyTotal, currency)}
-                </Text>
-              </View>
-              <View style={styles.totalCard} testID="insightsYearlyTotal">
-                <Text style={styles.totalLabel}>{t('insights.yearly')}</Text>
-                <Text style={styles.totalValue}>{formatMoney(insights.yearlyTotal, currency)}</Text>
-              </View>
-            </View>
-          )}
-        </View>
+        <SpendingSummaryCard
+          summary={summary}
+          paidLast12Months={insights.paidLast12Months}
+          currency={currency}
+          loading={subscriptionsQuery.isLoading}
+        />
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
@@ -463,7 +436,7 @@ export default function InsightsScreen() {
 
         <CategoryBreakdownCard
           categoryRows={insights.categoryRows}
-          monthlyTotal={insights.monthlyTotal}
+          monthlyTotal={summary.monthly}
           currency={currency}
           colors={colors}
           formatMoney={formatMoney}
@@ -529,12 +502,6 @@ function formatMoney(amount: number, currency: string): string {
   }
 }
 
-function startOfToday(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
 function formatShortDate(iso: string): string {
   try {
     const d = new Date(iso);
@@ -570,87 +537,6 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     paddingBottom: 28,
     gap: SPACING.lg,
-  },
-  hero: {
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.xxl,
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-    gap: SPACING.lg,
-  },
-  heroTop: {
-    gap: SPACING.sm,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-  },
-  heroTitle: {
-    color: '#fff',
-    fontSize: FONT_SIZE.xl,
-    fontFamily: FONT_FAMILY.semiBold,
-    letterSpacing: -0.1,
-    opacity: 0.9,
-  },
-  heroSubtitle: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    lineHeight: 20,
-    opacity: 0.8,
-    maxWidth: 320,
-  },
-  premiumPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: BORDER_RADIUS.compact,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
-  },
-  premiumPillText: {
-    color: '#fff',
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: FONT_SIZE.sm,
-    letterSpacing: 0.4,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: SPACING.sm,
-  },
-  loadingText: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-  },
-  totals: {
-    gap: SPACING.md,
-  },
-  totalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.lg,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  totalLabel: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-    opacity: 0.9,
-  },
-  totalValue: {
-    color: '#fff',
-    fontSize: FONT_SIZE.xl,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.3,
   },
   card: {
     borderRadius: BORDER_RADIUS.surface,

@@ -7,7 +7,6 @@ import authErrors from './authErrors';
 import budgets from './budgets';
 import calendar from './calendar';
 import categories from './categories';
-import charts from './charts';
 import common from './common';
 import details from './details';
 import digest from './digest';
@@ -47,7 +46,6 @@ const es: Strings<Translation> = {
   budgets,
   calendar,
   categories,
-  charts,
   common,
   details,
   digest,

@@ -8,7 +8,6 @@ const spending: Strings<typeof en> = {
   nothingMore: 'No queda nada por pagar este mes',
   stillToCome: 'Faltan {{amount}}',
   activeThisMonth: 'Suscripciones activas este mes',
-  hint: 'Toca para ver tu tendencia',
   trend: 'Tendencia de gasto',
   showThisMonth: 'Ver este mes',
   showTrend: 'Ver tendencia de gasto',

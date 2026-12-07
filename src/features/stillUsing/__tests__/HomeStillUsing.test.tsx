@@ -5,6 +5,7 @@ import React from 'react';
 
 import SubscriptionsScreen from '@/app/(tabs)/(home)/subscriptions';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
+import { LEAVE_MS } from '../StillUsingCard';
 import { loadAnswers } from '../stillUsing';
 
 jest.mock('expo-router', () => {
@@ -72,6 +73,8 @@ beforeEach(async () => {
 });
 afterEach(() => jest.useRealTimers());
 
+const finishTap = () => act(async () => jest.advanceTimersByTime(LEAVE_MS));
+
 async function renderHome() {
   await render(<SubscriptionsScreen />);
   await act(async () => {});
@@ -81,13 +84,27 @@ it('asks on the home screen, and the question goes once answered', async () => {
   await renderHome();
   expect(screen.getByText('Still using Netflix?')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('stillUsingKeep'));
+  await finishTap();
   expect(screen.queryByTestId('stillUsingCard')).toBeNull();
   expect((await loadAnswers('u')).m.answer).toBe('keep');
+});
+
+it.each([
+  ['stillUsingLater', 'later'],
+  ['stillUsingKeep', 'keep'],
+] as const)('stays on the home screen after %s', async (button, answer) => {
+  await renderHome();
+  await fireEvent.press(screen.getByTestId(button));
+  await finishTap();
+  expect((await loadAnswers('u')).m.answer).toBe(answer);
+  expect(router.push).not.toHaveBeenCalled();
+  expect(screen.getByTestId('subscriptionsHomeScreen')).toBeTruthy();
 });
 
 it('opens the subscription to cancel it when it isn’t used anymore', async () => {
   await renderHome();
   await fireEvent.press(screen.getByTestId('stillUsingNo'));
+  await finishTap();
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(tabs)/(home)/subscription-details',
     params: { id: 'm' },
