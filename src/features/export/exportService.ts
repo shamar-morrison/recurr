@@ -1,4 +1,4 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { DateFormatId, formatDate as formatDateBase } from '@/src/constants/dateFormats';
@@ -256,6 +256,22 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
 
 export type ExportFormat = 'csv' | 'markdown';
 
+const exportFolder = () => new Directory(Paths.cache, 'exports');
+
+/**
+ * Removes earlier export files. Called before each export (an export can't be
+ * deleted right after sharing: on Android the receiving app may read it after
+ * the share sheet has closed) and on sign-out (they hold this account's data).
+ */
+export function clearExportCache(): void {
+  try {
+    const folder = exportFolder();
+    if (folder.exists) folder.delete();
+  } catch {
+    // Nothing more to do: the system clears the cache in time.
+  }
+}
+
 /**
  * Exports subscription data to a file and opens the share sheet
  */
@@ -279,26 +295,21 @@ export async function exportData(
   const timestamp = new Date().toISOString().split('T')[0];
   const fileName = `subscriptions_${timestamp}.${extension}`;
 
-  // Write to cache directory using new File API
-  const file = new File(Paths.cache, fileName);
-  await file.write(content);
-
-  // Check if sharing is available
-  const isAvailable = await Sharing.isAvailableAsync();
-  if (!isAvailable) {
+  if (!(await Sharing.isAvailableAsync())) {
     throw new Error(t('common.sharingUnavailable'));
   }
 
-  // Open share sheet
+  // Only the latest export is kept. It stays after sharing: the receiving app
+  // may still be reading it (see clearExportCache).
+  clearExportCache();
+  const folder = exportFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  const file = new File(folder, fileName);
+  file.create({ overwrite: true });
+  file.write(content);
+
   await Sharing.shareAsync(file.uri, {
     mimeType: format === 'csv' ? 'text/csv' : 'text/markdown',
     dialogTitle: t('exportReport.dialogTitle'),
   });
-
-  // Clean up temp file after sharing
-  try {
-    await file.delete();
-  } catch {
-    // Ignore cleanup errors - OS will eventually clear cache
-  }
 }
