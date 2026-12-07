@@ -29,7 +29,7 @@ import {
 } from '@/src/features/stillUsing/useStillUsing';
 import { accountDeletionService } from '@/src/features/auth/accountDeletionService';
 import { clearLocalAccountData } from '@/src/features/auth/clearLocalAccountData';
-import { exportData, ExportFormat } from '@/src/features/export/exportService';
+import { exportData, ExportFormat, exportSession } from '@/src/features/export/exportService';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { consumePurchaseForTesting } from '@/src/features/monetization/iapService';
 import { listForBackup } from '@/src/features/subscriptions/subscriptionsRepo';
@@ -444,6 +444,8 @@ export default function SettingsScreen() {
 
   const performExport = async (format: ExportFormat, includeArchived: boolean) => {
     if (!user) return;
+    // Signing out while this runs cancels it (see clearExportCache).
+    const started = exportSession();
     try {
       const subscriptions = await listForBackup(user.uid);
       if (!subscriptions || subscriptions.length === 0) {
@@ -461,7 +463,7 @@ export default function SettingsScreen() {
         return;
       }
 
-      await exportData(subscriptions, format, includeArchived, settings.dateFormat);
+      await exportData(subscriptions, format, includeArchived, settings.dateFormat, started);
     } catch (error) {
       console.error('Export failed:', error);
       Alert.alert(t('settings.exportFailed'), t('settings.exportFailedBody'));
