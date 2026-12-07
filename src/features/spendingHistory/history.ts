@@ -105,20 +105,34 @@ export function historyPeriod(range: HistoryRange, subs: Subscription[], now: Da
         from: new Date(to.getFullYear(), 0, 1),
         previous: { from: new Date(to.getFullYear() - 1, 0, 1), to: shiftMonths(to, -12) },
       };
-    case 'all': {
-      const { first } = calendarBounds(subs, now);
-      return { to, from: new Date(first.year, first.month, 1), previous: null };
-    }
+    case 'all':
+      return { to, from: firstMonth(subs, now), previous: null };
   }
 }
-
-/** How far a logged payment's paid day may sit from its due day and still be found. */
-const PAID_DAY_REACH = 62;
 
 /** "2026-04-02" as a local date, or null if it isn't one. */
 function parseDay(day: string | undefined): Date | null {
   const m = day && /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+/** Each logged payment's due day and the day it was paid. */
+function paidLogs(sub: Subscription) {
+  return Object.entries(sub.paymentLogs ?? {}).flatMap(([day, log]) => {
+    const due = parseDay(day);
+    const paid = log.status === 'paid' ? parseDay(log.paidOn) : null;
+    return due && paid ? [{ due, paid }] : [];
+  });
+}
+
+/** The 1st of the month of the first charge, or of the first logged payment if earlier. */
+function firstMonth(subs: Subscription[], now: Date): Date {
+  const { first } = calendarBounds(subs, now);
+  let start = new Date(first.year, first.month, 1);
+  for (const sub of subs)
+    for (const { paid } of paidLogs(sub))
+      if (paid < start) start = new Date(paid.getFullYear(), paid.getMonth(), 1);
+  return start;
 }
 
 /**
@@ -128,10 +142,16 @@ function parseDay(day: string | undefined): Date | null {
 function chargesIn(subs: Subscription[], from: Date, to: Date, currency: string, now: Date) {
   const lo = startOfDay(from).getTime();
   const hi = startOfDay(to).getTime();
-  const reachFrom = new Date(lo - PAID_DAY_REACH * 86_400_000);
-  const reachTo = new Date(hi + PAID_DAY_REACH * 86_400_000);
   const out: HistoryCharge[] = [];
-  for (const sub of subs)
+  for (const sub of subs) {
+    // Reach the due days of payments made in the range, however late or early.
+    let reachFrom = new Date(lo);
+    let reachTo = new Date(hi);
+    for (const { due, paid } of paidLogs(sub)) {
+      if (+paid < lo || +paid > hi) continue;
+      if (due < reachFrom) reachFrom = due;
+      if (due > reachTo) reachTo = due;
+    }
     for (const charge of chargesBetween(sub, reachFrom, reachTo, now)) {
       if (charge.status === 'upcoming') continue;
       const date = (charge.status === 'paid' && parseDay(charge.paidOn)) || charge.date;
@@ -148,6 +168,7 @@ function chargesIn(subs: Subscription[], from: Date, to: Date, currency: string,
             : convertCurrency(charge.amount, charge.currency, currency),
       });
     }
+  }
   return out;
 }
 
@@ -230,9 +251,8 @@ export function spendingHistory(
   const average = complete.length ? sum(complete) / complete.length : total;
 
   // Nothing to compare before the first subscription.
-  const { first } = calendarBounds(subs, now);
   const previousTotal =
-    previous && previous.to >= new Date(first.year, first.month, 1)
+    previous && previous.to >= firstMonth(subs, now)
       ? paidBetween(subs.filter(inCategory), previous.from, previous.to, currency, now)
       : null;
 

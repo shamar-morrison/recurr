@@ -1,5 +1,12 @@
 import React, { useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
@@ -12,7 +19,9 @@ const PLOT_HEIGHT = 140;
 /** Past this many months the bars keep their width and the chart scrolls. */
 const FIT_MONTHS = 12;
 const SCROLL_BAR_WIDTH = 30;
-const DASHES = 120;
+const BAR_GAP = 8;
+/** A dash and the gap after it. */
+const DASH_STEP = 8;
 
 type Props = {
   months: HistoryMonth[];
@@ -29,20 +38,24 @@ type Props = {
  */
 export function MonthChart({ months, average, selected, onSelect, currency }: Props) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const scroll = useRef<ScrollView>(null);
   const max = Math.max(average, ...months.map((m) => m.total)) || 1;
   const scrolls = months.length > FIT_MONTHS;
   const px = (amount: number) => (amount / max) * PLOT_HEIGHT;
+  const rowWidth = months.length * (SCROLL_BAR_WIDTH + BAR_GAP);
+  // Enough dashes to cross the row, whether it fits the screen or scrolls.
+  const dashes = Math.ceil(Math.max(width, rowWidth) / DASH_STEP);
 
   const bars = (
-    <View style={[styles.plotRow, scrolls && { width: months.length * (SCROLL_BAR_WIDTH + 8) }]}>
+    <View style={[styles.plotRow, scrolls && { width: rowWidth }]}>
       {average > 0 && (
         <View
           pointerEvents="none"
           style={[styles.average, { top: PLOT_TOP + PLOT_HEIGHT - px(average) }]}
           testID="historyAverageLine"
         >
-          {Array.from({ length: DASHES }, (_, i) => (
+          {Array.from({ length: dashes }, (_, i) => (
             <View key={i} style={[styles.dash, { backgroundColor: colors.secondaryText }]} />
           ))}
         </View>
@@ -145,7 +158,7 @@ function Legend({ color, label, faded }: { color: string; label: string; faded?:
 const PLOT_TOP = SPACING.sm;
 
 const styles = StyleSheet.create({
-  plotRow: { flexDirection: 'row', gap: 8, paddingTop: PLOT_TOP },
+  plotRow: { flexDirection: 'row', gap: BAR_GAP, paddingTop: PLOT_TOP },
   column: { flex: 1, alignItems: 'center' },
   plot: { height: PLOT_HEIGHT, width: '100%', justifyContent: 'flex-end' },
   dimmed: { opacity: 0.55 },
@@ -159,7 +172,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    gap: 4,
+    gap: DASH_STEP - 4,
     overflow: 'hidden',
     zIndex: 1,
   },

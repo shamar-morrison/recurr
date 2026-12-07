@@ -34,7 +34,7 @@ const spendingHistory: Strings<typeof en> = {
   average: 'Promedio',
   aboutFigures: 'Sobre estas cifras',
   figuresNote:
-    'Lo registrado son los pagos que marcaste como pagados. Lo estimado son los cobros programados que aún no registraste. Los cobros omitidos no cuentan, y el promedio no incluye este mes hasta que termine.',
+    'Lo registrado son los pagos que marcaste como pagados. Lo estimado son los cobros programados que aún no registraste. Los cobros omitidos no cuentan, y el promedio no incluye este mes hasta que termine, salvo que sea el único.',
   convertedNote: 'Los importes en otras monedas se convierten a {{currency}}.',
   chartTitle: 'Mes a mes',
   barA11y: '{{month}}: {{amount}}',

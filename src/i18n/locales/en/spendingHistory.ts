@@ -31,7 +31,7 @@ export default {
   average: 'Average',
   aboutFigures: 'About these figures',
   figuresNote:
-    'Logged amounts are payments you marked as paid. Estimated amounts are charges on schedule you haven’t logged yet. Skipped charges aren’t counted, and the average leaves out this month until it’s over.',
+    'Logged amounts are payments you marked as paid. Estimated amounts are charges on schedule you haven’t logged yet. Skipped charges aren’t counted, and the average leaves out this month until it’s over, unless it’s the only month.',
   convertedNote: 'Amounts in other currencies are converted to {{currency}}.',
   chartTitle: 'Month by month',
   barA11y: '{{month}}: {{amount}}',

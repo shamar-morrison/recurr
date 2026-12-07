@@ -23,7 +23,7 @@ const insights: Strings<typeof en> = {
   priceRises_other: 'por {{count}} subidas de precio en 12 meses',
   aboutFigures: 'Sobre estas cifras',
   figuresNote:
-    'Solo cuenta lo que se volverá a cobrar, y solo tu parte de los costos compartidos. La cifra de 12 meses incluye estimaciones de los pagos que no registraste.',
+    'Los costos actuales solo cuentan lo que se volverá a cobrar. Todas las cifras cuentan solo tu parte de los costos compartidos. La cifra de 12 meses también cuenta las suscripciones que terminaron, con estimaciones de los pagos que no registraste.',
   highlights: 'Lo más destacado',
   empty: 'Agrega algunas suscripciones para ver totales, desgloses y próximos cobros.',
   mostExpensive: 'La más cara',

@@ -38,8 +38,8 @@ export default function SpendingHistoryScreen() {
 
   const [range, setRange] = useState<HistoryRange>('6months');
   const [category, setCategory] = useState<string | null>(null);
-  // The month picked on the chart, for the range it was picked in.
-  const [picked, setPicked] = useState<{ range: HistoryRange; index: number } | null>(null);
+  // The month picked on the chart; this month until one is, or if it isn't in the range.
+  const [picked, setPicked] = useState<{ year: number; month: number } | null>(null);
 
   const history = useMemo(
     () =>
@@ -49,8 +49,10 @@ export default function SpendingHistoryScreen() {
       }),
     [subscriptions, range, currency, category, today]
   );
-  const last = history.months.length - 1;
-  const selected = picked?.range === range ? Math.min(picked.index, last) : last;
+  const found = history.months.findIndex(
+    (m) => m.year === picked?.year && m.month === picked.month
+  );
+  const selected = found >= 0 ? found : history.months.length - 1;
 
   const open = useCallback((id: string) => {
     router.push({ pathname: '/(tabs)/(home)/subscription-details', params: { id } });
@@ -156,7 +158,10 @@ export default function SpendingHistoryScreen() {
                   months={history.months}
                   average={history.average}
                   selected={selected}
-                  onSelect={(index) => setPicked({ range, index })}
+                  onSelect={(index) => {
+                    const { year, month: m } = history.months[index];
+                    setPicked({ year, month: m });
+                  }}
                   currency={currency}
                 />
                 {month && <MonthDetail month={month} currency={currency} onOpen={open} />}

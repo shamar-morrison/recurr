@@ -20,7 +20,7 @@ export default {
   priceRises_other: 'from {{count}} price rises in 12 months',
   aboutFigures: 'About these figures',
   figuresNote:
-    'Counts only what’s due to charge again, and only your share of split costs. The 12-month figure includes estimates for payments you haven’t logged.',
+    'Current costs count only what’s due to charge again. All figures count only your share of split costs. The 12-month figure also counts subscriptions that have ended, with estimates for payments you haven’t logged.',
   highlights: 'Highlights',
   empty: 'Add a few subscriptions to see totals, breakdowns, and upcoming charges.',
   mostExpensive: 'Most expensive',

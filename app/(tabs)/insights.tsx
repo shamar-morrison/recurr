@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -43,6 +43,7 @@ import {
 
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { useDayKey } from '@/src/hooks/useDayKey';
 import { appLocale, t } from '@/src/i18n';
 
 const INITIAL_CATEGORIES_SHOWN = 5;
@@ -175,14 +176,8 @@ export default function InsightsScreen() {
   // window (inclusive of today, exclusive of the same date last year),
   // counted like Spending History (paidBetween): logged payments on the day
   // paid, estimates for the rest, each at the price in effect then.
-  const [dayKey, setDayKey] = useState(() => startOfToday());
-  // Tabs stay mounted, so recompute the window when the screen regains focus
-  // (midnight rollover / background-across-days would otherwise show stale).
-  useFocusEffect(
-    useCallback(() => {
-      setDayKey(startOfToday());
-    }, [])
-  );
+  // Tabs stay mounted: moves on at midnight, on focus and back from the background.
+  const dayKey = useDayKey();
   const range = useMemo(() => {
     const endDate = new Date(dayKey);
     endDate.setHours(23, 59, 59, 999);
@@ -505,12 +500,6 @@ function formatMoney(amount: number, currency: string): string {
     const safe = Number.isFinite(amount) ? amount : 0;
     return `${safe.toFixed(2)} ${currency || 'USD'}`;
   }
-}
-
-function startOfToday(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
 }
 
 function formatShortDate(iso: string): string {

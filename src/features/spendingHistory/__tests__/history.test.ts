@@ -103,6 +103,30 @@ describe('months and totals', () => {
     ]);
   });
 
+  it('counts a payment logged as paid months after it was due, in the month it was paid', () => {
+    const h = history([
+      sub({
+        startDate: localDate(2025, 10, 10),
+        paymentLogs: { '2025-10-10': { ...paid(10), paidOn: '2026-06-20' } },
+      }),
+    ]);
+    // June: October's payment and June's own estimate.
+    expect([h.months[4].logged, h.months[4].estimated]).toEqual([10, 10]);
+  });
+
+  it('starts all time at a payment made before the first due day', () => {
+    const subs = [
+      sub({
+        startDate: localDate(2026, 3, 10),
+        paymentLogs: { '2026-03-10': { ...paid(10), paidOn: '2026-01-25' } },
+      }),
+    ];
+    const h = spendingHistory(subs, 'all', 'USD', { now: NOW });
+    expect(day(h.from)).toEqual([2026, 1, 1]);
+    expect(h.months[0].logged).toBe(10);
+    expect(h.total).toBe(10 + 4 * 10);
+  });
+
   it('counts a charge due today as estimated', () => {
     const h = history([sub({ billingDay: 15, startDate: localDate(2026, 7, 15) })]);
     expect(h.estimated).toBe(10);
