@@ -42,6 +42,7 @@ import { formatMoney } from '@/src/utils/formatMoney';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { useAttachments } from '@/src/features/attachments/useAttachments';
 import { t } from '@/src/i18n';
+import { shareOf } from '@/src/features/subscriptions/split';
 
 const Separator = () => <View style={styles.separator} />;
 
@@ -103,7 +104,15 @@ export default function PaymentHistoryScreen() {
         ? Object.keys(logs ?? {})
             .map(calendarDay)
             .filter((date) => +date <= today && !isScheduledCharge(subscription, date))
-            .map((date) => ({ date, isPast: true, ...priceAt(subscription, date) }))
+            .map((date) => {
+              const price = priceAt(subscription, date);
+              return {
+                date,
+                isPast: true,
+                ...price,
+                myAmount: price.amount * shareOf(subscription),
+              };
+            })
         : [],
     [logs, subscription, today]
   );
@@ -154,6 +163,8 @@ export default function PaymentHistoryScreen() {
     [colors]
   );
 
+  // Rows show your share of each bill (the bill itself underneath).
+  const share = subscription ? shareOf(subscription) : 1;
   const renderPaymentItem = useCallback(
     ({ item }: { item: PaymentHistoryEntry }) => {
       const isPast = item.isPast;
@@ -215,17 +226,35 @@ export default function PaymentHistoryScreen() {
               )}
             </View>
           </View>
-          <Text
-            style={[styles.paymentAmount, { color: isPast ? colors.text : colors.secondaryText }]}
-          >
-            {log?.status === 'skipped'
-              ? '—'
-              : formatMoney(log?.amount ?? item.amount, log?.currency ?? item.currency)}
-          </Text>
+          {log?.status === 'skipped' ? (
+            <Text
+              style={[styles.paymentAmount, { color: isPast ? colors.text : colors.secondaryText }]}
+            >
+              —
+            </Text>
+          ) : (
+            <View style={styles.paymentAmounts}>
+              <Text
+                style={[
+                  styles.paymentAmount,
+                  { color: isPast ? colors.text : colors.secondaryText },
+                ]}
+              >
+                {formatMoney((log?.amount ?? item.amount) * share, log?.currency ?? item.currency)}
+              </Text>
+              {share !== 1 && (
+                <Text style={[styles.paymentStatus, { color: colors.secondaryText }]}>
+                  {t('split.fullBill', {
+                    amount: formatMoney(log?.amount ?? item.amount, log?.currency ?? item.currency),
+                  })}
+                </Text>
+              )}
+            </View>
+          )}
         </Pressable>
       );
     },
-    [colors, formatDate, newPriceDates, logs, user, subscriptionId, receipts]
+    [colors, formatDate, newPriceDates, logs, user, subscriptionId, receipts, share]
   );
 
   const keyExtractor = useCallback((item: PaymentHistoryEntry) => paymentDay(item.date), []);
@@ -461,6 +490,10 @@ const styles = StyleSheet.create({
   paymentStatus: {
     fontSize: FONT_SIZE.sm,
     fontFamily: FONT_FAMILY.medium,
+  },
+  paymentAmounts: {
+    alignItems: 'flex-end',
+    gap: 2,
   },
   paymentAmount: {
     fontSize: FONT_SIZE.lg,

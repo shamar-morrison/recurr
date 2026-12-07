@@ -7,6 +7,7 @@ import {
   displayPriorEnd,
 } from '@/src/features/subscriptions/billingCalendar';
 import { serviceKey } from '@/src/features/duplicates/duplicates';
+import { normalizeSplit } from '@/src/features/subscriptions/split';
 import { t } from '@/src/i18n';
 
 export type Verdict = 'new' | 'possible duplicate' | 'identical' | 'conflict';
@@ -45,6 +46,7 @@ function comparable(s: Subscription, legacy: boolean) {
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
     originalTerm: day(displayPriorEnd(s)?.getTime()),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
+    split: normalizeSplit(s.split),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
     payments: Object.keys(s.paymentLogs ?? {}).length
       ? Object.entries(s.paymentLogs!)

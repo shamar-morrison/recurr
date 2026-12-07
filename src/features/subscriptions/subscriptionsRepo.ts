@@ -29,6 +29,7 @@ import {
   type PaymentEdit,
 } from './paymentDecisions';
 import { isScheduledCharge, displacedPayment } from './subscriptionsUtils';
+import { normalizeSplit } from './split';
 import { validPin, displayEndDay, displayTrialStart, displayPriorEnd } from './billingCalendar';
 import { t } from '@/src/i18n';
 
@@ -114,6 +115,7 @@ function normalizeSubscription(raw: unknown): Subscription | null {
     trialEndsAt: typeof r.trialEndsAt === 'number' ? r.trialEndsAt : null,
     priceHistory: normalizePriceHistory(r.priceHistory),
     paymentLogs: r.paymentLogs ? readPaymentLogs(r.paymentLogs) : undefined,
+    split: normalizeSplit(r.split),
     billingGaps: normalizeBillingGaps(r.billingGaps),
     cancelledAt: typeof r.cancelledAt === 'number' ? r.cancelledAt : null,
     endDateBeforeCancel: typeof r.endDateBeforeCancel === 'number' ? r.endDateBeforeCancel : null,
@@ -235,6 +237,7 @@ function mapDocToSubscription(
     trialEndsAt: typeof data.trialEndsAt === 'number' ? data.trialEndsAt : null,
     priceHistory: normalizePriceHistory(data.priceHistory),
     paymentLogs: data.paymentLogs ? readPaymentLogs(data.paymentLogs) : undefined,
+    split: normalizeSplit(data.split),
     billingGaps: normalizeBillingGaps(data.billingGaps),
     cancelledAt: typeof data.cancelledAt === 'number' ? data.cancelledAt : null,
     endDateBeforeCancel:
@@ -578,6 +581,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
     priceHistory: normalizePriceHistory(input.priceHistory),
     // Ordinary subscription edits never replace the remote occurrence map.
     paymentLogs: existing?.paymentLogs ?? input.paymentLogs,
+    split: normalizeSplit(input.split),
     billingGaps: normalizeBillingGaps(input.billingGaps),
     cancelledAt: input.cancelledAt ?? null,
     endDateBeforeCancel: input.endDateBeforeCancel ?? null,
@@ -680,6 +684,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         trialStartedAt: sub.trialStartedAt ?? null,
         trialEndsAt: sub.trialEndsAt ?? null,
         priceHistory: sub.priceHistory ?? [],
+        split: sub.split ?? null,
         billingGaps: sub.billingGaps ?? [],
         cancelledAt: sub.cancelledAt ?? null,
         endDateBeforeCancel: sub.endDateBeforeCancel ?? null,
@@ -752,6 +757,7 @@ async function upsertRow(userId: string, input: SubscriptionInput): Promise<Subs
         notificationId: sub.notificationId ?? null,
         snoozedUntil: sub.snoozedUntil ?? null,
         priceHistory: sub.priceHistory ?? [],
+        split: sub.split ?? null,
         updatedAt: now,
       };
       // A different device may have logged a charge since this editor opened.

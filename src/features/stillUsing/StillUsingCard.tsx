@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
-import { formatMoney } from '@/src/utils/formatMoney';
+import { priceWithShare } from '@/src/features/subscriptions/split';
 import type { StillUsingCheck } from './stillUsing';
 import { appLocale, t } from '@/src/i18n';
 
@@ -21,7 +21,7 @@ const day = (date: Date) =>
 
 /** What's at stake: the charge the answer can still save. */
 export function describeCheck({ sub, reason, charge }: StillUsingCheck): string {
-  const price = formatMoney(charge.amount, charge.currency);
+  const price = priceWithShare(charge.fullAmount, charge.amount, charge.currency);
   const when = { day: day(charge.date), price };
   if (reason === 'trial') return t('stillUsing.trialEnds', when);
   if (reason === 'renewal') {

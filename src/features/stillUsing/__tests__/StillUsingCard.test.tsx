@@ -11,15 +11,15 @@ jest.mock('@/src/context/ThemeContext', () => {
   return { useTheme: () => ({ colors: LightColors }) };
 });
 
-const charge = (amount: number, currency = 'USD'): ScheduledCharge =>
-  ({
-    date: new Date(localDate(2026, 6, 20)),
-    day: '2026-06-20',
-    trialEnd: false,
-    status: 'upcoming',
-    amount,
-    currency,
-  }) as ScheduledCharge;
+const charge = (amount: number, currency = 'USD', fullAmount = amount): ScheduledCharge => ({
+  date: new Date(localDate(2026, 6, 20)),
+  day: '2026-06-20',
+  trialEnd: false,
+  status: 'upcoming',
+  amount,
+  fullAmount,
+  currency,
+});
 const check = (
   id: string,
   reason: StillUsingCheck['reason'],
@@ -57,6 +57,12 @@ it('asks about the first one, counts the rest, and passes each answer on', async
   expect(onKeep).toHaveBeenCalledWith('n');
   expect(onNotAnymore).toHaveBeenCalledWith('n');
   expect(onLater).toHaveBeenCalledWith('n');
+});
+
+it('names your share beside the bill for a split cost', () => {
+  expect(describeCheck({ ...check('n', 'checkin'), charge: charge(5, 'USD', 20) })).toBe(
+    'Next charge Sat, Jun 20 · $20.00 (your share $5.00)'
+  );
 });
 
 it('describes what is at stake for each kind of check-in', () => {

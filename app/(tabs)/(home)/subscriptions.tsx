@@ -35,6 +35,7 @@ import { AppColors } from '@/constants/colors';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
+import { SplitBadge } from '@/src/components/ui/SplitBadge';
 import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { BudgetMeter } from '@/src/features/budgets/BudgetMeter';
 import { budgetStatus, NO_BUDGETS } from '@/src/features/budgets/budgets';
@@ -65,6 +66,7 @@ import { useStillUsing } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { appLocale, t } from '@/src/i18n';
+import type { SubscriptionListItem } from '@/src/features/subscriptions/types';
 import { categoryLabel } from '@/src/i18n/labels';
 
 const VIEW_MODE_STORAGE_KEY = '@recurr/subscriptions_view_mode';
@@ -73,6 +75,14 @@ const BUDGET_HINT_DISMISSED_KEY = '@recurr/budget_hint_dismissed';
 type FilterChip = SubscriptionCategory | 'All';
 type SortOption = 'Date' | 'CostAsc' | 'CostDesc' | 'Name';
 type ViewMode = 'list' | 'grid';
+
+/** Screen-reader price: your share, and the full bill when the cost is split. */
+function amountLabel(item: SubscriptionListItem): string {
+  const share = formatMoney(item.myAmount, item.currency);
+  return item.split
+    ? t('split.cardA11y', { share, total: formatMoney(item.amount, item.currency) })
+    : share;
+}
 
 export default function SubscriptionsHomeScreen() {
   const insets = useSafeAreaInsets();
@@ -317,14 +327,19 @@ export default function SubscriptionsHomeScreen() {
               <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>
                 {item.serviceName}
               </Text>
-              <Text style={[styles.rowAmount, { color: colors.text }]} numberOfLines={1}>
-                {formatMoney(item.amount, item.currency)}
+              <Text
+                style={[styles.rowAmount, { color: colors.text }]}
+                numberOfLines={1}
+                accessibilityLabel={amountLabel(item)}
+              >
+                {formatMoney(item.myAmount, item.currency)}
               </Text>
             </View>
             <View style={styles.rowLine}>
               <View style={styles.badgeRow}>
                 <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
                 {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+                {item.split && <SplitBadge people={item.split.people} />}
               </View>
               <Text style={[styles.rowBillingDate, { color: billingColor }]} numberOfLines={1}>
                 {billingText}
@@ -370,11 +385,24 @@ export default function SubscriptionsHomeScreen() {
           <View style={styles.gridBadgeRow}>
             <CategoryBadge category={item.category} size="sm" style={styles.badgeShrink} />
             {isOnTrial && <TrialBadge urgent={trialUrgent} />}
+            {item.split && <SplitBadge people={item.split.people} />}
           </View>
 
-          <Text style={[styles.gridCardPrice, { color: colors.text }]}>
-            {formatMoney(item.amount, item.currency)}
+          <Text
+            style={[styles.gridCardPrice, { color: colors.text }]}
+            accessibilityLabel={amountLabel(item)}
+          >
+            {formatMoney(item.myAmount, item.currency)}
           </Text>
+          {item.split && (
+            <Text
+              style={[styles.gridCardDate, { color: colors.secondaryText }]}
+              numberOfLines={1}
+              importantForAccessibility="no"
+            >
+              {t('split.ofTotal', { total: formatMoney(item.amount, item.currency) })}
+            </Text>
+          )}
 
           <Text style={[styles.gridCardDate, { color: billingColor }]} numberOfLines={1}>
             {billingText}

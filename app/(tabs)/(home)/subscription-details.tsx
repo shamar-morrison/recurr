@@ -16,6 +16,7 @@ import {
   PauseCircleIcon,
   PlayCircle02Icon,
   RepeatIcon,
+  UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo } from 'react';
 import {
@@ -77,6 +78,7 @@ import {
 } from '@/src/features/subscriptions/subscriptionsUtils';
 import { getBillingCycleLabel } from '@/src/utils/billingCycle';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { priceWithShare, sharePercent } from '@/src/features/subscriptions/split';
 import { displayEndDay, displayStartDay } from '@/src/features/subscriptions/billingCalendar';
 import { t } from '@/src/i18n';
 import { statusLabel as statusName } from '@/src/i18n/labels';
@@ -211,6 +213,8 @@ export default function SubscriptionDetailsScreen() {
     const cancellable = canCancel(subscription, now);
 
     return {
+      split: item.split,
+      myAmount: item.myAmount,
       trial,
       cancel,
       savings,
@@ -532,7 +536,11 @@ export default function SubscriptionDetailsScreen() {
                 </Text>
                 <Text style={[styles.trialBannerBody, { color: colors.text }]}>
                   {t('details.firstChargeOn', {
-                    price: formatMoney(subscription.amount, subscription.currency),
+                    price: priceWithShare(
+                      subscription.amount,
+                      derivedData.myAmount,
+                      subscription.currency
+                    ),
                     date: formatDate(activeTrial.endsAt),
                   })}
                 </Text>
@@ -555,6 +563,23 @@ export default function SubscriptionDetailsScreen() {
               label={t('details.price')}
               value={formatMoney(subscription.amount, subscription.currency)}
             />
+
+            {derivedData.split && (
+              <>
+                <Divider colors={colors} />
+                <SettingRow
+                  colors={colors}
+                  icon={<AppIcon icon={UserGroupIcon} />}
+                  iconColor="#0EA5E9"
+                  iconBg="#E0F2FE"
+                  label={t('split.detailsLabel', { count: derivedData.split.people })}
+                  value={t('split.detailsValue', {
+                    share: formatMoney(derivedData.myAmount, subscription.currency),
+                    percent: sharePercent(subscription),
+                  })}
+                />
+              </>
+            )}
 
             <Divider colors={colors} />
 

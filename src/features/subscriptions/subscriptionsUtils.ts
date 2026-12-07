@@ -1,5 +1,6 @@
 import {
   BillingCycle,
+  CostSplit,
   PaymentMethod,
   PriceHistoryEntry,
   Subscription,
@@ -11,6 +12,7 @@ import { convertCurrency } from '@/src/lib/currencyConversion';
 import { calendarDay, paymentDay } from './paymentDecisions';
 import { displayEndDay, displayStartDay, displayTrialStart } from './billingCalendar';
 import { t } from '@/src/i18n';
+import { normalizeSplit, shareOf } from './split';
 
 /**
  * Build a subscription payload for create/update operations.
@@ -44,6 +46,8 @@ export function buildSubscriptionPayload(
     cancelledAt?: number | null;
     /** undefined preserves the existing value; null clears it. */
     endDateBeforeCancel?: number | null;
+    /** undefined preserves the existing split; null removes it. */
+    split?: CostSplit | null;
   }
 ) {
   // Trials don't apply to one-time payments. Otherwise resolve "undefined =
@@ -102,6 +106,7 @@ export function buildSubscriptionPayload(
     trialStartedAt,
     trialEndsAt,
     priceHistory: base.priceHistory ?? existing?.priceHistory ?? [],
+    split: base.split === undefined ? (existing?.split ?? null) : base.split,
     billingGaps: existing?.billingGaps ?? [],
     creationDay: existing?.creationDay,
     cancelledAt,
@@ -338,6 +343,7 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     !beyondEnd &&
     (sub.billingCycle !== 'One-Time' ||
       (!settledToday && next.getTime() >= midnight(now).getTime()));
+  const share = shareOf(sub);
 
   return {
     id: sub.id,
@@ -348,8 +354,12 @@ export function toListItem(sub: Subscription, now: Date = new Date()): Subscript
     billingCycle: sub.billingCycle,
     billingDay: sub.billingDay,
     notes: sub.notes,
-    // No monthly cost unless another charge is actually due.
-    monthlyEquivalent: hasUpcomingCharge ? monthlyEquivalent(sub.amount, sub.billingCycle) : 0,
+    myAmount: sub.amount * share,
+    split: normalizeSplit(sub.split),
+    // Your share, and none unless another charge is actually due.
+    monthlyEquivalent: hasUpcomingCharge
+      ? monthlyEquivalent(sub.amount * share, sub.billingCycle)
+      : 0,
     nextBillingDateISO: next.toISOString(),
     nextBillingInDays: diffDays(now, next),
     status,
@@ -455,7 +465,10 @@ export function computeTrialEnd(start: Date, length: TrialLength): Date {
 
 export interface PaymentHistoryEntry {
   date: Date;
+  /** The full bill on that day. */
   amount: number;
+  /** Your share of it: `amount` unless the cost is split. */
+  myAmount: number;
   currency: string;
   isPast: boolean;
 }
@@ -540,11 +553,11 @@ export function generatePaymentHistory(
   const cycle = sub.billingCycle;
   const anchor = billingAnchor(sub);
   const today = midnight(now);
-  const entry = (date: Date, isPast: boolean): PaymentHistoryEntry => ({
-    date,
-    ...priceAt(sub, date),
-    isPast,
-  });
+  const share = shareOf(sub);
+  const entry = (date: Date, isPast: boolean): PaymentHistoryEntry => {
+    const price = priceAt(sub, date);
+    return { date, ...price, myAmount: price.amount * share, isPast };
+  };
 
   // One-Time subscriptions have only one payment
   if (cycle === 'One-Time') {
@@ -575,9 +588,8 @@ export function generatePaymentHistory(
 }
 
 /**
- * Calculate the total amount spent on a subscription since start date, at
- * the price actually charged each time, in the subscription's current
- * currency (older payments in another currency are converted).
+ * Your share of every payment in a range: scheduled charges at the price of
+ * the day (unless logged) plus logged paid amounts, on the day they were paid.
  */
 export function* effectivePayments(
   sub: Subscription,
@@ -587,7 +599,8 @@ export function* effectivePayments(
 ) {
   const end = midnight(through),
     anchor = billingAnchor(sub),
-    logs = sub.paymentLogs;
+    logs = sub.paymentLogs,
+    share = shareOf(sub);
   const start = from && midnight(from);
   const first = start
     ? chargesOnOrBefore(
@@ -604,7 +617,10 @@ export function* effectivePayments(
     )) {
       for (let n = Math.max(first, lo); n < hi; n++) {
         const date = nthBillingDate(anchor, sub.billingCycle, n);
-        if (!logs?.[paymentDay(date)]) yield { date, ...priceAt(sub, date) };
+        if (!logs?.[paymentDay(date)]) {
+          const price = priceAt(sub, date);
+          yield { date, amount: price.amount * share, currency: price.currency };
+        }
       }
     }
   // A different paid day can move money into this range from outside it.
@@ -612,12 +628,17 @@ export function* effectivePayments(
     if (log.status === 'paid') {
       const date = calendarDay(log.paidOn);
       if ((!start || date >= start) && date <= end)
-        yield { date, amount: log.amount, currency: log.currency };
+        yield { date, amount: log.amount * share, currency: log.currency };
     }
 }
+/**
+ * Your share of everything spent on a subscription so far, at the price
+ * actually charged each time, in the subscription's current currency (older
+ * payments in another currency are converted).
+ */
 export function calculateTotalSpent(sub: Subscription, now: Date = new Date()): number {
   if (!sub.priceHistory?.length && !Object.keys(sub.paymentLogs ?? {}).length)
-    return countScheduledPayments(sub, now) * sub.amount;
+    return countScheduledPayments(sub, now) * sub.amount * shareOf(sub);
   let sum = 0;
   for (const p of effectivePayments(sub, null, now))
     sum += convertCurrency(p.amount, p.currency, sub.currency);
@@ -745,8 +766,10 @@ export interface ScheduledCharge {
   date: Date;
   /** The due day as YYYY-MM-DD. */
   day: string;
-  /** The logged amount for paid charges, else the price on that day. */
+  /** Your share of the charge: of the logged amount for paid charges, else of the price on that day. */
   amount: number;
+  /** The full bill behind `amount` (equal to it unless the cost is split). */
+  fullAmount: number;
   currency: string;
   status: ChargeStatus;
   /** Set when a paid charge was logged with its paid day. */
@@ -783,19 +806,24 @@ export function chargesBetween(
   );
   const limit = chargesOnOrBefore(anchor, cycle, to);
   const trial = typeof sub.trialEndsAt === 'number' && cycle !== 'One-Time';
+  const share = shareOf(sub);
+  const priced = (bill: { amount: number; currency: string }) => ({
+    amount: bill.amount * share,
+    fullAmount: bill.amount,
+    currency: bill.currency,
+  });
   const out: ScheduledCharge[] = [];
   for (const [lo, hi] of billableRanges(sub, anchor, limit)) {
     for (let n = Math.max(lo, first); n < hi; n++) {
       const date = nthBillingDate(anchor, cycle, n);
       const day = paymentDay(date);
       const log = sub.paymentLogs?.[day];
-      const base = { date, day, trialEnd: trial && n === 0, ...priceAt(sub, date) };
+      const base = { date, day, trialEnd: trial && n === 0, ...priced(priceAt(sub, date)) };
       if (log?.status === 'paid')
         out.push({
           ...base,
           status: 'paid',
-          amount: log.amount,
-          currency: log.currency,
+          ...priced(log),
           paidOn: log.paidOn,
         });
       else if (log) out.push({ ...base, status: 'skipped' });
@@ -810,14 +838,13 @@ export function chargesBetween(
   for (const [day, log] of Object.entries(sub.paymentLogs ?? {})) {
     const date = calendarDay(day);
     if (day < paymentDay(start) || day > last || isScheduledCharge(sub, date)) continue;
-    const base = { date, day, trialEnd: false, ...priceAt(sub, date) };
+    const base = { date, day, trialEnd: false, ...priced(priceAt(sub, date)) };
     out.push(
       log.status === 'paid'
         ? {
             ...base,
             status: 'paid',
-            amount: log.amount,
-            currency: log.currency,
+            ...priced(log),
             paidOn: log.paidOn,
           }
         : { ...base, status: 'skipped' }

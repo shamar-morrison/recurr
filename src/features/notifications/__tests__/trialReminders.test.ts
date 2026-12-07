@@ -52,6 +52,15 @@ describe('trial reminders', () => {
     expect(call().content.data).toMatchObject({ type: 'billing_reminder', trial: true });
   });
 
+  it('names your share of a split first charge', async () => {
+    await scheduleSubscriptionReminder(
+      trialEndingOn(2026, 3, 24, { split: { people: 2, myPercent: null } }),
+      2,
+      9
+    );
+    expect(call().content.body).toContain('$15.49 (your share $7.75)');
+  });
+
   it('does NOT roll over to the next cycle when the reminder time has passed (fires ASAP)', async () => {
     // Trial ends tomorrow; "3 days before" was Mar 13 — already past.
     await scheduleSubscriptionReminder(trialEndingOn(2026, 3, 16), 3, 18);

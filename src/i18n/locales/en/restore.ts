@@ -111,4 +111,5 @@ export default {
   notEnoughSlots: 'Not enough subscription slots. Select fewer rows.',
   interrupted: 'Restore interrupted.',
   invalidCsv: 'Invalid CSV',
+  splitWithoutPeople: 'My Share % needs Split People.',
 };

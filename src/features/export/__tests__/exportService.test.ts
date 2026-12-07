@@ -1,5 +1,6 @@
 import { generateCSV, generateMarkdown } from '@/src/features/export/exportService';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
+import type { Subscription } from '@/src/features/subscriptions/types';
 
 jest.mock('expo-file-system', () => ({ File: jest.fn(), Paths: { cache: '' } }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
@@ -37,7 +38,7 @@ describe('generateCSV', () => {
   it('appends trial columns after the existing ones', () => {
     const [header] = generateCSV([trial], 'DD/MM/YYYY').split('\n');
     const cols = header.split(',');
-    expect(cols.slice(-6)).toEqual([
+    expect(cols.slice(-9, -3)).toEqual([
       'Created At',
       'Updated At',
       'Trial Started',
@@ -52,8 +53,8 @@ describe('generateCSV', () => {
   it('writes trial dates for trials and blanks otherwise', () => {
     const [, trialRow, plainRow] = generateCSV([trial, plain], 'DD/MM/YYYY').split('\n');
     // Trial Started, Trial Ends, then an empty Price History
-    expect(trialRow.endsWith(',10/03/2026,24/03/2026,,')).toBe(true);
-    expect(plainRow.endsWith(',,,,')).toBe(true);
+    expect(trialRow.endsWith(',10/03/2026,24/03/2026,,,,,')).toBe(true);
+    expect(plainRow.endsWith(',,,,,,,')).toBe(true);
   });
 });
 
@@ -80,8 +81,8 @@ describe('generateCSV price history', () => {
       ],
     });
     const [header, row, plainRow] = generateCSV([changed, plain], 'DD/MM/YYYY').split('\n');
-    expect(header.split(',').at(-2)).toBe('Price History');
-    expect(row.endsWith(',13.99 USD until 10/06/2025; 15.49 USD until 10/01/2026,')).toBe(true);
+    expect(header.split(',').at(-5)).toBe('Price History');
+    expect(row.endsWith(',13.99 USD until 10/06/2025; 15.49 USD until 10/01/2026,,,,')).toBe(true);
     expect(plainRow.endsWith(',')).toBe(true);
   });
 });
@@ -94,8 +95,30 @@ describe('generateCSV cancellation', () => {
       cancelledAt: localDate(2026, 3, 15),
     });
     const [header, row, plainRow] = generateCSV([cancelled, plain], 'DD/MM/YYYY').split('\n');
-    expect(header.split(',').slice(-2)).toEqual(['Price History', 'Cancelled At']);
-    expect(row.endsWith(',15/03/2026')).toBe(true);
+    expect(header.split(',').slice(-5, -3)).toEqual(['Price History', 'Cancelled At']);
+    expect(row.endsWith(',15/03/2026,,,')).toBe(true);
     expect(plainRow.endsWith(',')).toBe(true);
+  });
+});
+
+describe('shared costs', () => {
+  const shared = (split: Subscription['split']) =>
+    makeSubscription({ serviceName: 'Spotify', amount: 22.99, split });
+
+  it('appends the head count, custom share and your share', () => {
+    const [header, equal, custom, solo] = generateCSV(
+      [shared({ people: 4, myPercent: null }), shared({ people: 2, myPercent: 30 }), shared(null)],
+      'DD/MM/YYYY'
+    ).split('\n');
+    expect(header.split(',').slice(-3)).toEqual(['Split People', 'My Share %', 'My Share']);
+    expect(equal.endsWith(',4,,5.75')).toBe(true);
+    expect(custom.endsWith(',2,30,6.9')).toBe(true);
+    expect(solo.endsWith(',,,')).toBe(true);
+  });
+
+  it('adds your share to the Markdown report', () => {
+    const md = generateMarkdown([shared({ people: 4, myPercent: null }), shared(null)]);
+    expect(md).toContain('| USD 5.75 (split 4 ways) |');
+    expect(md).toMatch(/\| - \|\n\n/);
   });
 });

@@ -14,7 +14,7 @@ import {
   upsertSubscription,
 } from '@/src/features/subscriptions/subscriptionsRepo';
 import { Subscription } from '@/src/features/subscriptions/types';
-import { formatMoney } from '@/src/utils/formatMoney';
+import { priceWithShare, shareOf } from '@/src/features/subscriptions/split';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { displayEndDay } from '@/src/features/subscriptions/billingCalendar';
 import { appLanguage, appLocale, t } from '@/src/i18n';
@@ -402,7 +402,11 @@ export function buildReminderContent(
     return {
       title: t('notifications.trialTitle', { name, when }),
       body: t('notifications.trialBody', {
-        price: formatMoney(subscription.amount, subscription.currency),
+        price: priceWithShare(
+          subscription.amount,
+          subscription.amount * shareOf(subscription),
+          subscription.currency
+        ),
         date: on,
       }),
       categoryIdentifier: TRIAL_REMINDER_CATEGORY_ID,
@@ -664,7 +668,11 @@ export async function snoozeSubscriptionReminderUntil(
         body:
           isTrial && trial
             ? t('notifications.trialBody', {
-                price: formatMoney(subscription.amount, subscription.currency),
+                price: priceWithShare(
+                  subscription.amount,
+                  subscription.amount * shareOf(subscription),
+                  subscription.currency
+                ),
                 date: formatNotificationDate(trial.endsAt),
               })
             : t('notifications.snoozedBody', { name: subscription.serviceName }),

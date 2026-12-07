@@ -96,9 +96,9 @@ export function resubscribeFields(sub: Subscription, now: Date = new Date()) {
 }
 
 /**
- * What cancelling has saved so far: the charges that would have happened
- * after the end date up to today, at the price that would have applied, in
- * the subscription's currency. Zero for subscriptions that weren't cancelled.
+ * What cancelling has saved so far: your share of the charges that would
+ * have happened after the end date up to today, at the price that would have
+ * applied, in the subscription's currency. Zero for subscriptions that weren't cancelled.
  */
 export function savingsSinceCancellation(sub: Subscription, now: Date = new Date()): number {
   if (!sub.cancelledAt || typeof sub.endDate !== 'number') return 0;
@@ -110,7 +110,7 @@ export function savingsSinceCancellation(sub: Subscription, now: Date = new Date
   );
   return wouldHave
     .filter((p) => p.isPast && p.date.getTime() > end)
-    .reduce((sum, p) => sum + convertCurrency(p.amount, p.currency, sub.currency), 0);
+    .reduce((sum, p) => sum + convertCurrency(p.myAmount, p.currency, sub.currency), 0);
 }
 
 /** cancellationState for a list item (cards and the Ended section). */
