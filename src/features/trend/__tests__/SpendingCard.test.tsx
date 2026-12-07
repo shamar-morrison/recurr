@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { AccessibilityInfo, Pressable, Text } from 'react-native';
 
-import { SpendingCard, TREND_HINT_KEY } from '../SpendingCard';
+import { SpendingCard } from '../SpendingCard';
 import type { MonthlyTrend } from '../trend';
 
 const mockChartProps: Record<string, unknown>[] = [];
@@ -86,27 +86,11 @@ it('turns over on a tap and back again, always starting on the front', async () 
   expect(screen.getByTestId('spendingCardTotal')).toBeTruthy();
 });
 
-it('shows the hint until the first flip, keeping its space this session', async () => {
+it('shows no "tap to see your trend" hint', async () => {
   await show();
-  expect(screen.getByTestId('spendingCardHint')).toBeTruthy();
+  expect(screen.queryByText('Tap to see your trend', hidden)).toBeNull();
   await fireEvent.press(screen.getByTestId('spendingCard'));
-  expect(await AsyncStorage.getItem(TREND_HINT_KEY)).toBe('1');
-  // Still laid out (so the card keeps its height), just invisible.
-  expect(screen.getByTestId('spendingCardHint', hidden)).toHaveStyle({ opacity: 0 });
-  await show();
-  expect(screen.queryByTestId('spendingCardHint', hidden)).toBeNull();
-});
-
-it('remembers a flip made before the saved hint setting loaded', async () => {
-  let finish!: (v: string | null) => void;
-  jest
-    .spyOn(AsyncStorage, 'getItem')
-    .mockImplementationOnce(() => new Promise((r) => (finish = r)));
-  await show();
-  await fireEvent.press(screen.getByTestId('spendingCard'));
-  await act(async () => finish(null));
-  expect(screen.queryByTestId('spendingCardHint', hidden)).toBeNull();
-  expect(await AsyncStorage.getItem(TREND_HINT_KEY)).toBe('1');
+  expect(screen.queryByText('Tap to see your trend', hidden)).toBeNull();
 });
 
 it('lets the budget keep its own tap', async () => {

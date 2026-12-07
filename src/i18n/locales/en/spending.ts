@@ -5,7 +5,6 @@ export default {
   nothingMore: 'Nothing more to pay this month',
   stillToCome: '{{amount}} still to come',
   activeThisMonth: 'Active subscriptions this month',
-  hint: 'Tap to see your trend',
   trend: 'Spending trend',
   showThisMonth: 'Show this month',
   showTrend: 'Show spending trend',

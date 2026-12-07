@@ -1,7 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowTurnBackwardIcon, ChartLineData02Icon } from '@hugeicons/core-free-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   type LayoutChangeEvent,
@@ -26,8 +25,6 @@ import { TrendBack } from './TrendBack';
 import type { MonthlyTrend } from './trend';
 import { t } from '@/src/i18n';
 
-/** Device-local: the hint shows until the card is first flipped. */
-export const TREND_HINT_KEY = 'home:trendHintSeen:v1';
 const FLIP_MS = 450;
 const FADE_MS = 200;
 // Room the back face uses around the chart: padding, title row, change line.
@@ -53,24 +50,8 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
   const [flipped, setFlipped] = useState(false);
   // The chart is built on the first flip, so the home screen opens faster.
   const [backMounted, setBackMounted] = useState(false);
-  // The hint keeps its space once dismissed, so the card doesn't shrink
-  // under the back face; it's gone from the next launch.
-  const [showHint, setShowHint] = useState(false);
-  const [hintDismissed, setHintDismissed] = useState(false);
-  const flippedOnce = useRef(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const progress = useSharedValue(0); // 0 = front, 1 = back
-
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(TREND_HINT_KEY)
-      // A flip before this read finishes has already dismissed the hint.
-      .then((seen) => !cancelled && !flippedOnce.current && setShowHint(seen !== '1'))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const flip = useCallback(() => {
     const next = !flipped;
@@ -84,11 +65,6 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
       reduceMotion: ReduceMotion.Never,
     });
     Haptics.selectionAsync().catch(() => {});
-    if (!flippedOnce.current) {
-      flippedOnce.current = true;
-      setHintDismissed(true);
-      AsyncStorage.setItem(TREND_HINT_KEY, '1').catch(() => {});
-    }
   }, [flipped, progress, reduceMotion]);
 
   // Each face also fades out at the halfway point: some Android devices
@@ -163,16 +139,6 @@ export function SpendingCard({ trend, currency, activeCount, budget }: Props) {
           <Text style={styles.pillLabel}>{t('spending.activeThisMonth')}</Text>
         </View>
         {budget}
-        {showHint && (
-          <Text
-            style={[styles.hint, hintDismissed && styles.hintGone]}
-            accessibilityElementsHidden={hintDismissed}
-            importantForAccessibility={hintDismissed ? 'no-hide-descendants' : 'auto'}
-            testID="spendingCardHint"
-          >
-            {t('spending.hint')}
-          </Text>
-        )}
       </Animated.View>
 
       {backMounted && (
@@ -306,11 +272,4 @@ const styles = StyleSheet.create({
   },
   countText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.bold },
   pillLabel: { flexShrink: 1, color: '#fff', fontSize: 14, fontFamily: FONT_FAMILY.semiBold },
-  hint: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: FONT_SIZE.sm,
-    fontFamily: FONT_FAMILY.medium,
-    textAlign: 'center',
-  },
-  hintGone: { opacity: 0 },
 });
