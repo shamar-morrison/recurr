@@ -257,19 +257,30 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
 export type ExportFormat = 'csv' | 'markdown';
 
 const exportFolder = () => new Directory(Paths.cache, 'exports');
+// Bumped on sign-out: an export still running for the previous account must
+// not write its file, or open the share sheet, afterwards.
+let session = 0;
+/** Take this before loading the data to export; pass it to exportData. */
+export const exportSession = () => session;
 
 /**
- * Removes earlier export files. Called before each export (an export can't be
+ * Removes earlier export files. Runs before each export (an export can't be
  * deleted right after sharing: on Android the receiving app may read it after
- * the share sheet has closed) and on sign-out (they hold this account's data).
+ * the share sheet has closed).
  */
-export function clearExportCache(): void {
+function removeExports(): void {
   try {
     const folder = exportFolder();
     if (folder.exists) folder.delete();
   } catch {
     // Nothing more to do: the system clears the cache in time.
   }
+}
+
+/** On sign-out: exports hold this account's data. Also stops any running export. */
+export function clearExportCache(): void {
+  session++;
+  removeExports();
 }
 
 /**
@@ -279,7 +290,8 @@ export async function exportData(
   subscriptions: Subscription[],
   format: ExportFormat,
   includeArchived: boolean,
-  dateFormat: DateFormatId
+  dateFormat: DateFormatId,
+  started: number = exportSession()
 ): Promise<void> {
   // Filter subscriptions based on archive preference
   const filteredSubs = includeArchived
@@ -298,10 +310,11 @@ export async function exportData(
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error(t('common.sharingUnavailable'));
   }
+  if (started !== session) return; // signed out meanwhile
 
   // Only the latest export is kept. It stays after sharing: the receiving app
   // may still be reading it (see clearExportCache).
-  clearExportCache();
+  removeExports();
   const folder = exportFolder();
   folder.create({ intermediates: true, idempotent: true });
   const file = new File(folder, fileName);

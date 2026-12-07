@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing';
 
-import { clearExportCache, exportData } from '@/src/features/export/exportService';
+import { clearExportCache, exportData, exportSession } from '@/src/features/export/exportService';
 import { makeSubscription } from '@/src/test-utils/makeSubscription';
 
 /** A tiny in-memory cache folder: paths of the files that exist. */
@@ -78,6 +78,27 @@ it('clears exports on request (sign-out), leaving the rest of the cache', () => 
 it('writes nothing when sharing is unavailable', async () => {
   (Sharing.isAvailableAsync as jest.Mock).mockResolvedValueOnce(false);
   await expect(exportData(subs, 'csv', true, 'system')).rejects.toThrow();
+  expect(mockFiles.size).toBe(0);
+  expect(share).not.toHaveBeenCalled();
+});
+
+it('drops an export that was still running when the user signed out', async () => {
+  const started = exportSession();
+  clearExportCache(); // sign-out while the backup was loading
+  await exportData(subs, 'csv', true, 'system', started);
+  expect(mockFiles.size).toBe(0);
+  expect(share).not.toHaveBeenCalled();
+  // The next export, after signing in again, works.
+  await exportData(subs, 'csv', true, 'system', exportSession());
+  expect(share).toHaveBeenCalledTimes(1);
+});
+
+it('stops if sign-out happens while checking that sharing is available', async () => {
+  (Sharing.isAvailableAsync as jest.Mock).mockImplementationOnce(async () => {
+    clearExportCache();
+    return true;
+  });
+  await exportData(subs, 'csv', true, 'system');
   expect(mockFiles.size).toBe(0);
   expect(share).not.toHaveBeenCalled();
 });
