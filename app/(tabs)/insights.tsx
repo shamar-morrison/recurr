@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getCategoryColors } from '@/constants/colors';
@@ -16,6 +16,8 @@ import {
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
 import { monthlySplitSavings } from '@/src/features/subscriptions/split';
 import { describeBudget } from '@/src/features/budgets/BudgetMeter';
+import { SpendingSummaryCard } from '@/src/features/insights/SpendingSummaryCard';
+import { spendingSummary } from '@/src/features/insights/spendingSummary';
 import {
   BudgetLine,
   budgetStatus,
@@ -283,6 +285,12 @@ export default function InsightsScreen() {
     };
   }, [items, subs, range, customCategories, currency, isPremium, budgets.categories]);
 
+  // What the subscriptions cost from today on; dayKey moves "today" on.
+  const summary = useMemo(
+    () => spendingSummary(subs, currency, new Date(dayKey)),
+    [subs, currency, dayKey]
+  );
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -298,42 +306,12 @@ export default function InsightsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} testID="insightsScroll">
-        <View
-          style={[styles.hero, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
-        >
-          <View style={styles.heroTop}>
-            <View style={styles.heroTitleRow}>
-              <Text style={styles.heroTitle}>{t('insights.spending')}</Text>
-              {isPremium ? (
-                <View style={styles.premiumPill} testID="insightsPremiumPill">
-                  <AppIcon icon={CrownIcon} color="#fff" size={14} />
-                  <Text style={styles.premiumPillText}>{t('insights.premium')}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={styles.heroSubtitle}>{t('insights.includesEstimates')}</Text>
-          </View>
-
-          {subscriptionsQuery.isLoading ? (
-            <View style={styles.loadingRow} testID="insightsLoading">
-              <ActivityIndicator color={colors.tint} />
-              <Text style={styles.loadingText}>{t('insights.calculating')}</Text>
-            </View>
-          ) : (
-            <View style={styles.totals}>
-              <View style={styles.totalCard} testID="insightsMonthlyTotal">
-                <Text style={styles.totalLabel}>{t('insights.monthly')}</Text>
-                <Text style={styles.totalValue}>
-                  {formatMoney(insights.monthlyTotal, currency)}
-                </Text>
-              </View>
-              <View style={styles.totalCard} testID="insightsYearlyTotal">
-                <Text style={styles.totalLabel}>{t('insights.yearly')}</Text>
-                <Text style={styles.totalValue}>{formatMoney(insights.yearlyTotal, currency)}</Text>
-              </View>
-            </View>
-          )}
-        </View>
+        <SpendingSummaryCard
+          summary={summary}
+          paidLast12Months={insights.yearlyTotal}
+          currency={currency}
+          loading={subscriptionsQuery.isLoading}
+        />
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
@@ -570,87 +548,6 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     paddingBottom: 28,
     gap: SPACING.lg,
-  },
-  hero: {
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.xxl,
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-    gap: SPACING.lg,
-  },
-  heroTop: {
-    gap: SPACING.sm,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-  },
-  heroTitle: {
-    color: '#fff',
-    fontSize: FONT_SIZE.xl,
-    fontFamily: FONT_FAMILY.semiBold,
-    letterSpacing: -0.1,
-    opacity: 0.9,
-  },
-  heroSubtitle: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    lineHeight: 20,
-    opacity: 0.8,
-    maxWidth: 320,
-  },
-  premiumPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: BORDER_RADIUS.compact,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
-  },
-  premiumPillText: {
-    color: '#fff',
-    fontFamily: FONT_FAMILY.bold,
-    fontSize: FONT_SIZE.sm,
-    letterSpacing: 0.4,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: SPACING.sm,
-  },
-  loadingText: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-  },
-  totals: {
-    gap: SPACING.md,
-  },
-  totalCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: BORDER_RADIUS.surface,
-    padding: SPACING.lg,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  totalLabel: {
-    color: '#fff',
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
-    opacity: 0.9,
-  },
-  totalValue: {
-    color: '#fff',
-    fontSize: FONT_SIZE.xl,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.3,
   },
   card: {
     borderRadius: BORDER_RADIUS.surface,
