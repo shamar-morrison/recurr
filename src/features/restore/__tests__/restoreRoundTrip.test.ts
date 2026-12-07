@@ -57,6 +57,14 @@ it('restores a split exactly, and an old backup without split columns as not sha
   ]);
   const changed = [{ ...subs[0], split: { people: 3, myPercent: null } }, ...subs.slice(1)];
   expect(previewBackup(parsed, changed, [])[0].verdict).toBe('conflict');
+  // Either direction: a split only in the backup, or only on the device.
+  const unsplit = [{ ...subs[0], split: undefined }, ...subs.slice(1)];
+  expect(previewBackup(parsed, unsplit, [])[0]).toMatchObject({
+    verdict: 'conflict',
+    detail: expect.stringContaining('split'),
+  });
+  const deviceOnly = [...subs.slice(0, 2), { ...subs[2], split: { people: 2, myPercent: null } }];
+  expect(previewBackup(parsed, deviceOnly, [])[2].verdict).toBe('conflict');
 
   // Drop the three split columns, as in a backup from before shared costs.
   const [header, ...rows] = csv.split('\n');
