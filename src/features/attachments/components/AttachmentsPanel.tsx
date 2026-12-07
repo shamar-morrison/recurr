@@ -140,7 +140,7 @@ export function AttachmentsPanel({ subscriptionId, chargeDate, formatDay }: Prop
               <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                 {a.name}
               </Text>
-              <Text style={[styles.hint, { color: colors.secondaryText }]} numberOfLines={1}>
+              <Text style={[styles.hint, { color: colors.secondaryText }]} numberOfLines={2}>
                 {opening === a.id ? t('files.opening') : describe(a)}
               </Text>
             </View>

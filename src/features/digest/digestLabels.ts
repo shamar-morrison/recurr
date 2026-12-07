@@ -1,5 +1,5 @@
 import type { DigestSettings } from './digestSettings';
-import { appLocale } from '@/src/i18n';
+import { appLocale, t } from '@/src/i18n';
 
 /** "Sun" or "Sunday" in the device locale (0 = Sunday). */
 export const dayName = (weekday: number, style: 'short' | 'long') =>
@@ -17,5 +17,5 @@ export const digestTimeLabel = (hour: number, minute: number) =>
 export function digestSummary(digest: DigestSettings) {
   return digest.enabled
     ? `${dayName(digest.weekday, 'short')} · ${digestTimeLabel(digest.hour, digest.minute)}`
-    : 'Off';
+    : t('settings.off');
 }

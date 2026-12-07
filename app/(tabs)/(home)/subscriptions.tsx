@@ -404,7 +404,7 @@ export default function SubscriptionsHomeScreen() {
             </Text>
           )}
 
-          <Text style={[styles.gridCardDate, { color: billingColor }]} numberOfLines={1}>
+          <Text style={[styles.gridCardDate, { color: billingColor }]} numberOfLines={2}>
             {billingText}
           </Text>
         </Pressable>
@@ -1140,21 +1140,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.md,
   },
+  // Badges wrap to a second line rather than squeezing the category to "…".
   badgeRow: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-    overflow: 'hidden',
   },
   gridBadgeRow: {
     alignSelf: 'stretch',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    overflow: 'hidden',
   },
   /** Lets a long category truncate ("…") instead of wrapping or overflowing. */
   badgeShrink: {
@@ -1231,6 +1232,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   gridCardDate: {
+    textAlign: 'center',
     color: AppColors.secondaryText,
     fontSize: FONT_SIZE.sm,
     fontFamily: FONT_FAMILY.medium,

@@ -25,5 +25,6 @@ const insights: Strings<typeof en> = {
   savedByCancelling: 'Ahorrado al cancelar',
   detailedReport: 'Ver informe detallado',
   detailedReportHint: 'Gráficos, tendencias y análisis',
+  perMonth: '{{amount}}/mes',
 };
 export default insights;

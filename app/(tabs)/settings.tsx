@@ -37,7 +37,6 @@ import { useCalendarExport } from '@/src/features/calendar/useCalendarExport';
 import { useAppLock } from '@/src/features/appLock/AppLockProvider';
 import { digestSummary } from '@/src/features/digest/digestLabels';
 import {
-  ArrowRight01Icon,
   Calendar03Icon,
   CalendarCheckIn01Icon,
   CoinsIcon,
@@ -62,6 +61,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { WarningDot } from '@/src/components/ui/WarningDot';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { ListRow } from '@/src/components/ui/ListRow';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from '@/src/i18n';
 import { openLanguageSettings } from '@/src/i18n/openLanguageSettings';
@@ -71,6 +71,7 @@ interface SettingRowProps {
   iconColor: string;
   iconBg: string;
   label: string;
+  subtitle?: string;
   value?: string;
   isSwitch?: boolean;
   switchValue?: boolean;
@@ -84,11 +85,6 @@ interface SettingRowProps {
 const SUPPORT_EMAIL = 'shamar.morrison2000@gmail.com';
 
 function SettingRow({
-  icon,
-  iconColor,
-  iconBg,
-  label,
-  value,
   isSwitch,
   switchValue,
   onSwitchChange,
@@ -96,49 +92,28 @@ function SettingRow({
   showChevron = true,
   showWarning = false,
   colors,
+  ...row
 }: SettingRowProps) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={isSwitch}
-      style={[styles.row, { backgroundColor: colors.card }]}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
-        {React.cloneElement(icon as React.ReactElement<{ size?: number; color?: string }>, {
-          size: 20,
-          color: iconColor,
-        })}
-      </View>
-
-      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
-        {label}
-      </Text>
-
-      {isSwitch ? (
-        <Switch
-          value={switchValue}
-          onValueChange={onSwitchChange}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor={colors.card}
-        />
-      ) : (
-        <View style={styles.rowRight}>
-          {showWarning && (
-            <View style={styles.warningDot}>
-              <WarningDot testID={`${label}Warning`} />
-            </View>
-          )}
-          {value && (
-            <Text style={[styles.rowValue, { color: colors.secondaryText }]} numberOfLines={1}>
-              {value}
-            </Text>
-          )}
-          {showChevron && (
-            <AppIcon icon={ArrowRight01Icon} size={20} color={colors.secondaryText} />
-          )}
-        </View>
-      )}
-    </Pressable>
+    <ListRow
+      {...row}
+      onPress={isSwitch ? undefined : onPress}
+      showChevron={!isSwitch && showChevron}
+      backgroundColor={colors.card}
+      accessory={
+        isSwitch ? (
+          <Switch
+            value={switchValue}
+            onValueChange={onSwitchChange}
+            accessibilityLabel={row.label}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.card}
+          />
+        ) : showWarning ? (
+          <WarningDot testID={`${row.label}Warning`} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -551,7 +526,7 @@ export default function SettingsScreen() {
               icon={<AppIcon icon={Invoice01Icon} />}
               iconColor="#A855F7"
               iconBg="#F3E8FF"
-              label={t('settings.billingReminders')}
+              label={t('settings.reminders')}
               showWarning={showNotificationWarning}
               onPress={() => router.push('/reminders')}
             />
@@ -562,7 +537,7 @@ export default function SettingsScreen() {
               iconColor="#A855F7"
               iconBg="#F3E8FF"
               label={t('settings.weeklySummary')}
-              value={digestSummary(settings.weeklyDigest)}
+              subtitle={digestSummary(settings.weeklyDigest)}
               onPress={() => router.push('/weekly-digest')}
             />
           </View>
@@ -605,6 +580,7 @@ export default function SettingsScreen() {
                   iconColor="#0EA5E9"
                   iconBg="#E0F2FE"
                   label={t('settings.stillUsing')}
+                  subtitle={t('settings.stillUsingHint')}
                   isSwitch
                   switchValue={stillUsingOn}
                   onSwitchChange={toggleStillUsing}
@@ -880,41 +856,6 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.card,
     borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: SPACING.lg,
-    paddingHorizontal: SPACING.lg,
-    backgroundColor: AppColors.card,
-  },
-  iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: BORDER_RADIUS.round,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
-  },
-  rowLabel: {
-    flex: 1,
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.medium,
-    color: AppColors.text,
-  },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: SPACING.sm,
-  },
-  rowValue: {
-    fontSize: FONT_SIZE.lg,
-    color: AppColors.secondaryText,
-    marginRight: 6,
-    maxWidth: 160,
-  },
-  warningDot: {
-    marginRight: 6,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

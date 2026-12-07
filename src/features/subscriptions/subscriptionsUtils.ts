@@ -689,7 +689,7 @@ export function displacedPayment(sub: Subscription): string | undefined {
 export function calculateSubscriptionDuration(
   sub: Subscription,
   now: Date = new Date()
-): { years: number; months: number; days: number; formatted: string } {
+): { years: number; months: number; days: number; formatted: string; short: string } {
   // The calendar start day the details screen shows, not the instant's local day.
   const anchor = displayStartDay(sub) ?? new Date(sub.createdAt);
   anchor.setHours(0, 0, 0, 0);
@@ -699,7 +699,8 @@ export function calculateSubscriptionDuration(
 
   // If start date is in the future
   if (anchor.getTime() > today.getTime()) {
-    return { years: 0, months: 0, days: 0, formatted: t('subs.notStarted') };
+    const formatted = t('subs.notStarted');
+    return { years: 0, months: 0, days: 0, formatted, short: formatted };
   }
 
   let years = today.getFullYear() - anchor.getFullYear();
@@ -724,7 +725,15 @@ export function calculateSubscriptionDuration(
   if (months > 0) parts.push(t('subs.months', { count: months }));
   if (days > 0 || parts.length === 0) parts.push(t('subs.days', { count: days }));
 
-  return { years, months, days, formatted: parts.join(', ') };
+  // At most two parts, and no days once it's a month or more: "11 months",
+  // "1 year, 2 months", "12 days". Fits a stat tile.
+  const short = years
+    ? [t('subs.years', { count: years }), ...(months ? [t('subs.months', { count: months })] : [])]
+    : months
+      ? [t('subs.months', { count: months })]
+      : [t('subs.days', { count: days })];
+
+  return { years, months, days, formatted: parts.join(', '), short: short.join(', ') };
 }
 
 /**

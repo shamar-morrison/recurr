@@ -363,13 +363,14 @@ export default function InsightsScreen() {
                   <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
                     {t('insights.mostExpensive')}
                   </Text>
-                  <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={2}>
                     {insights.mostExpensive?.serviceName ?? '—'} ·{' '}
-                    {formatMoney(
-                      insights.mostExpensive?.monthlyEquivalent ?? 0,
-                      insights.mostExpensive?.currency ?? 'USD'
-                    )}
-                    /mo
+                    {t('insights.perMonth', {
+                      amount: formatMoney(
+                        insights.mostExpensive?.monthlyEquivalent ?? 0,
+                        insights.mostExpensive?.currency ?? 'USD'
+                      ),
+                    })}
                   </Text>
                 </View>
               </View>
@@ -386,7 +387,7 @@ export default function InsightsScreen() {
                   <Text style={[styles.highlightLabel, { color: colors.secondaryText }]}>
                     {t('insights.upcomingCharge')}
                   </Text>
-                  <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.highlightValue, { color: colors.text }]} numberOfLines={2}>
                     {insights.upcoming?.serviceName ?? '—'}
                     {insights.upcoming
                       ? t('insights.upcomingWhen', {

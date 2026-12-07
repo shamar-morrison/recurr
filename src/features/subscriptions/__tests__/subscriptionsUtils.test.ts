@@ -165,6 +165,19 @@ describe('calculateSubscriptionDuration', () => {
     expect(calculateSubscriptionDuration(sub, onStartDay).formatted).toBe('0 days');
   });
 
+  it('has a short form: at most two parts, no days once it is a month or more', () => {
+    const since = (y: number, m: number, d: number) =>
+      calculateSubscriptionDuration(
+        makeSubscription({ startDate: localDate(y, m, d) }),
+        new Date(localDate(2026, 12, 6, 10))
+      ).short;
+    expect(since(2026, 1, 2)).toBe('11 months');
+    expect(since(2025, 10, 1)).toBe('1 year, 2 months');
+    expect(since(2024, 12, 1)).toBe('2 years');
+    expect(since(2026, 11, 24)).toBe('12 days');
+    expect(since(2026, 12, 6)).toBe('0 days');
+  });
+
   it('reports "Not started" for a future start date', () => {
     const future = makeSubscription({ startDate: localDate(2026, 4, 1) });
     expect(calculateSubscriptionDuration(future, NOW).formatted).toBe('Not started');

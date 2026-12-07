@@ -18,7 +18,7 @@ export default {
   badgeA11y: 'Split {{count}} ways',
   cardA11y: 'your share {{share}} of {{total}}',
   detailsLabel: 'Shared by {{count}}',
-  detailsValue: 'Your share {{share}} ({{percent}}%)',
+  detailsValue: '{{share}} ({{percent}}%)',
   fullBill: 'Full bill {{amount}}',
   withShare: '{{total}} (your share {{share}})',
   savesPerMonth: 'Splitting saves you {{amount}} a month',

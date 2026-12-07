@@ -468,7 +468,9 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.surface,
     borderWidth: 1,
   },
+  // Takes what the amount leaves: a long status wraps instead of pushing it out.
   paymentLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
@@ -481,6 +483,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   paymentInfo: {
+    flex: 1,
     gap: 2,
   },
   paymentDate: {
@@ -492,6 +495,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.medium,
   },
   paymentAmounts: {
+    marginLeft: SPACING.md,
     alignItems: 'flex-end',
     gap: 2,
   },

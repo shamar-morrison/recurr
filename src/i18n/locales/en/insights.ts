@@ -22,4 +22,5 @@ export default {
   savedByCancelling: 'Saved by cancelling',
   detailedReport: 'View Detailed Report',
   detailedReportHint: 'Charts, trends & analytics',
+  perMonth: '{{amount}}/mo',
 };

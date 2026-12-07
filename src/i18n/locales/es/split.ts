@@ -21,7 +21,7 @@ const split: Strings<typeof en> = {
   badgeA11y: 'Dividido entre {{count}}',
   cardA11y: 'tu parte {{share}} de {{total}}',
   detailsLabel: 'Compartida entre {{count}}',
-  detailsValue: 'Tu parte {{share}} ({{percent}} %)',
+  detailsValue: '{{share}} ({{percent}} %)',
   fullBill: 'Total {{amount}}',
   withShare: '{{total}} (tu parte {{share}})',
   savesPerMonth: 'Dividir te ahorra {{amount}} al mes',

@@ -1,22 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   ArrowLeft01Icon,
-  ArrowRight01Icon,
   ArrowUpRightIcon,
-  Calendar03Icon,
   CancelCircleIcon,
-  CheckmarkCircle02Icon,
-  Clock01Icon,
-  Delete02Icon,
-  DollarCircleIcon,
   GiftIcon,
-  HourglassIcon,
   ListViewIcon,
-  NoteEditIcon,
   PauseCircleIcon,
   PlayCircle02Icon,
-  RepeatIcon,
-  UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo } from 'react';
 import {
@@ -32,10 +22,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppColors } from '@/constants/colors';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
+import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
+import { InfoRow } from '@/src/components/ui/InfoRow';
+import { SplitBadge } from '@/src/components/ui/SplitBadge';
+import { StatGrid, StatTile } from '@/src/components/ui/StatTiles';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { ListRow } from '@/src/components/ui/ListRow';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
@@ -87,12 +81,13 @@ type RouteParams = {
   id: string;
 };
 
-// Settings-style row component
+// Settings-style row (layout in ListRow).
 interface SettingRowProps {
   icon: React.ReactNode;
   iconColor: string;
   iconBg: string;
   label: string;
+  subtitle?: string;
   value?: string;
   onPress?: () => void;
   showChevron?: boolean;
@@ -100,53 +95,8 @@ interface SettingRowProps {
   colors: ReturnType<typeof useTheme>['colors'];
 }
 
-function SettingRow({
-  icon,
-  iconColor,
-  iconBg,
-  label,
-  value,
-  onPress,
-  showChevron = false,
-  valueColor,
-  colors,
-}: SettingRowProps) {
-  const content = (
-    <>
-      <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
-        {React.cloneElement(icon as React.ReactElement<{ size?: number; color?: string }>, {
-          size: 20,
-          color: iconColor,
-        })}
-      </View>
-
-      <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
-        {label}
-      </Text>
-
-      <View style={styles.rowRight}>
-        {value && (
-          <Text
-            style={[styles.rowValue, { color: valueColor ?? colors.secondaryText }]}
-            numberOfLines={1}
-          >
-            {value}
-          </Text>
-        )}
-        {showChevron && <AppIcon icon={ArrowRight01Icon} size={20} color={colors.secondaryText} />}
-      </View>
-    </>
-  );
-
-  if (onPress) {
-    return (
-      <Pressable onPress={onPress} style={styles.row}>
-        {content}
-      </Pressable>
-    );
-  }
-
-  return <View style={styles.row}>{content}</View>;
+function SettingRow({ colors: _colors, ...row }: SettingRowProps) {
+  return <ListRow {...row} />;
 }
 
 function Divider({ colors }: { colors: ReturnType<typeof useTheme>['colors'] }) {
@@ -470,25 +420,70 @@ export default function SubscriptionDetailsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         testID="subscriptionDetailsScreen"
       >
-        {/* Hero Section */}
-        <View style={styles.hero}>
-          <ServiceLogo
-            serviceName={subscription.serviceName}
-            domain={getServiceDomain(subscription.serviceName)}
-            size={80}
-          />
-          <Text style={[styles.serviceName, { color: colors.text }]}>
-            {subscription.serviceName}
-          </Text>
+        {/* Hero: what it costs and when */}
+        <View style={[styles.heroCard, { backgroundColor: colors.card }]}>
+          <View style={styles.heroTop}>
+            <ServiceLogo
+              serviceName={subscription.serviceName}
+              domain={getServiceDomain(subscription.serviceName)}
+              size={56}
+            />
+            <View style={styles.heroTitle}>
+              <Text style={[styles.serviceName, { color: colors.text }]} numberOfLines={2}>
+                {subscription.serviceName}
+              </Text>
+              <View style={styles.heroMeta}>
+                <CategoryBadge category={subscription.category} size="sm" />
+                <View
+                  style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}
+                  testID="subscriptionDetailsStatus"
+                >
+                  <AppIcon
+                    icon={isPaused ? PauseCircleIcon : PlayCircle02Icon}
+                    color={statusColor}
+                    size={14}
+                  />
+                  <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+                </View>
+                {derivedData.split && <SplitBadge people={derivedData.split.people} />}
+              </View>
+            </View>
+          </View>
 
-          {/* Status Badge */}
-          <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
-            {isPaused ? (
-              <AppIcon icon={PauseCircleIcon} color={statusColor} size={16} />
-            ) : (
-              <AppIcon icon={PlayCircle02Icon} color={statusColor} size={16} />
+          <View style={styles.priceBlock}>
+            <View style={styles.priceLine}>
+              <Text
+                style={[styles.price, { color: colors.text }]}
+                testID="subscriptionDetailsPrice"
+              >
+                {formatMoney(derivedData.myAmount, subscription.currency)}
+              </Text>
+              <Text style={[styles.priceCycle, { color: colors.secondaryText }]}>
+                {billingCycleLabel}
+              </Text>
+            </View>
+            {derivedData.split && (
+              <Text style={[styles.heroLine, { color: colors.secondaryText }]}>
+                {t('details.splitOf', {
+                  total: formatMoney(subscription.amount, subscription.currency),
+                  count: derivedData.split.people,
+                })}
+              </Text>
             )}
-            <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+            {derivedData.nextPayment && derivedData.daysUntil !== null && (
+              <Text
+                style={[styles.heroLine, { color: colors.text }]}
+                testID="subscriptionDetailsNext"
+              >
+                {t(activeTrial ? 'details.firstChargeLine' : 'details.nextPaymentLine', {
+                  date: formatDate(derivedData.nextPayment),
+                  when:
+                    derivedData.daysUntil <= 0
+                      ? t('details.whenToday')
+                      : t('details.whenInDays', { count: derivedData.daysUntil }),
+                })}
+              </Text>
+            )}
           </View>
 
           {cancel.kind !== 'active' && (
@@ -549,90 +544,123 @@ export default function SubscriptionDetailsScreen() {
           )}
         </View>
 
-        {/* Billing Information Section */}
+        {/* At a glance: figures as tiles, value over label */}
+        <View style={styles.section}>
+          <StatGrid>
+            <StatTile
+              value={formatMoney(derivedData.totalSpent, subscription.currency)}
+              label={t('details.spent')}
+              testID="detailsTileSpent"
+            />
+            <StatTile
+              value={String(derivedData.paymentCount)}
+              label={t('details.payments')}
+              testID="detailsTilePayments"
+            />
+            <StatTile
+              value={activeTrial ? t('details.onFreeTrial') : derivedData.duration.short}
+              label={t('details.subscribedTile')}
+              testID="detailsTileSubscribed"
+            />
+            <StatTile
+              value={derivedData.lastPayment ? formatDate(derivedData.lastPayment) : '—'}
+              label={t('details.lastPayment')}
+              testID="detailsTileLastPayment"
+            />
+            {derivedData.savings > 0 && (
+              <StatTile
+                value={formatMoney(derivedData.savings, subscription.currency)}
+                label={t('details.saved')}
+                valueColor={colors.positive}
+                testID="detailsTileSaved"
+              />
+            )}
+          </StatGrid>
+          <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
+            {t('details.includesEstimates')}
+          </Text>
+          <View style={[styles.card, styles.cardGap, { backgroundColor: colors.card }]}>
+            <ListRow
+              icon={<AppIcon icon={ListViewIcon} />}
+              iconColor="#A855F7"
+              iconBg="#F3E8FF"
+              label={t('details.paymentHistory')}
+              onPress={handleSeeAllPayments}
+              showChevron
+              testID="detailsPaymentHistory"
+            />
+          </View>
+        </View>
+
+        {/* Details: plain facts, no decorative icons */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            {t('details.billingSection')}
+            {t('details.detailsSection')}
           </Text>
           <View style={[styles.card, { backgroundColor: colors.card }]}>
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={DollarCircleIcon} />}
-              iconColor="#10B981"
-              iconBg="#D1FAE5"
-              label={t('details.price')}
-              value={formatMoney(subscription.amount, subscription.currency)}
-            />
-
-            {derivedData.split && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={UserGroupIcon} />}
-                  iconColor="#0EA5E9"
-                  iconBg="#E0F2FE"
+            {[
+              <InfoRow
+                key="start"
+                label={t('details.startDate')}
+                value={formatDate(derivedData.startDate)}
+              />,
+              derivedData.trial?.startedAt && (
+                <InfoRow
+                  key="trialStart"
+                  label={t('details.trialStarted')}
+                  value={formatDate(derivedData.trial.startedAt)}
+                />
+              ),
+              derivedData.trial && !derivedData.trial.active && (
+                <InfoRow
+                  key="trialEnd"
+                  label={t('details.trialEnded')}
+                  value={formatDate(derivedData.trial.endsAt)}
+                />
+              ),
+              subscription.endDate && (
+                <InfoRow
+                  key="end"
+                  label={t('details.endDate')}
+                  value={formatDate(displayEndDay(subscription)!)}
+                />
+              ),
+              derivedData.split && (
+                <InfoRow
+                  key="split"
                   label={t('split.detailsLabel', { count: derivedData.split.people })}
                   value={t('split.detailsValue', {
                     share: formatMoney(derivedData.myAmount, subscription.currency),
                     percent: sharePercent(subscription),
                   })}
                 />
-              </>
-            )}
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={RepeatIcon} />}
-              iconColor="#6366F1"
-              iconBg="#E0E7FF"
-              label={t('details.billingCycle')}
-              value={billingCycleLabel}
-            />
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={HourglassIcon} />}
-              iconColor="#F59E0B"
-              iconBg="#FEF3C7"
-              label={activeTrial ? t('details.trialEndsIn') : t('details.dueIn')}
-              value={
-                derivedData.daysUntil === null
-                  ? '—'
-                  : derivedData.daysUntil === 0
-                    ? t('details.today')
-                    : t('details.days', { count: derivedData.daysUntil })
-              }
-            />
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={Calendar03Icon} />}
-              iconColor="#8B5CF6"
-              iconBg="#EDE9FE"
-              label={activeTrial ? t('details.firstCharge') : t('details.nextPayment')}
-              value={derivedData.nextPayment ? formatDate(derivedData.nextPayment) : '—'}
-            />
-
-            {stillUsing?.answer === 'keep' && cancel.kind === 'active' && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={CheckmarkCircle02Icon} />}
-                  iconColor="#0EA5E9"
-                  iconBg="#E0F2FE"
+              ),
+              stillUsing?.answer === 'keep' && cancel.kind === 'active' && (
+                <InfoRow
+                  key="stillUsing"
                   label={t('details.stillUsing')}
                   value={t('details.confirmedOn', { date: formatDate(new Date(stillUsing.at)) })}
                 />
-              </>
-            )}
+              ),
+              websiteUrl && (
+                <InfoRow
+                  key="website"
+                  label={t('details.website')}
+                  value={websiteUrl.replace(/^https?:\/\//, '')}
+                  onPress={handleOpenWebsite}
+                  testID="detailsWebsite"
+                />
+              ),
+            ]
+              .filter(Boolean)
+              .map((row, i) => (
+                <React.Fragment key={i}>
+                  {i > 0 && (
+                    <View style={[styles.infoDivider, { backgroundColor: colors.border }]} />
+                  )}
+                  {row}
+                </React.Fragment>
+              ))}
           </View>
         </View>
 
@@ -649,154 +677,6 @@ export default function SubscriptionDetailsScreen() {
             />
           </View>
         ) : null}
-
-        {/* Statistics Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            {t('details.statisticsSection')}
-          </Text>
-          <View style={[styles.card, { backgroundColor: colors.card }]}>
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={DollarCircleIcon} />}
-              iconColor="#059669"
-              iconBg="#D1FAE5"
-              label={t('details.spent')}
-              value={formatMoney(derivedData.totalSpent, subscription.currency)}
-            />
-
-            {derivedData.savings > 0 && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={DollarCircleIcon} />}
-                  iconColor="#059669"
-                  iconBg="#D1FAE5"
-                  label={t('details.saved')}
-                  value={formatMoney(derivedData.savings, subscription.currency)}
-                  valueColor={colors.positive}
-                />
-              </>
-            )}
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={ListViewIcon} />}
-              iconColor="#EC4899"
-              iconBg="#FCE7F3"
-              label={t('details.payments')}
-              value={String(derivedData.paymentCount)}
-            />
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={Clock01Icon} />}
-              iconColor="#06B6D4"
-              iconBg="#CFFAFE"
-              label={t('details.subscribedFor')}
-              value={activeTrial ? t('details.onFreeTrial') : derivedData.duration.formatted}
-            />
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={Calendar03Icon} />}
-              iconColor="#8B5CF6"
-              iconBg="#EDE9FE"
-              label={t('details.startDate')}
-              value={formatDate(derivedData.startDate)}
-            />
-
-            {derivedData.trial?.startedAt && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={GiftIcon} />}
-                  iconColor="#7C3AED"
-                  iconBg="#EDE9FE"
-                  label={t('details.trialStarted')}
-                  value={formatDate(derivedData.trial.startedAt)}
-                />
-              </>
-            )}
-
-            {derivedData.trial && !derivedData.trial.active && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={GiftIcon} />}
-                  iconColor="#7C3AED"
-                  iconBg="#EDE9FE"
-                  label={t('details.trialEnded')}
-                  value={formatDate(derivedData.trial.endsAt)}
-                />
-              </>
-            )}
-
-            {subscription.endDate && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={Calendar03Icon} />}
-                  iconColor="#EF4444"
-                  iconBg="#FEE2E2"
-                  label={t('details.endDate')}
-                  value={formatDate(displayEndDay(subscription)!)}
-                />
-              </>
-            )}
-
-            <Divider colors={colors} />
-
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={Calendar03Icon} />}
-              iconColor="#6366F1"
-              iconBg="#E0E7FF"
-              label={t('details.lastPayment')}
-              value={derivedData.lastPayment ? formatDate(derivedData.lastPayment) : '—'}
-            />
-
-            {/* Website (if available) */}
-            {websiteUrl && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={ArrowUpRightIcon} />}
-                  iconColor="#3B82F6"
-                  iconBg="#DBEAFE"
-                  label={t('details.website')}
-                  value={websiteUrl.replace('https://', '')}
-                  valueColor={colors.tint}
-                  onPress={handleOpenWebsite}
-                  showChevron
-                />
-              </>
-            )}
-
-            {/* See All Payments */}
-            <Divider colors={colors} />
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={ListViewIcon} />}
-              iconColor="#A855F7"
-              iconBg="#F3E8FF"
-              label={t('details.seeAllPayments')}
-              onPress={handleSeeAllPayments}
-              showChevron
-            />
-          </View>
-        </View>
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
@@ -819,7 +699,7 @@ export default function SubscriptionDetailsScreen() {
                   iconColor="#DC2626"
                   iconBg="#FEE2E2"
                   label={help.direct.label}
-                  value={t('details.signInMayBeNeeded')}
+                  subtitle={t('details.signInMayBeNeeded')}
                   onPress={() => openLink(help.direct!.url)}
                   showChevron
                 />
@@ -830,7 +710,7 @@ export default function SubscriptionDetailsScreen() {
                   iconColor="#3B82F6"
                   iconBg="#DBEAFE"
                   label={t('details.openSite', { site: help.website.replace(/^https?:\/\//, '') })}
-                  value={t('details.accountSubscription')}
+                  subtitle={t('details.accountSubscription')}
                   onPress={() => openLink(help.website!)}
                   showChevron
                 />
@@ -856,86 +736,44 @@ export default function SubscriptionDetailsScreen() {
           </View>
         )}
 
-        {/* Action Buttons */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            {t('details.actionsSection')}
-          </Text>
-          <View style={[styles.card, { backgroundColor: colors.card }]}>
-            <SettingRow
-              colors={colors}
-              icon={<AppIcon icon={NoteEditIcon} />}
-              iconColor="#3B82F6"
-              iconBg="#DBEAFE"
-              label={t('details.edit')}
-              onPress={handleEdit}
-              showChevron
+        {/* Actions: full-width buttons, so labels never wrap beside an icon */}
+        <View style={styles.actions}>
+          <Button title={t('details.edit')} onPress={handleEdit} testID="detailsEdit" />
+          {derivedData.cancellable && (
+            <Button
+              variant="secondary"
+              title={
+                activeTrial ? t('details.iCancelledTrial') : t('details.iCancelledSubscription')
+              }
+              onPress={handleCancel}
+              testID="detailsCancel"
             />
-
-            {derivedData.cancellable && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={CancelCircleIcon} />}
-                  iconColor="#D97706"
-                  iconBg="#FEF3C7"
-                  label={
-                    activeTrial ? t('details.iCancelledTrial') : t('details.iCancelledSubscription')
-                  }
-                  onPress={handleCancel}
-                  showChevron
-                />
-              </>
-            )}
-            {cancel.kind === 'cancelled' && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={CancelCircleIcon} />}
-                  iconColor="#6B7280"
-                  iconBg="#F3F4F6"
-                  label={t('details.undoCancellation')}
-                  onPress={handleUndoCancel}
-                  showChevron
-                />
-              </>
-            )}
-            {cancel.kind === 'ended' && subscription.billingCycle !== 'One-Time' && (
-              <>
-                <Divider colors={colors} />
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={PlayCircle02Icon} />}
-                  iconColor="#10B981"
-                  iconBg="#D1FAE5"
-                  label={t('details.resubscribe')}
-                  onPress={handleResubscribe}
-                  showChevron
-                />
-              </>
-            )}
-
-            <Divider colors={colors} />
-
-            <Pressable
-              onPress={handleDelete}
-              style={styles.row}
-              disabled={deleteMutation.isPending}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: 'rgba(255,68,56,0.12)' }]}>
-                {deleteMutation.isPending ? (
-                  <ActivityIndicator size="small" color={AppColors.negative} />
-                ) : (
-                  <AppIcon icon={Delete02Icon} size={20} color={AppColors.negative} />
-                )}
-              </View>
-              <Text style={[styles.rowLabel, { color: AppColors.negative }]} numberOfLines={1}>
-                {t('details.delete')}
-              </Text>
-            </Pressable>
-          </View>
+          )}
+          {cancel.kind === 'cancelled' && (
+            <Button
+              variant="secondary"
+              title={t('details.undoCancellation')}
+              onPress={handleUndoCancel}
+              testID="detailsUndoCancel"
+            />
+          )}
+          {cancel.kind === 'ended' && subscription.billingCycle !== 'One-Time' && (
+            <Button
+              variant="secondary"
+              title={t('details.resubscribe')}
+              onPress={handleResubscribe}
+              testID="detailsResubscribe"
+            />
+          )}
+          <Button
+            variant="ghost"
+            title={t('details.delete')}
+            textStyle={{ color: colors.negative }}
+            onPress={handleDelete}
+            loading={deleteMutation.isPending}
+            disabled={deleteMutation.isPending}
+            testID="detailsDelete"
+          />
         </View>
       </ScrollView>
     </>
@@ -966,24 +804,71 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.semiBold,
   },
-  hero: {
+  heroCard: {
+    borderRadius: BORDER_RADIUS.surface,
+    padding: SPACING.lg,
+    gap: SPACING.lg,
+    marginBottom: SPACING.xl,
+  },
+  heroTop: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingVertical: SPACING.lg,
-    marginBottom: SPACING.lg,
+  },
+  heroTitle: {
+    flex: 1,
+    gap: SPACING.xs,
+  },
+  heroMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  priceBlock: {
+    gap: 2,
+  },
+  priceLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: SPACING.sm,
+  },
+  price: {
+    fontSize: 32,
+    fontFamily: FONT_FAMILY.bold,
+    letterSpacing: -0.8,
+  },
+  priceCycle: {
+    fontSize: FONT_SIZE.lg,
+    fontFamily: FONT_FAMILY.medium,
+  },
+  heroLine: {
+    fontSize: FONT_SIZE.md,
+    fontFamily: FONT_FAMILY.medium,
+  },
+  actions: {
+    gap: SPACING.md,
+    marginTop: SPACING.sm,
+  },
+  cardGap: {
+    marginTop: SPACING.md,
+  },
+  infoDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: SPACING.lg,
   },
   serviceName: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.5,
-    textAlign: 'center',
+    letterSpacing: -0.4,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    gap: 4,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
     borderRadius: BORDER_RADIUS.compact,
   },
   trialBanner: {
@@ -1015,10 +900,10 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.xs,
   },
   statusText: {
-    fontSize: FONT_SIZE.sm,
+    fontSize: FONT_SIZE.xs,
     fontFamily: FONT_FAMILY.bold,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   section: {
     marginBottom: SPACING.xl,
@@ -1033,35 +918,6 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: BORDER_RADIUS.surface,
     overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: SPACING.lg,
-    paddingHorizontal: SPACING.lg,
-  },
-  iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: BORDER_RADIUS.round,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.md,
-  },
-  rowLabel: {
-    flex: 1,
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.medium,
-  },
-  rowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: SPACING.sm,
-  },
-  rowValue: {
-    fontSize: FONT_SIZE.lg,
-    marginRight: 6,
-    maxWidth: 160,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
