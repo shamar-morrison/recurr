@@ -22,7 +22,9 @@ export interface SpendingSummary {
   daily: number;
   /** Recurring subscriptions due to charge again (trials included, paused and ended not). */
   activeCount: number;
-  /** Largest first; the rest under Other once there are too many to show. */
+  /** Every category with a cost, largest first: the By category list. */
+  byCategory: CategoryShare[];
+  /** The same for the bar: the smallest under Other once there are too many to show. */
   categories: CategoryShare[];
   /** Price rises in the last 12 months on subscriptions still charging, and what they add a month. */
   priceRises: { count: number; monthly: number };
@@ -71,31 +73,38 @@ export function spendingSummary(
     });
   }
 
+  const all = [...byCategory]
+    .filter(([, amount]) => amount > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, amount]) => ({
+      category,
+      monthly: amount,
+      share: monthly > 0 ? amount / monthly : 0,
+    }));
+
   return {
     monthly,
     yearly: monthly * 12,
     daily: (monthly * 12) / 365,
     activeCount,
-    categories: categoryShares(byCategory, monthly),
+    byCategory: all,
+    categories: forTheBar(all),
     priceRises,
   };
 }
 
-function categoryShares(byCategory: Map<string, number>, total: number): CategoryShare[] {
-  const sorted = [...byCategory].filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]);
-  let shown = sorted;
-  if (sorted.length > MAX_CATEGORY_SEGMENTS) {
-    // Other is where the rest go, so it isn't shown twice.
-    const named = sorted.filter(([category]) => category !== OTHER);
-    const top = named.slice(0, MAX_CATEGORY_SEGMENTS - 1);
-    const rest = sorted
-      .filter((entry) => !top.includes(entry))
-      .reduce((sum, [, amount]) => sum + amount, 0);
-    shown = [...top, [OTHER, rest]];
-  }
-  return shown.map(([category, amount]) => ({
-    category,
-    monthly: amount,
-    share: total > 0 ? amount / total : 0,
-  }));
+/** Past MAX_CATEGORY_SEGMENTS, the largest stay and the rest go under Other. */
+function forTheBar(all: CategoryShare[]): CategoryShare[] {
+  if (all.length <= MAX_CATEGORY_SEGMENTS) return all;
+  // Other is where the rest go, so it isn't shown twice.
+  const top = all.filter((c) => c.category !== OTHER).slice(0, MAX_CATEGORY_SEGMENTS - 1);
+  const rest = all.filter((c) => !top.includes(c));
+  return [
+    ...top,
+    {
+      category: OTHER,
+      monthly: rest.reduce((sum, c) => sum + c.monthly, 0),
+      share: rest.reduce((sum, c) => sum + c.share, 0),
+    },
+  ];
 }

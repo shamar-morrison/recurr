@@ -48,6 +48,7 @@ describe('what your subscriptions cost', () => {
       yearly: 0,
       daily: 0,
       activeCount: 0,
+      byCategory: [],
       categories: [],
       priceRises: { count: 0, monthly: 0 },
     });
@@ -82,6 +83,22 @@ describe('categories', () => {
       ['Other', 25],
     ]);
     expect(s.categories.reduce((sum, c) => sum + c.share, 0)).toBeCloseTo(1);
+  });
+
+  it('keeps every category for the By category list', () => {
+    const s = summary(
+      ['Streaming', 'Software', 'Music', 'Health', 'AI'].map((category, i) =>
+        sub({ category, amount: 10 - i })
+      )
+    );
+    expect(s.byCategory.map((c) => c.category)).toEqual([
+      'Streaming',
+      'Software',
+      'Music',
+      'Health',
+      'AI',
+    ]);
+    expect(s.byCategory[0]).toEqual({ category: 'Streaming', monthly: 10, share: 10 / 40 });
   });
 
   it('shows four as they are', () => {

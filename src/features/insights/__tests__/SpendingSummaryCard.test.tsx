@@ -14,6 +14,7 @@ const summary = (over: Partial<SpendingSummary> = {}): SpendingSummary => ({
   yearly: 1200,
   daily: 1200 / 365,
   activeCount: 3,
+  byCategory: [],
   categories: [
     { category: 'Streaming', monthly: 60, share: 0.6 },
     { category: 'Music', monthly: 40, share: 0.4 },

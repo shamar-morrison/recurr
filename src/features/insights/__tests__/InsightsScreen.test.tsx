@@ -53,3 +53,27 @@ it('counts a subscription added this month in full, not as a 12-month average', 
   expect(screen.getByTestId('insightsPaidLast12Months')).toHaveTextContent(/^\$10\.00/);
   expect(screen.getByTestId('insightsActiveCount')).toHaveTextContent('1active');
 });
+
+it('lists categories at what they cost now, like the card above', async () => {
+  mockQuery.data = [
+    makeSubscription({
+      id: 'n',
+      category: 'Streaming',
+      amount: 10,
+      startDate: localDate(2026, 7, 1),
+      billingDay: 1,
+    }),
+    // Paid all last year, but ended: no longer a cost.
+    makeSubscription({
+      id: 'm',
+      category: 'Music',
+      amount: 50,
+      startDate: localDate(2025, 6, 1),
+      billingDay: 1,
+      endDate: localDate(2026, 6, 30),
+    }),
+  ];
+  await render(<InsightsScreen />);
+  expect(screen.getByTestId('insightsCategory_Streaming')).toHaveTextContent(/\$10\.00/);
+  expect(screen.queryByTestId('insightsCategory_Music')).toBeNull();
+});
