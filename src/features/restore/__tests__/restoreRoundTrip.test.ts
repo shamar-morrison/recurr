@@ -89,3 +89,11 @@ it('rejects a split outside the limits, or a share without a head count', () => 
   expect(parseBackup(withCells('3', '100')).errors[0].message).toMatch(/My share %/);
   expect(parseBackup(withCells('', '40')).errors[0].message).toBe('My Share % needs Split People.');
 });
+
+it('keeps the id an unshared spreadsheet row had before shared costs', () => {
+  const csv =
+    'Service Name,Amount,Currency,Billing Cycle,Billing Day,Start Date\nNetflix,15.49,USD,Monthly,5,2026-01-05';
+  const [row] = previewBackup(parseBackup(csv, 'YMD' as never), [], []);
+  // The id main gave this row: re-importing an already-restored sheet stays "identical".
+  expect(row.sub.id).toBe('csv_sheet_7gd1e_1dyffo8_0');
+});

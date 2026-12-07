@@ -23,6 +23,7 @@ const day = (n?: number | null) => (n == null ? null : formatDate(new Date(n), '
 /** Compare portable fields only: a pending sync flag, device ID or later
  * updatedAt must never turn a successful retry into a conflict. */
 function comparable(s: Subscription, legacy: boolean) {
+  const split = normalizeSplit(s.split);
   return {
     service: s.serviceName,
     category: s.category,
@@ -46,7 +47,8 @@ function comparable(s: Subscription, legacy: boolean) {
     cancelled: legacy ? day(s.cancelledAt) : (s.cancelledAt ?? null),
     originalTerm: day(displayPriorEnd(s)?.getTime()),
     prices: (s.priceHistory ?? []).map((p) => [p.amount, p.currency, day(p.until)]),
-    split: normalizeSplit(s.split),
+    // Only when set: unshared rows keep the signature (and csv_sheet_ id) they had before splits.
+    ...(split && { split }),
     gaps: (s.billingGaps ?? []).map((g) => [day(g.endedOn), day(g.resumedOn)]),
     payments: Object.keys(s.paymentLogs ?? {}).length
       ? Object.entries(s.paymentLogs!)

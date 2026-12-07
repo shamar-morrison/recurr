@@ -71,7 +71,7 @@ export function SplitSection({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="radio"
-      accessibilityState={{ selected: active, disabled }}
+      accessibilityState={{ checked: active, disabled }}
       style={[
         styles.chip,
         { backgroundColor: colors.card, borderColor: colors.border },

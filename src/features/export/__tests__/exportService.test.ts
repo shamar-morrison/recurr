@@ -116,6 +116,15 @@ describe('shared costs', () => {
     expect(solo.endsWith(',,,')).toBe(true);
   });
 
+  it('rounds your share the same way in the CSV and the report', () => {
+    const half = shared({ people: 2, myPercent: null });
+    half.amount = 2.67;
+    const csvShare = generateCSV([half], 'DD/MM/YYYY').split('\n')[1].split(',').at(-1);
+    expect(generateMarkdown([half])).toContain(
+      `| USD ${Number(csvShare).toFixed(2)} (split 2 ways) |`
+    );
+  });
+
   it('adds your share to the Markdown report', () => {
     const md = generateMarkdown([shared({ people: 4, myPercent: null }), shared(null)]);
     expect(md).toContain('| USD 5.75 (split 4 ways) |');

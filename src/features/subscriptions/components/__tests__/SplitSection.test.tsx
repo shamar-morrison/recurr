@@ -41,6 +41,8 @@ describe('SplitSection', () => {
       'Your share: $5.75 of $22.99'
     );
     expect(screen.queryByTestId('subscriptionEditorSplitPercent')).toBeNull();
+    expect(screen.getByTestId('subscriptionEditorSplitEqual')).toBeChecked();
+    expect(screen.getByTestId('subscriptionEditorSplitCustom')).not.toBeChecked();
   });
 
   it('steps the head count and stops at the limits', async () => {

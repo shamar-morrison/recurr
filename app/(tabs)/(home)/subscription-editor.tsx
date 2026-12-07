@@ -74,7 +74,7 @@ import {
 } from '@/src/features/subscriptions/types';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { t } from '@/src/i18n';
-import { shareOf } from '@/src/features/subscriptions/split';
+import { priceWithShare, shareOf } from '@/src/features/subscriptions/split';
 import { cycleLabel } from '@/src/i18n/labels';
 
 type RouteParams = {
@@ -588,8 +588,8 @@ export default function SubscriptionEditorScreen() {
               : (freshSub?.snoozedUntil ?? null),
           status: newStatus,
           priceHistory,
-          // undefined = keep the existing split (status-only change).
-          split: shouldMerge ? form.split : undefined,
+          // A status-only change keeps the stored split (fresh read, not the snapshot).
+          split: shouldMerge ? form.split : (freshSub.split ?? null),
         };
 
         await persistEdit(
@@ -872,7 +872,15 @@ export default function SubscriptionEditorScreen() {
                       onSelectPreset={form.selectTrialPreset}
                       isPresetSelected={form.isTrialPresetSelected}
                       formatDate={formatDate}
-                      amountLabel={form.amount > 0 ? formatMoney(form.amount, form.currency) : null}
+                      amountLabel={
+                        form.amount > 0
+                          ? priceWithShare(
+                              form.amount,
+                              form.amount * shareOf({ split: form.split }),
+                              form.currency
+                            )
+                          : null
+                      }
                       trialHasEnded={form.trialHasEnded}
                       reminderDefaulted={form.trialReminderDefaulted}
                       trialError={form.trialError}

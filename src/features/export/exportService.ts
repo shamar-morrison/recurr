@@ -49,6 +49,9 @@ function escapeCSV(value: string | number | boolean | null | undefined): string 
   return str;
 }
 
+/** Your share of the bill to the cent, the same in the CSV and the Markdown report. */
+const myShareRounded = (sub: Subscription) => Math.round(sub.amount * shareOf(sub) * 100) / 100;
+
 /**
  * CSV column headers
  */
@@ -164,7 +167,7 @@ export function generateCSV(
       ),
       escapeCSV(split?.people ?? ''),
       escapeCSV(split?.myPercent ?? ''),
-      escapeCSV(split ? Math.round(sub.amount * shareOf(sub) * 100) / 100 : ''),
+      escapeCSV(split ? myShareRounded(sub) : ''),
       ...(backup
         ? [
             withLogs ? 3 : 2,
@@ -236,7 +239,7 @@ export function generateMarkdown(subscriptions: Subscription[]): string {
       escapeCell(sub.trialEndsAt ? new Date(sub.trialEndsAt).toLocaleDateString(appLocale()) : '-'),
       escapeCell(
         split
-          ? `${sub.currency} ${(sub.amount * shareOf(sub)).toFixed(2)} (${t('split.splitWays', {
+          ? `${sub.currency} ${myShareRounded(sub).toFixed(2)} (${t('split.splitWays', {
               count: split.people,
             })})`
           : '-'
