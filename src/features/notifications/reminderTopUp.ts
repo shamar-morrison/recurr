@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
 import {
+  BILLING_CHANNEL_ID,
   cancelNotification,
   hasNotificationPermissions,
   hasUpcomingReminder,
@@ -27,7 +28,8 @@ import { appLanguage } from '@/src/i18n';
  *   save its id and clear the snooze.
  *
  * Unlike rescheduleAllReminders it never cancels pending notifications
- * (except one replaced because it is in another language), so snoozes survive. Delivered free-trial warnings are never repeated (see
+ * (except one replaced because it is in another language or was scheduled
+ * without its Android channel), so snoozes survive. Delivered free-trial warnings are never repeated (see
  * the trial reminder records in notificationService).
  *
  * @returns how many subscriptions were updated (callers refresh caches).
@@ -45,9 +47,15 @@ export async function topUpReminders(
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     // A reminder written in another language (the phone's changed) counts as
     // missing: a new one replaces it. Older reminders carry no language: English.
+    // So does one scheduled before reminders named their Android channel on the
+    // trigger: those landed in the default channel.
     pendingIds = new Set(
       scheduled
-        .filter((n) => (n.content?.data?.language ?? 'en') === appLanguage())
+        .filter(
+          (n) =>
+            (n.content?.data?.language ?? 'en') === appLanguage() &&
+            n.content?.data?.channel === BILLING_CHANNEL_ID
+        )
         .map((n) => n.identifier)
     );
   } catch (error) {

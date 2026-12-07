@@ -49,6 +49,9 @@ describe('trial reminders', () => {
     expect(call().content.body).toContain('$15.49');
     expect(call().content.body).toContain('Tue, Mar 24');
     expect(call().content.categoryIdentifier).toBe(TRIAL_REMINDER_CATEGORY_ID);
+    // Android reads the channel from the trigger; content.android is not an option.
+    expect(call().trigger.channelId).toBe('billing-reminders');
+    expect(call().content).not.toHaveProperty('android');
     expect(call().content.data).toMatchObject({ type: 'billing_reminder', trial: true });
   });
 

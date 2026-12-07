@@ -50,7 +50,13 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   pending = [];
   scheduleMock.mockClear();
-  pendingMock.mockImplementation(async () => pending.map((identifier) => ({ identifier })));
+  // Pending reminders as scheduled now: tagged with their Android channel.
+  pendingMock.mockImplementation(async () =>
+    pending.map((identifier) => ({
+      identifier,
+      content: { data: { channel: 'billing-reminders' } },
+    }))
+  );
   jest.spyOn(console, 'log').mockImplementation(() => {});
 });
 let afterThisTest: (() => void) | null = null;
@@ -120,10 +126,29 @@ describe('topUpReminders', () => {
     const sub = await synced({ notificationId: 'tagged' });
     pending = ['tagged'];
     pendingMock.mockImplementation(async () =>
-      pending.map((identifier) => ({ identifier, content: { data: { language: 'en' } } }))
+      pending.map((identifier) => ({
+        identifier,
+        content: { data: { language: 'en', channel: 'billing-reminders' } },
+      }))
     );
     expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(0);
     expect(scheduleMock).not.toHaveBeenCalled();
+  });
+
+  it('moves a reminder scheduled before the channel fix onto the billing channel', async () => {
+    const sub = await synced({ notificationId: 'default-channel' });
+    pending = ['default-channel'];
+    pendingMock.mockImplementation(async () =>
+      pending.map((identifier) => ({ identifier, content: { data: { language: 'en' } } }))
+    );
+    const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    cancel.mockClear();
+
+    expect((await topUpReminders([sub], { remindersEnabled: true })).changed).toBe(1);
+    const request = scheduleMock.mock.calls[0][0];
+    expect(request.trigger.channelId).toBe('billing-reminders');
+    expect(request.content.data.channel).toBe('billing-reminders');
+    expect(cancel).toHaveBeenCalledWith('default-channel');
   });
 
   it('never touches an active snooze', async () => {
