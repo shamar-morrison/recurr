@@ -55,7 +55,7 @@ export default function SpendingHistoryScreen() {
   const selected = found >= 0 ? found : history.months.length - 1;
 
   const open = useCallback((id: string) => {
-    router.push({ pathname: '/(tabs)/(home)/subscription-details', params: { id } });
+    router.push({ pathname: '/subscription-details', params: { id } });
   }, []);
   const colorOf = useCallback(
     (name: string) => customCategories.find((c) => c.name === name)?.color,

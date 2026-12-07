@@ -6,15 +6,27 @@ import { StackHeader } from '@/src/components/ui/StackHeader';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
 
-function HomeHeader({ options }: NativeStackHeaderProps) {
-  return (
-    <StackHeader
-      title={t('home.headerTitle')}
-      subtitle={t('home.headerSubtitle')}
-      headerRight={options.headerRight?.({ canGoBack: false })}
-    />
-  );
+/** A tab's first screen: a title and subtitle, and no back button. */
+function createTabHeader(title: () => string, subtitle: () => string) {
+  return function TabHeader({ options }: NativeStackHeaderProps) {
+    return (
+      <StackHeader
+        title={title()}
+        subtitle={subtitle()}
+        headerRight={options.headerRight?.({ canGoBack: false })}
+      />
+    );
+  };
 }
+
+const HomeHeader = createTabHeader(
+  () => t('home.headerTitle'),
+  () => t('home.headerSubtitle')
+);
+const CalendarHeader = createTabHeader(
+  () => t('calendar.headerTitle'),
+  () => t('calendar.headerSubtitle')
+);
 
 /**
  * Factory to create a simple header component with a configurable default title.
@@ -34,14 +46,24 @@ const EditorHeader = createSimpleHeader(() => t('home.subscription'));
 const DetailsHeader = createSimpleHeader(() => t('details.title'));
 const HistoryHeader = createSimpleHeader(() => t('history.title'));
 const SpendingHistoryHeader = createSimpleHeader(() => t('spendingHistory.title'));
-const CalendarHeader = createSimpleHeader(() => t('calendar.title'));
 
-export default function HomeStackLayout() {
+/**
+ * The Subscriptions and Calendar tabs share this stack and the screens in this
+ * folder, so a subscription opened from the Calendar stays in the Calendar
+ * tab. Each tab starts on its own screen: (home)/subscriptions and
+ * (calendar)/calendar. Inside the stack, push paths without a group
+ * ('/subscription-details'): Expo Router keeps the current tab.
+ */
+export const unstable_settings = {
+  anchor: 'subscriptions',
+  calendar: { anchor: 'calendar' },
+};
+
+export default function TabStackLayout({ segment }: { segment: string }) {
   const { colors } = useTheme();
 
   return (
     <Stack
-      initialRouteName="subscriptions"
       screenOptions={{
         headerShadowVisible: false,
         contentStyle: {
@@ -49,12 +71,21 @@ export default function HomeStackLayout() {
         },
       }}
     >
-      <Stack.Screen
-        name="subscriptions"
-        options={{
-          header: (props) => <HomeHeader {...props} />,
-        }}
-      />
+      {segment === '(calendar)' ? (
+        <Stack.Screen
+          name="calendar"
+          options={{
+            header: (props) => <CalendarHeader {...props} />,
+          }}
+        />
+      ) : (
+        <Stack.Screen
+          name="subscriptions"
+          options={{
+            header: (props) => <HomeHeader {...props} />,
+          }}
+        />
+      )}
       <Stack.Screen
         name="subscription-details"
         options={{
@@ -91,12 +122,6 @@ export default function HomeStackLayout() {
         name="spending-history"
         options={{
           header: (props) => <SpendingHistoryHeader {...props} />,
-        }}
-      />
-      <Stack.Screen
-        name="calendar"
-        options={{
-          header: (props) => <CalendarHeader {...props} />,
         }}
       />
     </Stack>

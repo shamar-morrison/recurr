@@ -75,7 +75,7 @@ export function DuplicateNotice({
       <Pressable
         onPress={() =>
           router.push({
-            pathname: '/(tabs)/(home)/subscription-details',
+            pathname: '/subscription-details',
             params: { id: first.id },
           })
         }

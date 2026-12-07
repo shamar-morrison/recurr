@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import React from 'react';
 
-import SubscriptionDetailsScreen from '@/app/(tabs)/(home)/subscription-details';
+import SubscriptionDetailsScreen from '@/app/(tabs)/(home,calendar)/subscription-details';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '../types';
 
@@ -73,7 +73,7 @@ it('shows figures as tiles, the label never beside its value', async () => {
   expect(screen.queryByTestId('detailsTileSaved')).toBeNull();
   fireEvent.press(screen.getByTestId('detailsPaymentHistory'));
   expect(router.push).toHaveBeenCalledWith(
-    expect.objectContaining({ pathname: '/(tabs)/(home)/payment-history' })
+    expect.objectContaining({ pathname: '/payment-history' })
   );
 });
 

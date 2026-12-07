@@ -1,5 +1,7 @@
 export default {
-  title: 'Calendar',
+  tab: 'Calendar',
+  headerTitle: 'My Calendar',
+  headerSubtitle: 'Every charge, day by day',
   export: 'Add charges to calendar',
   exportPremium: 'Add charges to calendar (Premium)',
   emptyTitle: 'No charges to show',

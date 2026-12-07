@@ -182,7 +182,7 @@ export default function SubscriptionDetailsScreen() {
 
   const handleEdit = useCallback(() => {
     router.push({
-      pathname: '/(tabs)/(home)/subscription-editor',
+      pathname: '/subscription-editor',
       params: { id: subscriptionId },
     });
   }, [subscriptionId]);
@@ -330,7 +330,7 @@ export default function SubscriptionDetailsScreen() {
 
   const handleSeeAllPayments = useCallback(() => {
     router.push({
-      pathname: '/(tabs)/(home)/payment-history',
+      pathname: '/payment-history',
       params: { id: subscriptionId },
     });
   }, [subscriptionId]);

@@ -151,7 +151,7 @@ it('opens the Calendar on the week a digest describes', async () => {
     notification: { request: { content: { data: { type: 'weekly_digest', day: '2026-06-23' } } } },
   });
   expect(router.navigate).toHaveBeenCalledWith({
-    pathname: '/(tabs)/(home)/calendar',
+    pathname: '/(tabs)/(calendar)/calendar',
     params: { date: '2026-06-23', at: expect.any(String) },
   });
   expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe('useDigestSchedule', () => {
     await act(async () => {});
     expect(Notifications.clearLastNotificationResponseAsync).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith({
-      pathname: '/(tabs)/(home)/calendar',
+      pathname: '/(tabs)/(calendar)/calendar',
       params: { date: '2026-06-23', at: expect.any(String) },
     });
     (router.navigate as jest.Mock).mockClear();

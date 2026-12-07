@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import React from 'react';
 
-import SpendingHistoryScreen from '@/app/(tabs)/(home)/spending-history';
+import SpendingHistoryScreen from '@/app/(tabs)/(home,calendar)/spending-history';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 
@@ -90,7 +90,7 @@ it('opens on this month, and shows another month’s charges when its bar is tap
   expect(text('historyCharge_n_2026-03-10')).toHaveTextContent(/Netflix.*\$15\.00.*Paid/);
   await fireEvent.press(text('historyCharge_n_2026-03-10'));
   expect(router.push).toHaveBeenCalledWith({
-    pathname: '/(tabs)/(home)/subscription-details',
+    pathname: '/subscription-details',
     params: { id: 'n' },
   });
 });

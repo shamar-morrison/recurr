@@ -1,18 +1,31 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
 
-import CalendarScreen from '@/app/(tabs)/(home)/calendar';
+import CalendarScreen from '@/app/(tabs)/(calendar)/calendar';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '@/src/features/subscriptions/types';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 let mockParams: { date?: string; at?: string } = {};
+// The Calendar tab: its tabPress listeners, and whether the calendar is on screen.
+const mockTab = { listeners: new Set<() => void>(), focused: true };
+const mockNavigation = {
+  isFocused: () => mockTab.focused,
+  getParent: () => ({
+    addListener: (_event: string, listener: () => void) => {
+      mockTab.listeners.add(listener);
+      return () => mockTab.listeners.delete(listener);
+    },
+  }),
+};
 jest.mock('expo-router', () => ({
   router: { push: (...a: unknown[]) => mockRouter.push(...a), back: () => mockRouter.back() },
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => mockNavigation,
 }));
+const pressCalendarTab = () => act(() => mockTab.listeners.forEach((listener) => listener()));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ firstWeekday: 2 }] }));
 jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
 jest.mock('@/src/context/ThemeContext', () => {
@@ -51,6 +64,7 @@ beforeEach(() => {
   mockRouter.push.mockClear();
   mockParams = {};
   mockQuery = { data: subs, isLoading: false };
+  mockTab.focused = true;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -87,6 +101,24 @@ it('moves between months and back to today', async () => {
   expect(screen.getByTestId('calendarMonth')).toHaveTextContent('June 2026');
 });
 
+it('comes back to today when its tab is tapped while it is showing', async () => {
+  await render(<CalendarScreen />);
+  await fireEvent.press(screen.getByTestId('calendarNext'));
+  await fireEvent.press(screen.getByTestId('calendarDay_2026-07-03'));
+  await pressCalendarTab();
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('June 2026');
+  expect(within(screen.getByTestId('calendarDayList')).getByText('Due today')).toBeTruthy();
+});
+
+it('stays on its month when the tab is tapped from a subscription it opened', async () => {
+  await render(<CalendarScreen />);
+  await fireEvent.press(screen.getByTestId('calendarNext'));
+  // A subscription is open on top: the tab only pops back to the calendar.
+  mockTab.focused = false;
+  await pressCalendarTab();
+  expect(screen.getByTestId('calendarMonth')).toHaveTextContent('July 2026');
+});
+
 it('stops at the earliest month and two years ahead', async () => {
   await render(<CalendarScreen />);
   for (let i = 0; i < 5; i++) await fireEvent.press(screen.getByTestId('calendarPrev'));
@@ -107,7 +139,7 @@ it('opens the subscription from a charge', async () => {
   await render(<CalendarScreen />);
   await fireEvent.press(screen.getByTestId('calendarCharge_n'));
   expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: '/(tabs)/(home)/subscription-details',
+    pathname: '/subscription-details',
     params: { id: 'n' },
   });
 });
@@ -116,6 +148,9 @@ it('offers to add a subscription when there are none', async () => {
   mockQuery = { data: [], isLoading: false };
   await render(<CalendarScreen />);
   expect(screen.getByTestId('calendarEmpty')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Add subscription'));
+  // In the Calendar tab's own stack.
+  expect(mockRouter.push).toHaveBeenCalledWith('/subscription-editor');
 });
 
 it('opens on the day a weekly digest points to', async () => {

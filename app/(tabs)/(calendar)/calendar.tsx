@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import * as Localization from 'expo-localization';
 import {
   ArrowLeft01Icon,
@@ -119,6 +119,22 @@ export default function CalendarScreen() {
     [settings.currency, total]
   );
 
+  const goToday = useCallback(() => {
+    setShown({ year: now.getFullYear(), month: now.getMonth() });
+    setSelected(today);
+  }, [now, today]);
+
+  // Tapping the Calendar tab on the calendar itself comes back to today
+  // (with a subscription open, the tab first pops back to the calendar).
+  const navigation = useNavigation();
+  useEffect(() => {
+    const tabs = navigation.getParent();
+    if (!tabs) return;
+    return tabs.addListener('tabPress' as never, () => {
+      if (navigation.isFocused()) goToday();
+    });
+  }, [navigation, goToday]);
+
   const step = (delta: number) =>
     setShown((m) => {
       const next = new Date(m.year, m.month + delta, 1);
@@ -127,20 +143,6 @@ export default function CalendarScreen() {
   const atFirst = monthIndex(shown) <= monthIndex(bounds.first);
   const atLast = monthIndex(shown) >= monthIndex(bounds.last);
   const onCurrentMonth = shown.year === now.getFullYear() && shown.month === now.getMonth();
-
-  const headerLeft = useCallback(
-    () => (
-      <Pressable
-        onPress={() => router.back()}
-        style={[styles.headerButton, { backgroundColor: colors.tertiaryBackground }]}
-        accessibilityLabel={t('common.back')}
-        testID="calendarBack"
-      >
-        <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={22} />
-      </Pressable>
-    ),
-    [colors]
-  );
 
   const headerRight = useCallback(
     () => (
@@ -158,34 +160,28 @@ export default function CalendarScreen() {
 
   if (isLoading) {
     return (
-      <>
-        <Stack.Screen options={{ title: t('calendar.title'), headerLeft }} />
-        <View style={[styles.centered, { backgroundColor: colors.background }]}>
-          <ActivityIndicator color={colors.tint} size="large" />
-        </View>
-      </>
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.tint} size="large" />
+      </View>
     );
   }
 
   if (subs.length === 0) {
     return (
-      <>
-        <Stack.Screen options={{ title: t('calendar.title'), headerLeft }} />
-        <View style={[styles.centered, { backgroundColor: colors.background }]}>
-          <EmptyState
-            icon={<AppIcon icon={Calendar03Icon} color={colors.secondaryText} size={40} />}
-            title={t('calendar.emptyTitle')}
-            description={t('calendar.emptyHint')}
-            action={
-              <Button
-                title={t('home.addSubscription')}
-                onPress={() => router.push('/(tabs)/(home)/subscription-editor')}
-              />
-            }
-            testID="calendarEmpty"
-          />
-        </View>
-      </>
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon={<AppIcon icon={Calendar03Icon} color={colors.secondaryText} size={40} />}
+          title={t('calendar.emptyTitle')}
+          description={t('calendar.emptyHint')}
+          action={
+            <Button
+              title={t('home.addSubscription')}
+              onPress={() => router.push('/subscription-editor')}
+            />
+          }
+          testID="calendarEmpty"
+        />
+      </View>
     );
   }
 
@@ -198,7 +194,7 @@ export default function CalendarScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('calendar.title'), headerLeft, headerRight }} />
+      <Stack.Screen options={{ headerRight }} />
       <SafeAreaView
         style={[styles.container, { backgroundColor: colors.background }]}
         edges={['bottom']}
@@ -230,7 +226,7 @@ export default function CalendarScreen() {
             </View>
             {!onCurrentMonth && (
               <Pressable
-                onPress={() => setShown({ year: now.getFullYear(), month: now.getMonth() })}
+                onPress={goToday}
                 style={[styles.todayButton, { backgroundColor: colors.badgeBackground }]}
                 testID="calendarToday"
               >
@@ -332,7 +328,7 @@ function ChargeRow({
     <Pressable
       onPress={() =>
         router.push({
-          pathname: '/(tabs)/(home)/subscription-details',
+          pathname: '/subscription-details',
           params: { id: charge.subscriptionId },
         })
       }

@@ -6,7 +6,6 @@ const home: Strings<typeof en> = {
   headerTitle: 'Mis suscripciones',
   headerSubtitle: 'Gestiona tus pagos recurrentes',
   subscription: 'Suscripción',
-  calendar: 'Calendario',
   addSubscription: 'Agregar suscripción',
   addSubscriptionButton: 'Agregar suscripción',
   paused: 'En pausa',

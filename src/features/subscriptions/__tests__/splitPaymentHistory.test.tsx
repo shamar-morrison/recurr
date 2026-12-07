@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import React from 'react';
 
-import PaymentHistoryScreen from '@/app/(tabs)/(home)/payment-history';
+import PaymentHistoryScreen from '@/app/(tabs)/(home,calendar)/payment-history';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 
 jest.mock('expo-router', () => ({

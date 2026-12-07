@@ -5,7 +5,6 @@ import {
   AddCircleIcon,
   ArrowDown01Icon,
   ArrowUp01Icon,
-  Calendar03Icon,
   CancelCircleIcon,
   CrownIcon,
   GridViewIcon,
@@ -227,24 +226,14 @@ export default function SubscriptionsHomeScreen() {
 
   const headerRight = useCallback(() => {
     return (
-      <View style={styles.headerActions}>
-        <Pressable
-          onPress={() => router.push('/(tabs)/(home)/calendar')}
-          style={styles.headerButton}
-          accessibilityLabel={t('home.calendar')}
-          testID="subscriptionsHeaderCalendar"
-        >
-          <AppIcon icon={Calendar03Icon} color={colors.tint} size={20} />
-        </Pressable>
-        <Pressable
-          onPress={handleAdd}
-          style={styles.headerButton}
-          accessibilityLabel={t('home.addSubscription')}
-          testID="subscriptionsHeaderAdd"
-        >
-          <AppIcon icon={Add01Icon} color={colors.tint} size={20} />
-        </Pressable>
-      </View>
+      <Pressable
+        onPress={handleAdd}
+        style={styles.headerButton}
+        accessibilityLabel={t('home.addSubscription')}
+        testID="subscriptionsHeaderAdd"
+      >
+        <AppIcon icon={Add01Icon} color={colors.tint} size={20} />
+      </Pressable>
     );
   }, [handleAdd, colors]);
 
@@ -849,10 +838,6 @@ function formatShortDate(iso: string): string {
 const shadowColor = 'rgba(15,23,42,0.12)';
 
 const styles = StyleSheet.create({
-  headerActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
   headerButton: {
     width: 40,
     height: 40,

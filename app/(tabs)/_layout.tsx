@@ -9,7 +9,12 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useReminderTopUp } from '@/src/features/notifications/useReminderTopUp';
 import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/useDigestSchedule';
-import { CreditCardIcon, ChartBarLineIcon, Settings01Icon } from '@hugeicons/core-free-icons';
+import {
+  Calendar03Icon,
+  ChartBarLineIcon,
+  CreditCardIcon,
+  Settings01Icon,
+} from '@hugeicons/core-free-icons';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { t } from '@/src/i18n';
@@ -57,6 +62,15 @@ export default function TabLayout() {
           title: t('home.title'),
           tabBarIcon: ({ color, size }) => (
             <AppIcon icon={CreditCardIcon} color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="(calendar)"
+        options={{
+          title: t('calendar.tab'),
+          tabBarIcon: ({ color, size }) => (
+            <AppIcon icon={Calendar03Icon} color={color} size={size} />
           ),
         }}
       />

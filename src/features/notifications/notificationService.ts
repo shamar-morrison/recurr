@@ -835,7 +835,7 @@ export async function getScheduledNotifications(): Promise<Notifications.Notific
  */
 export function openDigestWeek(day: unknown) {
   router.navigate({
-    pathname: '/(tabs)/(home)/calendar',
+    pathname: '/(tabs)/(calendar)/calendar',
     params: typeof day === 'string' ? { date: day, at: String(Date.now()) } : {},
   });
 }

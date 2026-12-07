@@ -47,7 +47,7 @@ it('names the price and cycle of the subscription already tracked, and opens it'
   expect(screen.getByText('You already track Netflix · $15.49 monthly.')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('duplicateNoticeView'));
   expect(mockPush).toHaveBeenCalledWith({
-    pathname: '/(tabs)/(home)/subscription-details',
+    pathname: '/subscription-details',
     params: { id: 'n' },
   });
 });

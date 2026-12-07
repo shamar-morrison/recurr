@@ -2,7 +2,9 @@ import type en from '../en/calendar';
 import type { Strings } from '../types';
 
 const calendar: Strings<typeof en> = {
-  title: 'Calendario',
+  tab: 'Calendario',
+  headerTitle: 'Mi calendario',
+  headerSubtitle: 'Todos tus cobros, día a día',
   export: 'Agregar cobros al calendario',
   exportPremium: 'Agregar cobros al calendario (Premium)',
   emptyTitle: 'No hay cobros que mostrar',
