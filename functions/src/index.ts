@@ -7,16 +7,14 @@
  * SECURITY:
  * - Requires Firebase Auth Bearer token in Authorization header
  * - Verifies token and compares uid to request userId
- * - CORS restricted to allowed origins
+ * - No browser origins allowed (the app calls from native code)
  *
- * SETUP INSTRUCTIONS:
- * 1. Create a service account in Google Cloud Console with Play Android Developer API access
- * 2. Download the JSON key file
- * 3. Set the config variables:
- *    firebase functions:config:set google.service_account="$(cat service-account.json)"
- *    firebase functions:config:set cors.allowed_origins="https://your-app.com"
- *
- * Or use a secret manager to store the credentials securely.
+ * SETUP (no keys or config to store):
+ * The function calls the Google Play Developer API as its own runtime service
+ * account (Application Default Credentials). That account must be:
+ * 1. invited in Play Console > Users and permissions, with access to view
+ *    orders and subscriptions for the app, and
+ * 2. in a project with the Google Play Android Developer API enabled.
  */
 
 import * as admin from 'firebase-admin';
@@ -26,17 +24,6 @@ import { google } from 'googleapis';
 // Initialize Firebase Admin
 admin.initializeApp();
 const db = admin.firestore();
-
-// Allowed origins for CORS (configure via firebase functions:config:set)
-// Default to empty array which will reject all cross-origin requests
-const getAllowedOrigins = (): string[] => {
-  const originsConfig = functions.config().cors?.allowed_origins;
-  if (!originsConfig) {
-    // In development, you might want to allow localhost
-    return ['http://localhost:8081', 'http://localhost:19006'];
-  }
-  return originsConfig.split(',').map((o: string) => o.trim());
-};
 
 // Request body interface
 interface ValidatePurchaseRequest {
@@ -81,17 +68,10 @@ async function verifyAuthToken(
 }
 
 /**
- * Handle CORS with origin whitelist
+ * Answer CORS preflights. The app calls from native Android code (no Origin
+ * header), so no browser origin is ever allowed.
  */
 function handleCors(req: functions.https.Request, res: functions.Response): boolean {
-  const origin = req.headers.origin;
-  const allowedOrigins = getAllowedOrigins();
-
-  // Check if origin is allowed
-  if (origin && allowedOrigins.includes(origin)) {
-    res.set('Access-Control-Allow-Origin', origin);
-  }
-
   res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.set('Access-Control-Max-Age', '3600');
@@ -162,30 +142,8 @@ export const validateAndroidPurchase = functions.https.onRequest(
         packageName,
       });
 
-      // Get service account credentials from config or environment
-      const serviceAccountConfig = functions.config().google?.service_account;
-
-      if (!serviceAccountConfig) {
-        console.error('[validateAndroidPurchase] Service account not configured');
-        res.status(500).json({ valid: false, message: 'Server configuration error' });
-        return;
-      }
-
-      let credentials;
-      try {
-        credentials =
-          typeof serviceAccountConfig === 'string'
-            ? JSON.parse(serviceAccountConfig)
-            : serviceAccountConfig;
-      } catch {
-        console.error('[validateAndroidPurchase] Failed to parse service account');
-        res.status(500).json({ valid: false, message: 'Server configuration error' });
-        return;
-      }
-
-      // Create auth client
+      // Auth as the function's own service account: no stored key.
       const auth = new google.auth.GoogleAuth({
-        credentials,
         scopes: ['https://www.googleapis.com/auth/androidpublisher'],
       });
 
@@ -297,12 +255,8 @@ export const validateAndroidPurchase = functions.https.onRequest(
         message: 'Failed to validate purchase',
       };
 
-      // Include debug details only in explicit development mode or emulator
-      // Secure default: treat missing/unknown environment config as production
-      const envMode = functions.config().environment?.mode;
-      const isEmulator = process.env.FUNCTIONS_EMULATOR === 'true';
-
-      if (envMode === 'development' || isEmulator) {
+      // Include debug details only in the emulator.
+      if (process.env.FUNCTIONS_EMULATOR === 'true') {
         errorResponse.debug = {
           googleApiError: googleError?.message,
           googleApiCode: googleError?.code,
