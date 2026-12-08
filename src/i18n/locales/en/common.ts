@@ -30,4 +30,5 @@ export default {
   unknownError: 'Unknown error',
   sharingUnavailable: 'Sharing is not available',
   tryAgain: 'Try again',
+  shortDate: '{{month}} {{day}}, {{year}}',
 };

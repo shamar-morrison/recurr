@@ -26,6 +26,24 @@ export function getLogoUrl(domain: string, theme: LogoTheme): string | null {
   return `https://img.logo.dev/${domain}?token=${LOGO_DEV_TOKEN}&format=webp&theme=${theme}&fallback=404`;
 }
 
+/**
+ * Logos whose artwork leaves a wide empty margin in logo.dev's image, with how
+ * much larger to draw them so they match the rest. Measured from the images
+ * (December 2026): most logos fill 80–100% of their image, Netflix's N 38%,
+ * Shudder's and Peloton's 61%. All are centred, so scaling from the middle
+ * works, and the dark versions are the same shape.
+ */
+const LOGO_ZOOM: Record<string, number> = {
+  'netflix.com': 2.2,
+  'shudder.com': 1.3,
+  'onepeloton.com': 1.3,
+};
+
+/** How much larger to draw a domain's logo; 1 for most. */
+export function logoZoom(domain: string | undefined): number {
+  return (domain && LOGO_ZOOM[domain]) || 1;
+}
+
 type UseServiceLogoResult = {
   /** The logo URL to try loading, or null if no domain/token */
   logoUrl: string | null;

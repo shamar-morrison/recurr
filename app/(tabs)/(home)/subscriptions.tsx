@@ -17,7 +17,6 @@ import {
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -38,6 +37,8 @@ import { TrialBadge } from '@/src/components/ui/TrialBadge';
 import { BudgetMeter } from '@/src/features/budgets/BudgetMeter';
 import { budgetStatus, NO_BUDGETS } from '@/src/features/budgets/budgets';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { SubscriptionSkeletons } from '@/src/components/ui/SubscriptionSkeleton';
+import { usePendingDraftItems } from '@/src/features/onboarding/importStatus';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { HORIZONTAL_SCROLL_PROPS } from '@/src/components/ui/horizontalScrollProps';
 import { getServiceDomain } from '@/src/constants/services';
@@ -95,6 +96,7 @@ export default function SubscriptionsHomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('Date');
   const [showSortMenu, setShowSortMenu] = useState(false);
+  const pendingDraftItems = usePendingDraftItems();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   // Load saved view mode on mount
@@ -151,10 +153,12 @@ export default function SubscriptionsHomeScreen() {
     return result;
   }, [filter, items, searchQuery, sortBy]);
 
+  // Onboarding's subscriptions on their way take their places in the limit
+  // too, so adding by hand meanwhile can't go over it.
   const atFreeLimit = useMemo(() => {
     if (isPremium || configLoading) return false;
-    return items.length >= freeTierLimit;
-  }, [isPremium, items.length, freeTierLimit, configLoading]);
+    return items.length + pendingDraftItems >= freeTierLimit;
+  }, [isPremium, items.length, pendingDraftItems, freeTierLimit, configLoading]);
 
   // The card's figures come from the Calendar's month totals.
   const today = useDayKey();
@@ -447,6 +451,7 @@ export default function SubscriptionsHomeScreen() {
           trend={trend}
           currency={settings.currency}
           activeCount={subscriptionsDueThisMonth.length}
+          loading={subscriptionsQuery.isLoading || pendingDraftItems > 0}
           budget={
             overallBudget ? (
               <Pressable
@@ -462,13 +467,21 @@ export default function SubscriptionsHomeScreen() {
                 />
               </Pressable>
             ) : !budgetHintDismissed && items.length > 0 ? (
-              <View style={styles.budgetHintRow}>
-                <Pressable onPress={() => router.push('/budgets')} testID="homeBudgetHint">
+              // A full-width bar split into two big targets, so a tap near
+              // the words never falls through to the card and flips it.
+              <View style={styles.budgetHintRow} testID="homeBudgetHintRow">
+                <Pressable
+                  onPress={() => router.push('/budgets')}
+                  style={({ pressed }) => [styles.budgetHintLink, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  testID="homeBudgetHint"
+                >
                   <Text style={styles.budgetHintText}>{t('home.setBudget')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={dismissBudgetHint}
-                  hitSlop={8}
+                  style={({ pressed }) => [styles.budgetHintClose, pressed && styles.pressed]}
+                  accessibilityRole="button"
                   accessibilityLabel={t('home.dismissBudgetHint')}
                   testID="homeBudgetHintDismiss"
                 >
@@ -703,13 +716,21 @@ export default function SubscriptionsHomeScreen() {
         </View>
 
         {subscriptionsQuery.isLoading ? (
-          <View style={styles.loadingBox} testID="subscriptionsLoading">
-            <ActivityIndicator color={colors.tint} />
-            <Text style={[styles.loadingText, { color: colors.secondaryText }]}>
-              {t('home.loading')}
-            </Text>
-          </View>
-        ) : null}
+          <SubscriptionSkeletons
+            count={4}
+            mode={viewMode}
+            label={t('home.loading')}
+            testID="subscriptionsLoading"
+          />
+        ) : (
+          // Onboarding's subscriptions on their way into a new account.
+          <SubscriptionSkeletons
+            count={pendingDraftItems}
+            mode={viewMode}
+            label={t('home.loading')}
+            testID="subscriptionsArriving"
+          />
+        )}
 
         {subscriptionsQuery.isError ? (
           <View style={styles.errorBox} testID="subscriptionsError">
@@ -720,7 +741,7 @@ export default function SubscriptionsHomeScreen() {
           </View>
         ) : null}
 
-        {!subscriptionsQuery.isLoading && filteredItems.length === 0 ? (
+        {!subscriptionsQuery.isLoading && !pendingDraftItems && filteredItems.length === 0 ? (
           <EmptyState
             icon={
               filter === 'All' && !searchQuery ? (
@@ -760,6 +781,7 @@ export default function SubscriptionsHomeScreen() {
     subscriptionsDueThisMonth,
     subscriptionsQuery.isError,
     subscriptionsQuery.isLoading,
+    pendingDraftItems,
     filteredItems.length,
     trend,
     colors,
@@ -851,22 +873,34 @@ const styles = StyleSheet.create({
   heroBudget: {
     marginTop: SPACING.md,
   },
+  pressed: { opacity: 0.7 },
   budgetHintRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
+    minHeight: 48,
+    borderRadius: BORDER_RADIUS.control,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    overflow: 'hidden',
+  },
+  budgetHintLink: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+  },
+  budgetHintClose: {
+    width: 48,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: SPACING.md,
+    justifyContent: 'center',
   },
   budgetHintText: {
-    flexShrink: 1,
     color: '#fff',
-    fontSize: FONT_SIZE.sm,
+    fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.semiBold,
   },
   budgetHintDismiss: {
     color: 'rgba(255,255,255,0.8)',
-    fontSize: FONT_SIZE.md,
-    paddingHorizontal: SPACING.xs,
+    fontSize: FONT_SIZE.lg,
   },
   premiumPill: {
     flexDirection: 'row',
@@ -1018,17 +1052,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: FONT_FAMILY.semiBold,
     letterSpacing: -0.1,
-  },
-  loadingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: SPACING.md,
-  },
-  loadingText: {
-    color: AppColors.secondaryText,
-    fontSize: 13,
-    fontFamily: FONT_FAMILY.semiBold,
   },
   errorBox: {
     borderRadius: BORDER_RADIUS.surface,

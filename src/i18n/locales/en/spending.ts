@@ -3,7 +3,7 @@ export default {
   thisMonthAmount: 'This month: {{amount}}',
   noCharges: 'No charges this month',
   nothingMore: 'Nothing more to pay this month',
-  stillToCome: '{{amount}} still to come',
+  stillToCome: '{{amount}} left to be paid',
   activeThisMonth: 'Active subscriptions this month',
   trend: 'Spending trend',
   showThisMonth: 'Show this month',

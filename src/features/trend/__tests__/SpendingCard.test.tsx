@@ -55,7 +55,7 @@ beforeEach(async () => {
 it("shows this month's total and what is still to come", async () => {
   await show();
   expect(screen.getByTestId('spendingCardTotal')).toHaveTextContent('$84.20');
-  expect(screen.getByTestId('spendingCardToCome')).toHaveTextContent('$31.50 still to come');
+  expect(screen.getByTestId('spendingCardToCome')).toHaveTextContent('$31.50 left to be paid');
   expect(screen.getByText('This month')).toBeTruthy();
 });
 
@@ -174,4 +174,36 @@ it('follows the reduce motion setting, including changes while the app is open',
   expect(mockChartProps.at(-1)!.isAnimated).toBe(true);
   await act(async () => changed(true));
   expect(mockChartProps.at(-1)!.isAnimated).toBe(false);
+});
+
+it('holds the figures’ places while they load, instead of showing $0, and doesn’t flip', async () => {
+  await render(
+    <SpendingCard
+      trend={trend({ thisMonth: 0, stillToCome: 0 })}
+      currency="USD"
+      activeCount={0}
+      budget={<Text testID="budget">Budget</Text>}
+      loading
+    />
+  );
+  expect(screen.getByLabelText('Loading subscriptions…')).toBeTruthy();
+  expect(screen.queryByTestId('spendingCardTotal')).toBeNull();
+  expect(screen.queryByText('No charges this month')).toBeNull();
+  expect(screen.queryByTestId('budget')).toBeNull();
+  expect(screen.queryByTestId('spendingCardFlip')).toBeNull();
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.queryByTestId('spendingCardBack', hidden)).toBeNull();
+});
+
+it('turns back to the front when loading starts while it shows the trend', async () => {
+  const props = { trend: trend(), currency: 'USD', activeCount: 4 };
+  await render(<SpendingCard {...props} />);
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.getByTestId('spendingCardBack')).toBeTruthy();
+  await screen.rerender(<SpendingCard {...props} loading />);
+  expect(screen.queryByTestId('spendingCardBack', hidden)).toBeNull();
+  expect(screen.getByTestId('spendingCardLoading')).toBeTruthy();
+  await screen.rerender(<SpendingCard {...props} />);
+  expect(screen.getByTestId('spendingCardTotal')).toBeTruthy();
+  expect(screen.getByTestId('spendingCardFlip')).toBeTruthy();
 });

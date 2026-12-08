@@ -12,6 +12,15 @@ interface BaseDateInputFieldProps {
   textColor: string;
   onDateChange: (date: Date) => void;
   disabled?: boolean;
+  /** The earliest date the picker offers. */
+  minimumDate?: Date;
+  accessibilityLabel?: string;
+  /**
+   * Opening the picker picks the date it shows. iOS's inline picker reports
+   * nothing until the date is changed, so without this, the date it opens on
+   * would look chosen without being so. (Android's dialog reports it on OK.)
+   */
+  commitShownDate?: boolean;
   testID?: string;
 }
 
@@ -24,6 +33,9 @@ function BaseDateInputField({
   textColor,
   onDateChange,
   disabled = false,
+  minimumDate,
+  accessibilityLabel,
+  commitShownDate,
   testID,
 }: BaseDateInputFieldProps) {
   const { colors } = useTheme();
@@ -50,8 +62,13 @@ function BaseDateInputField({
           { backgroundColor: colors.card, borderColor: colors.border },
           disabled && styles.disabledInput,
         ]}
-        onPress={() => setShowPicker(true)}
+        onPress={() => {
+          setShowPicker(true);
+          if (commitShownDate && Platform.OS === 'ios') onDateChange(pickerValue);
+        }}
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         testID={testID}
       >
         <Text style={[styles.dateText, { color: textColor }]}>{displayText}</Text>
@@ -61,6 +78,7 @@ function BaseDateInputField({
           value={pickerValue}
           mode="date"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          minimumDate={minimumDate}
           onChange={handleChange}
         />
       )}
@@ -107,6 +125,10 @@ interface OptionalDateInputFieldProps {
   onChange: (date: Date | null) => void;
   placeholder?: string;
   disabled?: boolean;
+  minimumDate?: Date;
+  accessibilityLabel?: string;
+  /** Opening the picker while empty picks the date it opens on (see the base field). */
+  fillOnOpen?: boolean;
   formatDate: (date: Date) => string;
   testID?: string;
 }
@@ -120,17 +142,23 @@ export function OptionalDateInputField({
   placeholder = t('common.optional'),
   disabled = false,
   formatDate,
+  minimumDate,
+  accessibilityLabel,
+  fillOnOpen,
   testID,
 }: OptionalDateInputFieldProps) {
   const { colors } = useTheme();
 
   return (
     <BaseDateInputField
-      pickerValue={value || new Date()}
+      pickerValue={value || minimumDate || new Date()}
       displayText={value ? formatDate(value) : placeholder}
       textColor={value ? colors.text : colors.secondaryText}
       onDateChange={onChange}
       disabled={disabled}
+      minimumDate={minimumDate}
+      accessibilityLabel={accessibilityLabel}
+      commitShownDate={fillOnOpen && !value}
       testID={testID}
     />
   );

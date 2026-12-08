@@ -83,3 +83,21 @@ it('records the currency picked from the list', async () => {
     expect.objectContaining({ next: expect.objectContaining({ currency: 'EUR' }) })
   );
 });
+
+it('reads a decimal comma in the amount paid', async () => {
+  const onSave = jest.fn().mockResolvedValue(undefined);
+  await render(
+    <PaymentLogModal
+      item={item}
+      expected={null}
+      onSave={onSave}
+      onClose={jest.fn()}
+      formatDate={() => 'March 31'}
+    />
+  );
+  await fireEvent.changeText(screen.getByLabelText('Amount paid'), '12,50');
+  await fireEvent.press(screen.getByText('Confirm paid'));
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ next: expect.objectContaining({ amount: 12.5 }) })
+  );
+});

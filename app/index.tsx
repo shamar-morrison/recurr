@@ -9,7 +9,8 @@ export default function Index() {
   const { isReady, user, hasCompletedOnboarding } = useAuth();
   const { colors } = useTheme();
 
-  if (!isReady) {
+  // Wait for the onboarding flag too, so a returning user isn't sent to it.
+  if (!isReady || (!user && hasCompletedOnboarding === null)) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.tint} />
@@ -17,15 +18,16 @@ export default function Index() {
     );
   }
 
+  if (user) {
+    return <Redirect href="/(tabs)/(home)/subscriptions" />;
+  }
+
+  // Onboarding until the first sign-in on this phone; the sign-in screen after.
   if (!hasCompletedOnboarding) {
     return <Redirect href="/onboarding" />;
   }
 
-  if (!user) {
-    return <Redirect href="/auth" />;
-  }
-
-  return <Redirect href="/(tabs)/(home)/subscriptions" />;
+  return <Redirect href="/auth" />;
 }
 
 const styles = StyleSheet.create({

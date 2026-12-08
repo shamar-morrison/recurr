@@ -1,5 +1,5 @@
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { Toast } from '@/src/components/ui/Toast';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
@@ -27,7 +28,13 @@ type Props = {
   saving: boolean;
   onSave: () => void;
   onClose: () => void;
-  /** testIDs are this plus Close and Save. */
+  /**
+   * Why it can't be saved yet. With this, Save still looks greyed out but a
+   * tap says what's missing, in a toast under the header, instead of doing
+   * nothing.
+   */
+  blockedReason?: string | null;
+  /** testIDs are this plus Close, Save and Toast. */
   testIDPrefix: string;
   children: React.ReactNode;
 };
@@ -44,14 +51,28 @@ export function FormSheet({
   saving,
   onSave,
   onClose,
+  blockedReason,
   testIDPrefix,
   children,
 }: Props) {
   const { colors } = useTheme();
+  const [toast, setToast] = useState<{ message: string | null; id: number }>({
+    message: null,
+    id: 0,
+  });
+  // A closed sheet keeps its state (it's mounted once): a toast cut short by
+  // closing mustn't come back, and be read out again, on the next opening.
+  useEffect(() => {
+    if (!visible) setToast((t) => (t.message ? { ...t, message: null } : t));
+  }, [visible]);
   const close = () => {
     if (!saving) onClose();
   };
   const enabled = canSave && !saving;
+  const pressSave = () => {
+    if (enabled) onSave();
+    else if (!saving && blockedReason) setToast((t) => ({ message: blockedReason, id: t.id + 1 }));
+  };
 
   return (
     <Modal
@@ -75,11 +96,17 @@ export function FormSheet({
             {title}
           </Text>
           <Pressable
-            onPress={onSave}
-            disabled={!enabled}
+            onPress={pressSave}
+            // Still tappable while incomplete when it can say what's missing.
+            disabled={saving || (!enabled && !blockedReason)}
             style={styles.save}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !enabled, busy: saving }}
+            // Tappable when it can say what's missing, so screen readers can tap it too.
+            accessibilityState={{
+              disabled: saving || (!enabled && !blockedReason),
+              busy: saving,
+            }}
+            accessibilityHint={!enabled && !saving ? (blockedReason ?? undefined) : undefined}
             testID={`${testIDPrefix}Save`}
           >
             {saving ? (
@@ -95,6 +122,15 @@ export function FormSheet({
               </Text>
             )}
           </Pressable>
+        </View>
+
+        <View style={styles.toastSpot}>
+          <Toast
+            message={toast.message}
+            id={toast.id}
+            onHide={() => setToast((t) => ({ ...t, message: null }))}
+            testID={`${testIDPrefix}Toast`}
+          />
         </View>
 
         <KeyboardAvoidingView
@@ -135,4 +171,6 @@ const styles = StyleSheet.create({
   save: { minWidth: 56, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   saveText: { fontSize: FONT_SIZE.lg, fontFamily: FONT_FAMILY.bold },
   content: { padding: SPACING.xl, gap: SPACING.xl, paddingBottom: SPACING.xxxl },
+  // Just under the header, over the fields: the keyboard can't cover it.
+  toastSpot: { zIndex: 10, top: SPACING.sm },
 });

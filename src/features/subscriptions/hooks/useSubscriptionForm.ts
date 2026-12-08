@@ -37,6 +37,7 @@ import {
 } from '../billingCalendar';
 import { appLocale, t } from '@/src/i18n';
 import { useSplitField } from './useSplitField';
+import { parseAmount } from '@/src/utils/parseAmount';
 
 const DEFAULT_TRIAL_LENGTH: TrialLength = TRIAL_LENGTH_OPTIONS[0].value;
 
@@ -273,7 +274,8 @@ export function useSubscriptionForm({ editingId }: UseSubscriptionFormOptions = 
 
   // Computed values
   const amount = useMemo(() => {
-    const n = Number(amountText.replace(/[^0-9.]/g, ''));
+    // Not an amount ("abc", "9,9,9") counts as none, which asks for one.
+    const n = parseAmount(amountText);
     return Number.isFinite(n) ? n : 0;
   }, [amountText]);
 

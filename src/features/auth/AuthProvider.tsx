@@ -64,6 +64,16 @@ export type PlanStatus = {
 export type AuthState = {
   user: User | null;
   isReady: boolean;
+  /**
+   * The signed-in account's own settings and plan have loaded. Until then
+   * they're the signed-out defaults (USD, free), which isn't the account's
+   * own. The app opens without waiting; work that depends on them waits.
+   */
+  accountLoaded: boolean;
+  /** This sign-in created the account (it had no user document before). */
+  isNewAccount: boolean;
+  /** The account's settings and plan couldn't be loaded this session. */
+  accountLoadFailed: boolean;
   isFirebaseReady: boolean;
   isPremium: boolean;
   settings: UserSettings;
@@ -78,7 +88,8 @@ export type AuthState = {
   /** Development only: turns Premium off so the purchase can be tested again. */
   resetPremiumForTesting: () => Promise<void>;
   markOnboardingComplete: () => Promise<void>;
-  hasCompletedOnboarding: boolean;
+  /** null until read from the device. */
+  hasCompletedOnboarding: boolean | null;
 };
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -174,12 +185,18 @@ function getAuthProviderFromData(
 export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
   const [user, setUser] = useState<User | null>(null);
   const [isReady, setIsReady] = useState<boolean>(false);
+  /** Whose user document the settings and plan came from. */
+  const [loadedUid, setLoadedUid] = useState<string | null>(null);
+  /** The signed-in account: created by this sign-in, or couldn't be loaded. */
+  const [account, setAccount] = useState<{ uid: string; isNew: boolean; failed: boolean } | null>(
+    null
+  );
   const [isPremium, setIsPremium] = useState<boolean>(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   // Latest settings for setters that derive one field from another.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(false);
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(null);
 
   const isFirebaseReady = isFirebaseConfigured();
 
@@ -192,6 +209,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         if (!cancelled) setHasCompletedOnboarding(onboarding === '1');
       } catch (e) {
         console.log('[auth] loadLocal failed', e);
+        if (!cancelled) setHasCompletedOnboarding(false);
       }
     };
 
@@ -215,6 +233,9 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       console.log('[auth] onAuthStateChanged', { uid: u?.uid ?? null });
       setUser(u);
+      // Whatever was loaded belonged to the session that just ended.
+      setLoadedUid(null);
+      setAccount(null);
 
       // Clean up previous user doc listener if any
       if (unsubUserDoc) {
@@ -232,11 +253,15 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
       const userRef = doc(firestore, 'users', u.uid);
 
       // Check if user doc exists, create if not
+      let created = false;
       try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
           const authProvider = getAuthProviderFromData(u.providerData, u.isAnonymous);
 
+          // Created by this sign-in: a brand-new account (archived
+          // subscriptions or none, an older account is not).
+          created = true;
           await setDoc(userRef, {
             createdAt: serverTimestamp(),
             email: u.email ?? null,
@@ -253,18 +278,25 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         }
       } catch (e) {
         console.log('[auth] failed to check/create user doc', e);
+        // Its settings and plan can't be known this session: say so, so
+        // nothing waits on them forever (they're tried again next launch).
+        setAccount({ uid: u.uid, isNew: false, failed: true });
         setIsReady(true);
         return;
       }
+      setAccount({ uid: u.uid, isNew: created, failed: false });
 
       // Set up real-time listener for user document
       // This ensures isPremium and settings update immediately when changed in Firestore
+      let gotSnapshot = false;
       unsubUserDoc = onSnapshot(
         userRef,
         async (snap) => {
+          gotSnapshot = true;
           if (!snap.exists()) {
             setIsPremium(false);
             setSettings(DEFAULT_SETTINGS);
+            setLoadedUid(u.uid);
             setIsReady(true);
             return;
           }
@@ -312,11 +344,14 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
             budgets: normalizeBudgets(data.settings?.budgets),
             weeklyDigest: normalizeDigest(data.settings?.weeklyDigest),
           });
+          setLoadedUid(u.uid);
 
           setIsReady(true);
         },
         (error) => {
           console.log('[auth] user doc listener error', error);
+          // Never loaded: say so, as when the first read fails.
+          if (!gotSnapshot) setAccount({ uid: u.uid, isNew: created, failed: true });
           setIsReady(true);
         }
       );
@@ -692,10 +727,18 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     }
   }, []);
 
+  const accountLoaded = !!user && loadedUid === user.uid;
+  const ownAccount = user && account?.uid === user.uid ? account : null;
+  const isNewAccount = !!ownAccount?.isNew;
+  const accountLoadFailed = !!ownAccount?.failed;
+
   return useMemo(
     () => ({
       user,
       isReady,
+      accountLoaded,
+      isNewAccount,
+      accountLoadFailed,
       isFirebaseReady,
       isPremium,
       settings,
@@ -714,6 +757,9 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     [
       user,
       isReady,
+      accountLoaded,
+      isNewAccount,
+      accountLoadFailed,
       isFirebaseReady,
       isPremium,
       settings,

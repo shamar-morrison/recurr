@@ -1,6 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, useRouter } from 'expo-router';
-import { LockPasswordIcon, Mail01Icon, ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import {
+  ArrowLeft01Icon,
+  LockPasswordIcon,
+  Mail01Icon,
+  ViewIcon,
+  ViewOffIcon,
+} from '@hugeicons/core-free-icons';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -18,33 +24,46 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/src/components/ui/Button';
+import { GoogleLogo } from '@/src/components/ui/GoogleLogo';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
+import { enterApp } from '@/src/features/auth/enterApp';
+import { useBackHandler } from '@/src/hooks/useBackHandler';
+import { DraftSummaryCard } from '@/src/features/onboarding/DraftSummaryCard';
 import { t } from '@/src/i18n';
 import { PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthScreen() {
-  const router = useRouter();
-  const { signInWithEmailPassword, signInWithGoogle, user, isReady } = useAuth();
+  const { signInWithEmailPassword, signInWithGoogle, user, isReady, markOnboardingComplete } =
+    useAuth();
+  // Reached from onboarding: Back returns to it.
+  const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === 'onboarding';
   const { colors, isDark } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [workingMethod, setWorkingMethod] = useState<'email' | 'google' | null>(null);
+  /** The way they last tried: its button keeps spinning once signed in, until the app opens. */
+  const [lastMethod, setLastMethod] = useState<'email' | 'google' | null>(null);
+  const busy = workingMethod ?? (user ? lastMethod : null);
+  // Android's Back too: while signing in it does nothing.
+  useBackHandler(Boolean(busy), () => {});
 
-  // Redirect to home when user successfully logs in
+  // Signed in: onboarding is done on this phone, and the app opens.
   useEffect(() => {
     if (isReady && user) {
-      router.replace('/');
+      void markOnboardingComplete();
+      enterApp();
     }
-  }, [isReady, user, router]);
+  }, [isReady, user, markOnboardingComplete]);
 
   const handleGoogleSignIn = async () => {
     setWorkingMethod('google');
+    setLastMethod('google');
 
     // Allow React to render the loading spinner before the native Google
     // sign-in sheet blocks the JS thread
@@ -75,6 +94,7 @@ export default function AuthScreen() {
     }
 
     setWorkingMethod('email');
+    setLastMethod('email');
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -107,6 +127,26 @@ export default function AuthScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <SafeAreaView style={styles.safeArea}>
+            {fromOnboarding && (
+              <View style={styles.topBar}>
+                <Pressable
+                  onPress={() => router.back()}
+                  // Not mid-sign-in: leaving now would lose the step that opens the app.
+                  disabled={Boolean(busy)}
+                  style={[
+                    styles.back,
+                    { backgroundColor: colors.tertiaryBackground },
+                    busy && styles.backDisabled,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.back')}
+                  accessibilityState={{ disabled: Boolean(busy) }}
+                  testID="authBack"
+                >
+                  <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={20} />
+                </Pressable>
+              </View>
+            )}
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
@@ -116,15 +156,17 @@ export default function AuthScreen() {
                 <View style={styles.content}>
                   <View style={styles.header}>
                     <Image
-                      source={require('@/assets/images/react-logo.png')}
+                      source={require('@/assets/images/icon.png')}
                       style={styles.logo}
-                      resizeMode="contain"
+                      accessible={false}
                     />
                     <Text style={[styles.title, { color: colors.text }]}>{t('auth.welcome')}</Text>
                     <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
                       {t('auth.subtitle')}
                     </Text>
                   </View>
+
+                  <DraftSummaryCard />
 
                   <View style={styles.authSection}>
                     <View
@@ -153,7 +195,7 @@ export default function AuthScreen() {
                             color: colors.text,
                           },
                         ]}
-                        editable={!workingMethod}
+                        editable={!busy}
                         returnKeyType="next"
                       />
                     </View>
@@ -178,7 +220,7 @@ export default function AuthScreen() {
                         autoComplete="password"
                         textContentType="password"
                         style={[styles.passwordInput, { color: colors.text }]}
-                        editable={!workingMethod}
+                        editable={!busy}
                         returnKeyType="done"
                         onSubmitEditing={() => {
                           void handleEmailSignIn();
@@ -186,7 +228,7 @@ export default function AuthScreen() {
                       />
                       <Pressable
                         onPress={() => setIsPasswordVisible((prev) => !prev)}
-                        disabled={Boolean(workingMethod)}
+                        disabled={Boolean(busy)}
                         accessibilityRole="button"
                         accessibilityLabel={
                           isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')
@@ -205,10 +247,12 @@ export default function AuthScreen() {
                     <Button
                       title={t('auth.continueEmail')}
                       onPress={handleEmailSignIn}
-                      loading={workingMethod === 'email'}
-                      disabled={Boolean(workingMethod)}
+                      loading={busy === 'email'}
+                      testID="authEmailButton"
+                      disabled={Boolean(busy)}
                       variant="primary"
-                      size="lg"
+                      size="md"
+                      style={styles.button}
                     />
 
                     <View style={styles.dividerRow}>
@@ -222,17 +266,13 @@ export default function AuthScreen() {
                     <Button
                       title={t('auth.continueGoogle')}
                       onPress={handleGoogleSignIn}
-                      loading={workingMethod === 'google'}
-                      disabled={Boolean(workingMethod)}
+                      loading={busy === 'google'}
+                      disabled={Boolean(busy)}
                       variant="secondary"
-                      size="lg"
-                      icon={
-                        <Image
-                          source={require('@/assets/images/google-icon.png')}
-                          style={styles.googleIcon}
-                        />
-                      }
+                      size="md"
+                      icon={<GoogleLogo size={20} />}
                       style={[
+                        styles.button,
                         styles.googleButton,
                         { backgroundColor: colors.card, borderColor: colors.border },
                       ]}
@@ -274,6 +314,18 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  topBar: {
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.sm,
+  },
+  backDisabled: { opacity: 0.4 },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: BORDER_RADIUS.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scrollContent: {
     flexGrow: 1,
   },
@@ -295,9 +347,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    width: 80,
-    height: 80,
-    borderRadius: BORDER_RADIUS.surface,
+    width: 72,
+    height: 72,
+    // The app icon's own rounding, as on a home screen.
+    borderRadius: 18,
     marginBottom: SPACING.sm,
   },
   title: {
@@ -363,6 +416,11 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
+  // As tall as the email and password fields above.
+  button: {
+    minHeight: 56,
+    paddingVertical: 0,
+  },
   googleButton: {
     borderWidth: 1,
     shadowColor: '#000',
@@ -375,11 +433,8 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.semiBold,
   },
-  googleIcon: {
-    width: 24,
-    height: 24,
-  },
   footer: {
+    paddingTop: SPACING.xxl,
     fontSize: FONT_SIZE.sm,
     textAlign: 'center',
     opacity: 0.6,

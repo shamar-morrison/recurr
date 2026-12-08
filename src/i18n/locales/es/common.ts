@@ -33,5 +33,6 @@ const common: Strings<typeof en> = {
   unknownError: 'Error desconocido',
   sharingUnavailable: 'No se puede compartir en este dispositivo',
   tryAgain: 'Intentar de nuevo',
+  shortDate: '{{day}} {{month}} {{year}}',
 };
 export default common;

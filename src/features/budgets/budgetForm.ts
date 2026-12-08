@@ -1,5 +1,6 @@
 import { Budgets, dict, normalizeBudgets } from '@/src/features/budgets/budgets';
 import { t } from '@/src/i18n';
+import { parseAmount } from '@/src/utils/parseAmount';
 import { categoryLabel } from '@/src/i18n/labels';
 
 /**
@@ -8,24 +9,8 @@ import { categoryLabel } from '@/src/i18n/labels';
  * thousands separators; rounds to cents.
  */
 export function parseBudgetAmount(text: string): number | null | 'invalid' {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  // Symbols ($, €) and spaces are fine; letters or a minus sign are not.
-  if (trimmed.includes('-') || /\p{L}/u.test(trimmed)) return 'invalid';
-  const cleaned = trimmed.replace(/[^\d.,]/g, '');
-
-  // Commas: proper thousands grouping ("1,234.50") or a decimal comma
-  // ("59,50"). Anything else is rejected rather than guessed: stripping the
-  // comma from "59,50" would save a budget 100x too large.
-  let normalized = cleaned;
-  if (cleaned.includes(',')) {
-    if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(cleaned)) normalized = cleaned.replace(/,/g, '');
-    else if (/^\d+,\d{1,2}$/.test(cleaned)) normalized = cleaned.replace(',', '.');
-    else return 'invalid';
-  }
-  if (!/^\d*\.?\d+$/.test(normalized)) return 'invalid';
-
-  const value = Number(normalized);
+  if (!text.trim()) return null;
+  const value = parseAmount(text);
   if (!Number.isFinite(value)) return 'invalid';
   if (value === 0) return null;
   const rounded = Math.round(value * 100) / 100;

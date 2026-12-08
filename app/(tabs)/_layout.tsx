@@ -9,9 +9,10 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useReminderTopUp } from '@/src/features/notifications/useReminderTopUp';
 import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/useDigestSchedule';
+import { useOnboardingDraftImport } from '@/src/features/onboarding/useOnboardingDraftImport';
 import {
   Calendar03Icon,
-  ChartBarLineIcon,
+  Analytics01Icon,
   CreditCardIcon,
   Settings01Icon,
 } from '@hugeicons/core-free-icons';
@@ -29,6 +30,8 @@ export default function TabLayout() {
   // The weekly summary is scheduled a few weeks ahead with current figures.
   useDigestSchedule();
   useOpenLaunchDigest();
+  // What onboarding collected goes into the account after sign-in.
+  useOnboardingDraftImport();
 
   return (
     <Tabs
@@ -79,7 +82,7 @@ export default function TabLayout() {
         options={{
           title: t('insights.tab'),
           tabBarIcon: ({ color, size }) => (
-            <AppIcon icon={ChartBarLineIcon} color={color} size={size} />
+            <AppIcon icon={Analytics01Icon} color={color} size={size} />
           ),
         }}
       />

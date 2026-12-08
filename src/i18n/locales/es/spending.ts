@@ -6,7 +6,7 @@ const spending: Strings<typeof en> = {
   thisMonthAmount: 'Este mes: {{amount}}',
   noCharges: 'Sin cobros este mes',
   nothingMore: 'No queda nada por pagar este mes',
-  stillToCome: 'Faltan {{amount}}',
+  stillToCome: '{{amount}} por pagar',
   activeThisMonth: 'Suscripciones activas este mes',
   trend: 'Tendencia de gasto',
   showThisMonth: 'Ver este mes',
