@@ -12,6 +12,7 @@ import { calendarDay, paymentDay, readDecision, type PaymentEdit } from '../paym
 import type { PaymentDecision } from '../types';
 import type { PaymentHistoryEntry } from '../subscriptionsUtils';
 import { t } from '@/src/i18n';
+import { parseAmount } from '@/src/utils/parseAmount';
 
 export function PaymentLogModal({
   item,
@@ -43,7 +44,8 @@ export function PaymentLogModal({
     setBusy(true);
     setError('');
     try {
-      if (kind === 'paid' && !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(amount.trim()))
+      const paidAmount = parseAmount(amount);
+      if (kind === 'paid' && !Number.isFinite(paidAmount))
         throw new Error(t('paymentErrors.amountZeroOrMore'));
       if (kind === 'paid' && paymentDay(date) > paymentDay(new Date()))
         throw new Error(t('paymentLog.notFuture'));
@@ -55,7 +57,7 @@ export function PaymentLogModal({
                 ? { status: kind, recordedAt: Date.now() }
                 : {
                     status: kind,
-                    amount: Number(amount),
+                    amount: paidAmount,
                     currency,
                     paidOn: paymentDay(date),
                     recordedAt: Date.now(),

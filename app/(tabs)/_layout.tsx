@@ -9,6 +9,7 @@ import { useTheme } from '@/src/context/ThemeContext';
 import { useNotificationStatus } from '@/src/features/notifications/useNotificationStatus';
 import { useReminderTopUp } from '@/src/features/notifications/useReminderTopUp';
 import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/useDigestSchedule';
+import { useOnboardingDraftImport } from '@/src/features/onboarding/useOnboardingDraftImport';
 import {
   Calendar03Icon,
   ChartBarLineIcon,
@@ -29,6 +30,8 @@ export default function TabLayout() {
   // The weekly summary is scheduled a few weeks ahead with current figures.
   useDigestSchedule();
   useOpenLaunchDigest();
+  // What onboarding collected goes into the account after sign-in.
+  useOnboardingDraftImport();
 
   return (
     <Tabs

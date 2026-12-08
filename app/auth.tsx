@@ -1,6 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, useRouter } from 'expo-router';
-import { LockPasswordIcon, Mail01Icon, ViewIcon, ViewOffIcon } from '@hugeicons/core-free-icons';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import {
+  ArrowLeft01Icon,
+  LockPasswordIcon,
+  Mail01Icon,
+  ViewIcon,
+  ViewOffIcon,
+} from '@hugeicons/core-free-icons';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -22,26 +28,31 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
+import { enterApp } from '@/src/features/auth/enterApp';
+import { DraftSummaryCard } from '@/src/features/onboarding/DraftSummaryCard';
 import { t } from '@/src/i18n';
 import { PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthScreen() {
-  const router = useRouter();
-  const { signInWithEmailPassword, signInWithGoogle, user, isReady } = useAuth();
+  const { signInWithEmailPassword, signInWithGoogle, user, isReady, markOnboardingComplete } =
+    useAuth();
+  // Reached from onboarding: Back returns to it.
+  const fromOnboarding = useLocalSearchParams<{ from?: string }>().from === 'onboarding';
   const { colors, isDark } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [workingMethod, setWorkingMethod] = useState<'email' | 'google' | null>(null);
 
-  // Redirect to home when user successfully logs in
+  // Signed in: onboarding is done on this phone, and the app opens.
   useEffect(() => {
     if (isReady && user) {
-      router.replace('/');
+      void markOnboardingComplete();
+      enterApp();
     }
-  }, [isReady, user, router]);
+  }, [isReady, user, markOnboardingComplete]);
 
   const handleGoogleSignIn = async () => {
     setWorkingMethod('google');
@@ -107,6 +118,19 @@ export default function AuthScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <SafeAreaView style={styles.safeArea}>
+            {fromOnboarding && (
+              <View style={styles.topBar}>
+                <Pressable
+                  onPress={() => router.back()}
+                  style={[styles.back, { backgroundColor: colors.tertiaryBackground }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.back')}
+                  testID="authBack"
+                >
+                  <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={20} />
+                </Pressable>
+              </View>
+            )}
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
@@ -116,15 +140,17 @@ export default function AuthScreen() {
                 <View style={styles.content}>
                   <View style={styles.header}>
                     <Image
-                      source={require('@/assets/images/react-logo.png')}
+                      source={require('@/assets/images/icon.png')}
                       style={styles.logo}
-                      resizeMode="contain"
+                      accessible={false}
                     />
                     <Text style={[styles.title, { color: colors.text }]}>{t('auth.welcome')}</Text>
                     <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
                       {t('auth.subtitle')}
                     </Text>
                   </View>
+
+                  <DraftSummaryCard />
 
                   <View style={styles.authSection}>
                     <View
@@ -274,6 +300,17 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  topBar: {
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.sm,
+  },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: BORDER_RADIUS.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scrollContent: {
     flexGrow: 1,
   },
@@ -295,9 +332,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    width: 80,
-    height: 80,
-    borderRadius: BORDER_RADIUS.surface,
+    width: 72,
+    height: 72,
+    // The app icon's own rounding, as on a home screen.
+    borderRadius: 18,
     marginBottom: SPACING.sm,
   },
   title: {

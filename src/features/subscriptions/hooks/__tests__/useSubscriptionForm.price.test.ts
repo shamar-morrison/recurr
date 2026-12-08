@@ -106,3 +106,19 @@ describe('useSubscriptionForm: end date minimum (month-end)', () => {
     expect(result.current.dateError).toBeNull();
   });
 });
+
+describe('useSubscriptionForm: typed amounts', () => {
+  it('reads a decimal comma instead of dropping it', async () => {
+    const { result } = await setup(null);
+    await act(async () => result.current.handleAmountChange('9,99'));
+    expect(result.current.amount).toBe(9.99);
+    await act(async () => result.current.handleAmountChange('1,234.50'));
+    expect(result.current.amount).toBe(1234.5);
+  });
+
+  it('counts what isn’t an amount as none', async () => {
+    const { result } = await setup(null);
+    await act(async () => result.current.handleAmountChange('9,9,9'));
+    expect(result.current.amount).toBe(0);
+  });
+});

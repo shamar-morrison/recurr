@@ -1,0 +1,101 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import React from 'react';
+
+import AuthScreen from '@/app/auth';
+import { enterApp } from '@/src/features/auth/enterApp';
+import { DRAFT_KEY } from '@/src/features/onboarding/draft';
+
+let mockParams: { from?: string } = {};
+jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
+  router: { back: jest.fn() },
+  useLocalSearchParams: () => mockParams,
+}));
+jest.mock('@/src/features/auth/enterApp', () => ({ enterApp: jest.fn() }));
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return { SafeAreaView: View };
+});
+jest.mock('expo-linear-gradient', () => {
+  const { View } = jest.requireActual('react-native');
+  return { LinearGradient: (props: object) => <View {...props} /> };
+});
+jest.mock('@/src/context/ThemeContext', () => {
+  const { LightColors } = jest.requireActual('@/constants/colors');
+  return { useTheme: () => ({ colors: LightColors, isDark: false }) };
+});
+jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
+let mockUser: object | null = null;
+const mockMarkOnboardingComplete = jest.fn(async () => {});
+jest.mock('@/src/features/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    user: mockUser,
+    isReady: true,
+    signInWithEmailPassword: jest.fn(),
+    signInWithGoogle: jest.fn(),
+    markOnboardingComplete: mockMarkOnboardingComplete,
+  }),
+}));
+
+beforeEach(async () => {
+  mockParams = {};
+  mockUser = null;
+  jest.clearAllMocks();
+  await AsyncStorage.clear();
+});
+
+it('shows the subscriptions from onboarding waiting to be saved', async () => {
+  await AsyncStorage.setItem(
+    DRAFT_KEY,
+    JSON.stringify({
+      currency: 'USD',
+      items: [
+        {
+          key: 'netflix',
+          serviceName: 'Netflix',
+          category: 'Streaming',
+          amount: 15.49,
+          billingCycle: 'Monthly',
+          nextPayment: '2030-01-15',
+        },
+        {
+          key: 'gym',
+          serviceName: 'Gym',
+          category: 'Other',
+          amount: 120,
+          billingCycle: 'Yearly',
+          nextPayment: '2030-02-01',
+        },
+      ],
+    })
+  );
+  await render(<AuthScreen />);
+  await waitFor(() =>
+    expect(screen.getByTestId('authDraftCard')).toHaveTextContent(
+      'Your 2 subscriptions are readyAbout $25.49 a month. Sign in to save them to your account.'
+    )
+  );
+});
+
+it('shows no card without a draft, and no Back outside onboarding', async () => {
+  await render(<AuthScreen />);
+  expect(screen.getByText('Welcome to Recurr')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('authDraftCard')).toBeNull());
+  expect(screen.queryByTestId('authBack')).toBeNull();
+});
+
+it('goes back to onboarding when it came from there', async () => {
+  mockParams = { from: 'onboarding' };
+  await render(<AuthScreen />);
+  await fireEvent.press(screen.getByTestId('authBack'));
+  expect(router.back).toHaveBeenCalled();
+});
+
+it('once signed in, finishes onboarding and opens the app', async () => {
+  mockUser = { uid: 'u1' };
+  await render(<AuthScreen />);
+  expect(mockMarkOnboardingComplete).toHaveBeenCalled();
+  expect(enterApp).toHaveBeenCalled();
+});

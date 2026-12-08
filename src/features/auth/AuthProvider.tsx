@@ -78,7 +78,8 @@ export type AuthState = {
   /** Development only: turns Premium off so the purchase can be tested again. */
   resetPremiumForTesting: () => Promise<void>;
   markOnboardingComplete: () => Promise<void>;
-  hasCompletedOnboarding: boolean;
+  /** null until read from the device. */
+  hasCompletedOnboarding: boolean | null;
 };
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -179,7 +180,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
   // Latest settings for setters that derive one field from another.
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(false);
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(null);
 
   const isFirebaseReady = isFirebaseConfigured();
 
@@ -192,6 +193,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         if (!cancelled) setHasCompletedOnboarding(onboarding === '1');
       } catch (e) {
         console.log('[auth] loadLocal failed', e);
+        if (!cancelled) setHasCompletedOnboarding(false);
       }
     };
 
@@ -228,6 +230,10 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         setIsReady(true);
         return;
       }
+
+      // Not ready again until this account's settings and plan have loaded, so
+      // nothing reads a signed-out default (USD, free) as the account's own.
+      setIsReady(false);
 
       const userRef = doc(firestore, 'users', u.uid);
 

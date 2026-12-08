@@ -14,11 +14,19 @@ type Props = {
   selectedFrequency?: BillingCycle;
   onSelect: (frequency: BillingCycle) => void;
   onClose: () => void;
+  /** The cycles offered; all of them by default. */
+  options?: readonly BillingCycle[];
 };
 
 export const FrequencySelectorModal = mountOnFirstOpen(FrequencySelector);
 
-function FrequencySelector({ visible, selectedFrequency = 'Monthly', onSelect, onClose }: Props) {
+function FrequencySelector({
+  visible,
+  selectedFrequency = 'Monthly',
+  onSelect,
+  onClose,
+  options = BILLING_CYCLES,
+}: Props) {
   const handleSelect = useCallback(
     (frequency: BillingCycle) => {
       onSelect(frequency);
@@ -29,7 +37,7 @@ function FrequencySelector({ visible, selectedFrequency = 'Monthly', onSelect, o
   return (
     <BaseModal visible={visible} title={t('editor.selectFrequency')} onClose={onClose}>
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-        {BILLING_CYCLES.map((cycle) => {
+        {options.map((cycle) => {
           const isSelected = cycle === selectedFrequency;
           return (
             <BaseModalListItem
