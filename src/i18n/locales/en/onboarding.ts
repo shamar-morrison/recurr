@@ -23,7 +23,8 @@ export default {
   addCustom: 'Add “{{name}}”',
   yourList: 'Your subscriptions · {{n}} of {{max}}',
   editHint: 'Change or remove it',
-  itemDetail: '{{price}} · {{cycle}} · next {{date}}',
+  itemPrice: '{{price}} · {{cycle}}',
+  itemNext: 'Next payment {{date}}',
   full: 'That’s {{max}}. You can add more once you’re signed in.',
   total: 'About {{amount}} a month',
   continue: 'Continue',
@@ -38,4 +39,7 @@ export default {
   draftReady_other: 'Your {{count}} subscriptions are ready',
   draftSave_one: 'About {{amount}} a month. Sign in to save it to your account.',
   draftSave_other: 'About {{amount}} a month. Sign in to save them to your account.',
+  needDate: 'Pick the next payment date first',
+  needPrice: 'Enter a price first',
+  needPriceAndDate: 'Enter a price and pick the next payment date first',
 };

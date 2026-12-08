@@ -32,6 +32,7 @@ const setup = (draft: OnboardingDraft | null, over: Partial<DraftImportDeps> = {
     scheduleReminders: jest.fn(async () => {}),
     refresh: jest.fn(async () => {}),
     stillCurrent: () => true,
+    onPending: jest.fn(),
     ...over,
   };
   return deps;
@@ -158,4 +159,46 @@ it('doesn’t schedule reminders when notifications are refused', async () => {
   );
   await runDraftImport(deps);
   expect(deps.scheduleReminders).not.toHaveBeenCalled();
+});
+
+describe('placeholders on the home screen', () => {
+  const pending = (deps: DraftImportDeps) => (deps.onPending as jest.Mock).mock.calls.flat();
+
+  it('holds a place for each one coming into a new account, until they’re in', async () => {
+    const order: string[] = [];
+    const deps = setup(
+      { currency: 'USD', items: [item('Netflix'), item('Spotify')] },
+      {
+        onPending: jest.fn((n) => order.push(`pending ${n}`)),
+        refresh: jest.fn(async () => {
+          order.push('refresh');
+        }),
+      }
+    );
+    await runDraftImport(deps);
+    expect(order.slice(0, 3)).toEqual(['pending 2', 'refresh', 'pending 0']);
+  });
+
+  it('holds none while asking an account that has subscriptions', async () => {
+    answer('Add');
+    const deps = setup(
+      { currency: 'USD', items: [item('Spotify')] },
+      { existing: [sub('Netflix')] }
+    );
+    await runDraftImport(deps);
+    expect(pending(deps)).toEqual([0, 1, 0]);
+  });
+
+  it('holds none when the account says no, or there’s no draft', async () => {
+    answer('Don’t add');
+    const declined = setup(
+      { currency: 'USD', items: [item('Spotify')] },
+      { existing: [sub('Netflix')] }
+    );
+    await runDraftImport(declined);
+    expect(pending(declined)).toEqual([0]);
+    const none = setup(null);
+    await runDraftImport(none);
+    expect(pending(none)).toEqual([0]);
+  });
 });

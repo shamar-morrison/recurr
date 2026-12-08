@@ -27,6 +27,8 @@ export type DraftImportDeps = {
   /** Refreshes the subscription lists. */
   refresh: () => Promise<void>;
   stillCurrent: () => boolean;
+  /** How many are on their way into the account right now (0 when none). */
+  onPending: (count: number) => void;
 };
 
 function ask(title: string, body: string, yes: string, no: string) {
@@ -60,10 +62,15 @@ function reminderFor(days: number): number | null {
  */
 export async function runDraftImport(deps: DraftImportDeps): Promise<void> {
   const draft = await deps.load();
-  if (!draft || !deps.stillCurrent()) return;
+  if (!draft || !deps.stillCurrent()) {
+    deps.onPending(0);
+    return;
+  }
 
   const isNewAccount = deps.existing.length === 0;
   const plan = planDraftImport(draft.items, deps.existing, deps.limit);
+  // Only placeholders for what will actually be added, and not while asking.
+  deps.onPending(isNewAccount ? plan.add.length : 0);
 
   if (!isNewAccount && plan.add.length > 0) {
     const names = plan.add.map((i) => i.serviceName).join(', ');
@@ -78,6 +85,7 @@ export async function runDraftImport(deps: DraftImportDeps): Promise<void> {
       return;
     }
     if (!deps.stillCurrent()) return;
+    deps.onPending(plan.add.length);
   }
 
   if (isNewAccount && draft.currency !== deps.currency) {
@@ -94,7 +102,9 @@ export async function runDraftImport(deps: DraftImportDeps): Promise<void> {
     clear: deps.clear,
     stillCurrent: deps.stillCurrent,
   });
+  // The real rows are in the list before their placeholders go.
   if (added.length) await deps.refresh();
+  deps.onPending(0);
   if (!deps.stillCurrent()) return;
 
   if (plan.overLimit.length) {

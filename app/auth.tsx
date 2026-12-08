@@ -45,6 +45,9 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [workingMethod, setWorkingMethod] = useState<'email' | 'google' | null>(null);
+  /** The way they last tried: its button keeps spinning once signed in, until the app opens. */
+  const [lastMethod, setLastMethod] = useState<'email' | 'google' | null>(null);
+  const busy = workingMethod ?? (user ? lastMethod : null);
 
   // Signed in: onboarding is done on this phone, and the app opens.
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function AuthScreen() {
 
   const handleGoogleSignIn = async () => {
     setWorkingMethod('google');
+    setLastMethod('google');
 
     // Allow React to render the loading spinner before the native Google
     // sign-in sheet blocks the JS thread
@@ -86,6 +90,7 @@ export default function AuthScreen() {
     }
 
     setWorkingMethod('email');
+    setLastMethod('email');
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -179,7 +184,7 @@ export default function AuthScreen() {
                             color: colors.text,
                           },
                         ]}
-                        editable={!workingMethod}
+                        editable={!busy}
                         returnKeyType="next"
                       />
                     </View>
@@ -204,7 +209,7 @@ export default function AuthScreen() {
                         autoComplete="password"
                         textContentType="password"
                         style={[styles.passwordInput, { color: colors.text }]}
-                        editable={!workingMethod}
+                        editable={!busy}
                         returnKeyType="done"
                         onSubmitEditing={() => {
                           void handleEmailSignIn();
@@ -212,7 +217,7 @@ export default function AuthScreen() {
                       />
                       <Pressable
                         onPress={() => setIsPasswordVisible((prev) => !prev)}
-                        disabled={Boolean(workingMethod)}
+                        disabled={Boolean(busy)}
                         accessibilityRole="button"
                         accessibilityLabel={
                           isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')
@@ -231,8 +236,9 @@ export default function AuthScreen() {
                     <Button
                       title={t('auth.continueEmail')}
                       onPress={handleEmailSignIn}
-                      loading={workingMethod === 'email'}
-                      disabled={Boolean(workingMethod)}
+                      loading={busy === 'email'}
+                      testID="authEmailButton"
+                      disabled={Boolean(busy)}
                       variant="primary"
                       size="md"
                       style={styles.button}
@@ -249,8 +255,8 @@ export default function AuthScreen() {
                     <Button
                       title={t('auth.continueGoogle')}
                       onPress={handleGoogleSignIn}
-                      loading={workingMethod === 'google'}
-                      disabled={Boolean(workingMethod)}
+                      loading={busy === 'google'}
+                      disabled={Boolean(busy)}
                       variant="secondary"
                       size="md"
                       icon={

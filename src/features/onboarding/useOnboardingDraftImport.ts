@@ -12,6 +12,7 @@ import {
 import { upsertSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 
 import { clearDraft, loadDraft, saveDraft } from './draft';
+import { setPendingDraftItems } from './importStatus';
 import { runDraftImport } from './runDraftImport';
 
 /**
@@ -19,7 +20,7 @@ import { runDraftImport } from './runDraftImport';
  * runDraftImport). Mount once, inside the signed-in area.
  */
 export function useOnboardingDraftImport(): void {
-  const { user, isReady, settings, isPremium, setCurrency } = useAuth();
+  const { user, accountLoaded, settings, isPremium, setCurrency } = useAuth();
   const config = useRemoteConfig();
   const subscriptions = useSubscriptionsQuery();
   const queryClient = useQueryClient();
@@ -31,8 +32,30 @@ export function useOnboardingDraftImport(): void {
   const latest = useRef({ settings, isPremium, setCurrency, limit: config.freeTierLimit });
   latest.current = { settings, isPremium, setCurrency, limit: config.freeTierLimit };
 
-  // isReady: the account's own settings and plan, not the signed-out defaults.
-  const loaded = isReady && subscriptions.data !== undefined && !config.loading;
+  // As soon as someone signs in on a new account, hold places on the home
+  // screen for what onboarding collected, while the account loads. Once it
+  // has, runDraftImport says exactly how many are coming (or none).
+  const hasSubscriptions = (subscriptions.data?.length ?? 0) > 0;
+  const latestSubs = useRef({ hasSubscriptions });
+  latestSubs.current = { hasSubscriptions };
+  useEffect(() => {
+    if (!uid || ranFor.current === uid) return;
+    let alive = true;
+    void loadDraft().then((draft) => {
+      if (!alive || ranFor.current === uid || current.current !== uid) return;
+      // An account that already has subscriptions is asked first: no placeholders yet.
+      if (latestSubs.current.hasSubscriptions) return;
+      setPendingDraftItems(draft?.items.length ?? 0);
+    });
+    return () => {
+      alive = false;
+      // Signed out or another account: nothing is on its way any more.
+      setPendingDraftItems(0);
+    };
+  }, [uid]);
+
+  // The account's own settings and plan, not the signed-out defaults.
+  const loaded = accountLoaded && subscriptions.data !== undefined && !config.loading;
   useEffect(() => {
     if (!uid || !loaded || ranFor.current === uid) return;
     ranFor.current = uid;
@@ -55,7 +78,10 @@ export function useOnboardingDraftImport(): void {
       },
       refresh,
       stillCurrent: () => current.current === uid,
-    }).catch((e) => console.warn('[onboarding] adding the onboarding subscriptions failed', e));
+      onPending: setPendingDraftItems,
+    })
+      .catch((e) => console.warn('[onboarding] adding the onboarding subscriptions failed', e))
+      .finally(() => setPendingDraftItems(0));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per account, when loaded
   }, [uid, loaded]);
 }

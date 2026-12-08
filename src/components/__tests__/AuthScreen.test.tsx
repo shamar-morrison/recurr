@@ -29,12 +29,13 @@ jest.mock('@/src/context/ThemeContext', () => {
 });
 jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
 let mockUser: object | null = null;
+const mockSignIn = jest.fn(async () => {});
 const mockMarkOnboardingComplete = jest.fn(async () => {});
 jest.mock('@/src/features/auth/AuthProvider', () => ({
   useAuth: () => ({
     user: mockUser,
     isReady: true,
-    signInWithEmailPassword: jest.fn(),
+    signInWithEmailPassword: mockSignIn,
     signInWithGoogle: jest.fn(),
     markOnboardingComplete: mockMarkOnboardingComplete,
   }),
@@ -107,4 +108,19 @@ it('makes the sign-in buttons as tall as the fields', async () => {
     const style = StyleSheet.flatten(screen.getByRole('button', { name }).props.style);
     expect(style).toMatchObject({ minHeight: 56, paddingVertical: 0 });
   }
+});
+
+it('keeps the button spinning after signing in, until the app opens', async () => {
+  await render(<AuthScreen />);
+  await fireEvent.changeText(screen.getByPlaceholderText('Email'), 'a@b.co');
+  await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'secret123');
+  await fireEvent.press(screen.getByRole('button', { name: /continue with email/i }));
+  expect(mockSignIn).toHaveBeenCalledWith('a@b.co', 'secret123');
+  // Signed in: the app is opening, so the button still shows it's working.
+  mockUser = { uid: 'u1' };
+  await screen.rerender(<AuthScreen />);
+  expect(screen.getByTestId('authEmailButton')).toHaveProp(
+    'accessibilityState',
+    expect.objectContaining({ busy: true })
+  );
 });

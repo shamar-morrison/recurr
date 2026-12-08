@@ -9,14 +9,13 @@ import { FormSection } from '@/src/components/ui/FormSection';
 import { FormSheet } from '@/src/components/ui/FormSheet';
 import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { getCurrencySymbol } from '@/src/constants/currencies';
-import { formatDate } from '@/src/constants/dateFormats';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
-import { useAuth } from '@/src/features/auth/AuthProvider';
 import { calendarDay, paymentDay } from '@/src/features/subscriptions/paymentDecisions';
 import { BILLING_CYCLES, type BillingCycle } from '@/src/features/subscriptions/types';
 import { t } from '@/src/i18n';
+import { formatShortDate } from '@/src/utils/formatShortDate';
 import { parseAmount } from '@/src/utils/parseAmount';
 import { cycleLabel } from '@/src/i18n/labels';
 
@@ -56,7 +55,6 @@ export const DraftItemSheet = mountOnFirstOpen(DraftItemForm);
 
 function DraftItemForm({ visible, start, currency, onSave, onRemove, onClose }: Props) {
   const { colors } = useTheme();
-  const { settings } = useAuth();
   const [priceText, setPriceText] = useState('');
   const [cycle, setCycle] = useState<BillingCycle>('Monthly');
   const [next, setNext] = useState<Date | null>(null);
@@ -71,7 +69,15 @@ function DraftItemForm({ visible, start, currency, onSave, onRemove, onClose }: 
   }, [visible, start]);
 
   const price = parseAmount(priceText);
-  const canSave = Number.isFinite(price) && next !== null;
+  const hasPrice = Number.isFinite(price);
+  const canSave = hasPrice && next !== null;
+  const missing = !hasPrice
+    ? next === null
+      ? t('onboarding.needPriceAndDate')
+      : t('onboarding.needPrice')
+    : next === null
+      ? t('onboarding.needDate')
+      : null;
   const name = start?.serviceName ?? '';
 
   const save = () => {
@@ -94,6 +100,7 @@ function DraftItemForm({ visible, start, currency, onSave, onRemove, onClose }: 
       saving={false}
       onSave={save}
       onClose={onClose}
+      blockedReason={missing}
       testIDPrefix="draftItem"
     >
       <View style={[styles.preview, { backgroundColor: colors.card }]}>
@@ -144,7 +151,7 @@ function DraftItemForm({ visible, start, currency, onSave, onRemove, onClose }: 
           }}
           placeholder={t('onboarding.pickDate')}
           minimumDate={today()}
-          formatDate={(d) => formatDate(d, settings.dateFormat)}
+          formatDate={formatShortDate}
           accessibilityLabel={t('onboarding.nextPayment')}
           testID="draftItemNext"
         />

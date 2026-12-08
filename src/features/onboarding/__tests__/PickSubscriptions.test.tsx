@@ -3,8 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import * as Localization from 'expo-localization';
 import React from 'react';
 
-import { formatDate } from '@/src/constants/dateFormats';
-
 import { DRAFT_KEY, type DraftItem, type OnboardingDraft } from '../draft';
 import { PickSubscriptions } from '../PickSubscriptions';
 
@@ -16,9 +14,6 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
-jest.mock('@/src/features/auth/AuthProvider', () => ({
-  useAuth: () => ({ settings: { dateFormat: 'MM/DD/YYYY' } }),
-}));
 jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
 // The date picker stands in as a button that picks January 15, 2030.
 jest.mock('@react-native-community/datetimepicker', () => {
@@ -46,7 +41,7 @@ jest.mock('@/src/components/CurrencySelectorModal', () => {
   };
 });
 
-const JAN_15 = formatDate(new Date(2030, 0, 15), 'MM/DD/YYYY');
+const JAN_15 = 'Jan.\u00A015,\u00A02030';
 
 const item = (serviceName: string, over: Partial<DraftItem> = {}): DraftItem => ({
   key: serviceName.toLowerCase(),
@@ -97,13 +92,18 @@ it('adds a popular service with its usual price, once a next payment is picked',
   await open();
   await fireEvent.press(screen.getByTestId('onboardingTile_netflix'));
   expect(screen.getByTestId('draftItemPrice').props.value).toBe('15.49');
-  expect(screen.getByTestId('draftItemSave')).toBeDisabled();
+  // Save without a date says what's missing, and saves nothing.
+  await fireEvent.press(screen.getByTestId('draftItemSave'));
+  expect(screen.getByTestId('draftItemToast')).toHaveTextContent(
+    'Pick the next payment date first'
+  );
+  expect(screen.queryByTestId('onboardingItem_netflix')).toBeNull();
   await pickDate();
   await fireEvent.press(screen.getByTestId('draftItemSave'));
 
   expect(screen.getByText('Your subscriptions · 1 of 5')).toBeTruthy();
   expect(screen.getByTestId('onboardingItem_netflix')).toHaveTextContent(
-    `Netflix$15.49 · Monthly · next ${JAN_15}`
+    `Netflix$15.49 · MonthlyNext payment ${JAN_15}`
   );
   expect(screen.getByTestId('onboardingTotal')).toHaveTextContent('About $15.49 a month');
   expect(screen.getByTestId('onboardingTile_netflix')).toBeChecked();
@@ -186,4 +186,21 @@ it('goes back', async () => {
   const { onBack } = await open();
   await fireEvent.press(screen.getByTestId('onboardingBack'));
   expect(onBack).toHaveBeenCalled();
+});
+
+it('says which fields are missing when Save is tapped too early', async () => {
+  await open();
+  await fireEvent.changeText(screen.getByTestId('onboardingSearch'), 'Pottery Club');
+  await fireEvent.press(screen.getByTestId('onboardingAddCustom'));
+  const save = screen.getByTestId('draftItemSave');
+  expect(save.props.accessibilityHint).toBe('Enter a price and pick the next payment date first');
+  await fireEvent.press(save);
+  expect(screen.getByTestId('draftItemToast')).toHaveTextContent(
+    'Enter a price and pick the next payment date first'
+  );
+  await pickDate();
+  await fireEvent.press(screen.getByTestId('draftItemSave'));
+  expect(screen.getByTestId('draftItemToast')).toHaveTextContent('Enter a price first');
+  // Nothing was added (nothing even written yet).
+  expect((await stored())?.items ?? []).toEqual([]);
 });

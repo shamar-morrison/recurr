@@ -27,7 +27,8 @@ const onboarding: Strings<typeof en> = {
   addCustom: 'Agregar “{{name}}”',
   yourList: 'Tus suscripciones · {{n}} de {{max}}',
   editHint: 'Cámbiala o quítala',
-  itemDetail: '{{price}} · {{cycle}} · próximo {{date}}',
+  itemPrice: '{{price}} · {{cycle}}',
+  itemNext: 'Próximo pago {{date}}',
   full: 'Ya son {{max}}. Puedes agregar más cuando inicies sesión.',
   total: 'Unos {{amount}} al mes',
   continue: 'Continuar',
@@ -42,5 +43,8 @@ const onboarding: Strings<typeof en> = {
   draftReady_other: 'Tus {{count}} suscripciones están listas',
   draftSave_one: 'Unos {{amount}} al mes. Inicia sesión para guardarla en tu cuenta.',
   draftSave_other: 'Unos {{amount}} al mes. Inicia sesión para guardarlas en tu cuenta.',
+  needDate: 'Primero elige la fecha del próximo pago',
+  needPrice: 'Primero escribe un precio',
+  needPriceAndDate: 'Primero escribe un precio y elige la fecha del próximo pago',
 };
 export default onboarding;

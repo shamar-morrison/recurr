@@ -64,6 +64,12 @@ export type PlanStatus = {
 export type AuthState = {
   user: User | null;
   isReady: boolean;
+  /**
+   * The signed-in account's own settings and plan have loaded. Until then
+   * they're the signed-out defaults (USD, free), which isn't the account's
+   * own. The app opens without waiting; work that depends on them waits.
+   */
+  accountLoaded: boolean;
   isFirebaseReady: boolean;
   isPremium: boolean;
   settings: UserSettings;
@@ -175,6 +181,8 @@ function getAuthProviderFromData(
 export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
   const [user, setUser] = useState<User | null>(null);
   const [isReady, setIsReady] = useState<boolean>(false);
+  /** Whose user document the settings and plan came from. */
+  const [loadedUid, setLoadedUid] = useState<string | null>(null);
   const [isPremium, setIsPremium] = useState<boolean>(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   // Latest settings for setters that derive one field from another.
@@ -231,10 +239,6 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         return;
       }
 
-      // Not ready again until this account's settings and plan have loaded, so
-      // nothing reads a signed-out default (USD, free) as the account's own.
-      setIsReady(false);
-
       const userRef = doc(firestore, 'users', u.uid);
 
       // Check if user doc exists, create if not
@@ -271,6 +275,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
           if (!snap.exists()) {
             setIsPremium(false);
             setSettings(DEFAULT_SETTINGS);
+            setLoadedUid(u.uid);
             setIsReady(true);
             return;
           }
@@ -318,6 +323,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
             budgets: normalizeBudgets(data.settings?.budgets),
             weeklyDigest: normalizeDigest(data.settings?.weeklyDigest),
           });
+          setLoadedUid(u.uid);
 
           setIsReady(true);
         },
@@ -698,10 +704,13 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     }
   }, []);
 
+  const accountLoaded = !!user && loadedUid === user.uid;
+
   return useMemo(
     () => ({
       user,
       isReady,
+      accountLoaded,
       isFirebaseReady,
       isPremium,
       settings,
@@ -720,6 +729,7 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
     [
       user,
       isReady,
+      accountLoaded,
       isFirebaseReady,
       isPremium,
       settings,

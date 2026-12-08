@@ -15,16 +15,15 @@ import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { Button } from '@/src/components/ui/Button';
 import { getCurrencySymbol } from '@/src/constants/currencies';
-import { formatDate } from '@/src/constants/dateFormats';
 import { getServiceDomain, SERVICES, type Service } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SEARCH_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
-import { useAuth } from '@/src/features/auth/AuthProvider';
 import { serviceKey } from '@/src/features/duplicates/duplicates';
 import { calendarDay } from '@/src/features/subscriptions/paymentDecisions';
 import { t } from '@/src/i18n';
 import { cycleLabel } from '@/src/i18n/labels';
 import { formatMoney } from '@/src/utils/formatMoney';
+import { formatShortDate } from '@/src/utils/formatShortDate';
 
 import {
   deviceCurrency,
@@ -78,7 +77,6 @@ type Props = {
  */
 export function PickSubscriptions({ onContinue, onBack }: Props) {
   const { colors } = useTheme();
-  const { settings } = useAuth();
   const [draft, setDraft] = useState<OnboardingDraft | null>(null);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ start: DraftItemStart; key?: string } | null>(null);
@@ -343,11 +341,17 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
                     <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                       {item.serviceName}
                     </Text>
+                    {/* Price and date on lines of their own: one line ran out
+                        of room on narrower phones and left the year alone. */}
                     <Text style={[styles.itemDetail, { color: colors.secondaryText }]}>
-                      {t('onboarding.itemDetail', {
+                      {t('onboarding.itemPrice', {
                         price: formatMoney(item.amount, currency),
                         cycle: cycleLabel(item.billingCycle),
-                        date: formatDate(calendarDay(item.nextPayment), settings.dateFormat),
+                      })}
+                    </Text>
+                    <Text style={[styles.itemDetail, { color: colors.secondaryText }]}>
+                      {t('onboarding.itemNext', {
+                        date: formatShortDate(calendarDay(item.nextPayment)),
                       })}
                     </Text>
                   </View>
