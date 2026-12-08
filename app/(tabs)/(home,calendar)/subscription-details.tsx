@@ -3,9 +3,11 @@ import {
   ArrowLeft01Icon,
   ArrowUpRightIcon,
   CancelCircleIcon,
+  Delete02Icon,
   GiftIcon,
   ListViewIcon,
   PauseCircleIcon,
+  PencilEdit01Icon,
   PlayCircle02Icon,
 } from '@hugeicons/core-free-icons';
 import React, { useCallback, useMemo } from 'react';
@@ -357,6 +359,39 @@ export default function SubscriptionDetailsScreen() {
     [colors]
   );
 
+  // Edit and Delete sit in the header, always in reach without scrolling.
+  const headerRight = useCallback(
+    () => (
+      <View style={styles.headerActions}>
+        <Pressable
+          onPress={handleEdit}
+          style={[styles.headerButton, { backgroundColor: colors.tertiaryBackground }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('details.edit')}
+          testID="detailsEdit"
+        >
+          <AppIcon icon={PencilEdit01Icon} color={colors.text} size={20} />
+        </Pressable>
+        <Pressable
+          onPress={handleDelete}
+          disabled={deleteMutation.isPending}
+          style={[styles.headerButton, { backgroundColor: colors.tertiaryBackground }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('details.delete')}
+          accessibilityState={{ busy: deleteMutation.isPending }}
+          testID="detailsDelete"
+        >
+          {deleteMutation.isPending ? (
+            <ActivityIndicator color={colors.negative} size="small" />
+          ) : (
+            <AppIcon icon={Delete02Icon} color={colors.negative} size={20} />
+          )}
+        </Pressable>
+      </View>
+    ),
+    [colors, handleEdit, handleDelete, deleteMutation.isPending]
+  );
+
   // Loading state
   if (isLoading) {
     return (
@@ -413,7 +448,7 @@ export default function SubscriptionDetailsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: subscription.serviceName, headerLeft }} />
+      <Stack.Screen options={{ title: subscription.serviceName, headerLeft, headerRight }} />
 
       <ScrollView
         style={[styles.container, { backgroundColor: colors.background }]}
@@ -421,7 +456,10 @@ export default function SubscriptionDetailsScreen() {
         testID="subscriptionDetailsScreen"
       >
         {/* Hero: what it costs and when */}
-        <View style={[styles.heroCard, { backgroundColor: colors.card }]}>
+        <View
+          style={[styles.heroCard, { backgroundColor: colors.card }]}
+          testID="subscriptionDetailsHero"
+        >
           <View style={styles.heroTop}>
             <ServiceLogo
               serviceName={subscription.serviceName}
@@ -541,6 +579,35 @@ export default function SubscriptionDetailsScreen() {
                 </Text>
               </View>
             </View>
+          )}
+
+          {/* Saying you cancelled is what saves money, and "Still using?" sends
+              people here for it: right under the price, not in a menu. */}
+          {derivedData.cancellable && (
+            <Button
+              variant="secondary"
+              title={
+                activeTrial ? t('details.iCancelledTrial') : t('details.iCancelledSubscription')
+              }
+              onPress={handleCancel}
+              testID="detailsCancel"
+            />
+          )}
+          {cancel.kind === 'cancelled' && (
+            <Button
+              variant="secondary"
+              title={t('details.undoCancellation')}
+              onPress={handleUndoCancel}
+              testID="detailsUndoCancel"
+            />
+          )}
+          {cancel.kind === 'ended' && subscription.billingCycle !== 'One-Time' && (
+            <Button
+              variant="secondary"
+              title={t('details.resubscribe')}
+              onPress={handleResubscribe}
+              testID="detailsResubscribe"
+            />
           )}
         </View>
 
@@ -735,45 +802,6 @@ export default function SubscriptionDetailsScreen() {
             </Text>
           </View>
         )}
-
-        {/* Actions: full-width buttons, so labels never wrap beside an icon */}
-        <View style={styles.actions}>
-          <Button title={t('details.edit')} onPress={handleEdit} testID="detailsEdit" />
-          {derivedData.cancellable && (
-            <Button
-              variant="secondary"
-              title={
-                activeTrial ? t('details.iCancelledTrial') : t('details.iCancelledSubscription')
-              }
-              onPress={handleCancel}
-              testID="detailsCancel"
-            />
-          )}
-          {cancel.kind === 'cancelled' && (
-            <Button
-              variant="secondary"
-              title={t('details.undoCancellation')}
-              onPress={handleUndoCancel}
-              testID="detailsUndoCancel"
-            />
-          )}
-          {cancel.kind === 'ended' && subscription.billingCycle !== 'One-Time' && (
-            <Button
-              variant="secondary"
-              title={t('details.resubscribe')}
-              onPress={handleResubscribe}
-              testID="detailsResubscribe"
-            />
-          )}
-          <Button
-            variant="danger"
-            title={t('details.delete')}
-            onPress={handleDelete}
-            loading={deleteMutation.isPending}
-            disabled={deleteMutation.isPending}
-            testID="detailsDelete"
-          />
-        </View>
       </ScrollView>
     </>
   );
@@ -846,9 +874,9 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,
   },
-  actions: {
-    gap: SPACING.md,
-    marginTop: SPACING.sm,
+  headerActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
   },
   cardGap: {
     marginTop: SPACING.md,

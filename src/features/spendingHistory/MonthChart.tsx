@@ -1,12 +1,5 @@
 import React, { useRef } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
@@ -62,7 +55,9 @@ export function MonthChart({ months, average, selected, onSelect, currency }: Pr
       )}
       {months.map((m, i) => {
         const isSelected = i === selected;
-        const showYear = i === 0 || m.month === 0;
+        // Each January, and the first bar, unless a January follows it right
+        // away: the year runs into the next column, so two would collide.
+        const showYear = m.month === 0 || (i === 0 && months[1]?.month !== 0);
         return (
           <Pressable
             key={`${m.year}-${m.month}`}
@@ -96,19 +91,31 @@ export function MonthChart({ months, average, selected, onSelect, currency }: Pr
                 />
               )}
             </View>
-            <Text
-              style={[
-                styles.label,
-                { color: isSelected ? colors.text : colors.secondaryText },
-                isSelected && styles.labelSelected,
-              ]}
-              numberOfLines={1}
-            >
-              {monthLabel(m.year, m.month, 'short')}
-            </Text>
-            <Text style={[styles.year, { color: colors.secondaryText }]} numberOfLines={1}>
-              {showYear ? String(m.year) : ' '}
-            </Text>
+            {/* A month gets its bar and the gaps beside it: "Mar" is wider than a bar. */}
+            <View style={styles.labelSlot}>
+              <Text
+                style={[
+                  styles.label,
+                  { color: isSelected ? colors.text : colors.secondaryText },
+                  isSelected && styles.labelSelected,
+                ]}
+                numberOfLines={1}
+                testID={`historyBarLabel_${i}`}
+              >
+                {monthLabel(m.year, m.month, 'short')}
+              </Text>
+            </View>
+            <View style={styles.yearSlot}>
+              {showYear && (
+                <Text
+                  style={[styles.year, { color: colors.secondaryText }]}
+                  numberOfLines={1}
+                  testID={`historyBarYear_${i}`}
+                >
+                  {m.year}
+                </Text>
+              )}
+            </View>
           </Pressable>
         );
       })}
@@ -164,9 +171,18 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.55 },
   segment: { width: '100%' },
   top: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  labelSlot: { alignSelf: 'stretch', alignItems: 'center', marginHorizontal: -BAR_GAP / 2 },
   label: { marginTop: SPACING.xs, fontSize: FONT_SIZE.xs, fontFamily: FONT_FAMILY.medium },
   labelSelected: { fontFamily: FONT_FAMILY.bold },
-  year: { fontSize: FONT_SIZE.xs, fontFamily: FONT_FAMILY.medium, height: 14 },
+  // The year starts under its bar and may run on under the next one.
+  yearSlot: { alignSelf: 'stretch', height: 14 },
+  year: {
+    position: 'absolute',
+    left: 0,
+    width: 48,
+    fontSize: FONT_SIZE.xs,
+    fontFamily: FONT_FAMILY.medium,
+  },
   average: {
     position: 'absolute',
     left: 0,

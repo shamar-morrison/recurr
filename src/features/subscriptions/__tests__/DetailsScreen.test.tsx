@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import React from 'react';
 
@@ -6,8 +7,12 @@ import SubscriptionDetailsScreen from '@/app/(tabs)/(home,calendar)/subscription
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '../types';
 
+// The header's right side is drawn, so its buttons can be pressed.
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null },
+  Stack: {
+    Screen: ({ options }: { options?: { headerRight?: () => React.ReactNode } }) =>
+      options?.headerRight?.() ?? null,
+  },
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({ id: 's1' }),
   useFocusEffect: jest.fn(),
@@ -118,4 +123,19 @@ it('names the first charge during a free trial', async () => {
     /^First charge .* · in 9 days$/
   );
   expect(screen.getByTestId('detailsCancel')).toHaveTextContent(/trial/i);
+});
+
+it('puts Edit and Delete in the header, and the cancel action under the price', async () => {
+  mockSub = google();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await render(<SubscriptionDetailsScreen />);
+  await fireEvent.press(screen.getByLabelText('Edit Subscription'));
+  expect(router.push).toHaveBeenCalledWith(
+    expect.objectContaining({ pathname: '/subscription-editor' })
+  );
+  await fireEvent.press(screen.getByLabelText('Delete Subscription'));
+  expect(alert).toHaveBeenCalledWith('Delete subscription?', expect.any(String), expect.any(Array));
+  expect(
+    within(screen.getByTestId('subscriptionDetailsHero')).getByTestId('detailsCancel')
+  ).toBeTruthy();
 });
