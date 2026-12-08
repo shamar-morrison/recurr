@@ -20,6 +20,7 @@ const setup = (draft: OnboardingDraft | null, over: Partial<DraftImportDeps> = {
   const deps: DraftImportDeps = {
     userId: 'u1',
     existing: [],
+    isNewAccount: true,
     limit: 5,
     currency: 'USD',
     remindDaysBeforeBilling: 3,
@@ -104,6 +105,20 @@ it('asks an account that has subscriptions, and leaves its currency alone', asyn
   expect(deps.setCurrency).not.toHaveBeenCalled();
 });
 
+it('asks an older account with nothing in its list (all archived), and keeps its currency', async () => {
+  answer('Add');
+  const deps = setup({ currency: 'EUR', items: [item('Spotify')] }, { isNewAccount: false });
+  await runDraftImport(deps);
+  expect(alert).toHaveBeenCalledWith(
+    'Add your subscription from setup?',
+    expect.any(String),
+    expect.any(Array),
+    { cancelable: false }
+  );
+  expect(saved(deps)).toEqual(['Spotify']);
+  expect(deps.setCurrency).not.toHaveBeenCalled();
+});
+
 it('throws the draft away when the account says no', async () => {
   answer('Don’t add');
   const deps = setup({ currency: 'USD', items: [item('Spotify')] }, { existing: [sub('Netflix')] });
@@ -127,6 +142,25 @@ it('names the ones past the free limit', async () => {
   );
 });
 
+it('says both when some didn’t fit and others didn’t save', async () => {
+  answer('Add');
+  const deps = setup(
+    { currency: 'USD', items: [item('A'), item('B')] },
+    {
+      existing: [sub('X'), sub('Y'), sub('Z'), sub('W')],
+      save: jest.fn(async () => {
+        throw new Error('offline');
+      }),
+    }
+  );
+  await runDraftImport(deps);
+  expect(alert).toHaveBeenLastCalledWith(
+    'Some didn’t fit',
+    'The free plan holds 5 subscriptions, so B wasn’t added.\n\n' +
+      'A couldn’t be added just now. We’ll try again the next time you open the app.'
+  );
+});
+
 it('says so when some couldn’t be saved', async () => {
   const deps = setup(
     { currency: 'USD', items: [item('Netflix')] },
@@ -139,7 +173,7 @@ it('says so when some couldn’t be saved', async () => {
   await runDraftImport(deps);
   expect(alert).toHaveBeenCalledWith(
     'Some subscriptions weren’t added',
-    'We’ll try again the next time you open the app.'
+    'Netflix couldn’t be added just now. We’ll try again the next time you open the app.'
   );
   expect(deps.persist).toHaveBeenCalled();
   expect(deps.askNotifications).not.toHaveBeenCalled();

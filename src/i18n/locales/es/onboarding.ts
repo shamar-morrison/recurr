@@ -18,7 +18,8 @@ const onboarding: Strings<typeof en> = {
   notFitBody_other:
     'El plan gratis admite {{limit}} suscripciones, así que {{names}} no se agregaron.',
   importFailedTitle: 'Algunas suscripciones no se agregaron',
-  importFailedBody: 'Lo intentaremos de nuevo la próxima vez que abras la app.',
+  importFailedBody:
+    'No se pudo agregar {{names}} por ahora. Lo intentaremos de nuevo la próxima vez que abras la app.',
   pickTitle: '¿Qué pagas?',
   pickBody: 'Elige hasta {{max}}. Puedes agregar más después.',
   pricesInLabel: 'Precios en',
@@ -46,5 +47,7 @@ const onboarding: Strings<typeof en> = {
   needDate: 'Primero elige la fecha del próximo pago',
   needPrice: 'Primero escribe un precio',
   needPriceAndDate: 'Primero escribe un precio y elige la fecha del próximo pago',
+  saveFailedTitle: 'No se pudo guardar tu lista',
+  saveFailedBody: 'No se pudieron guardar tus suscripciones en este teléfono. Inténtalo de nuevo.',
 };
 export default onboarding;

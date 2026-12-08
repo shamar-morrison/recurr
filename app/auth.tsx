@@ -30,6 +30,7 @@ import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/sr
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { enterApp } from '@/src/features/auth/enterApp';
+import { useBackHandler } from '@/src/hooks/useBackHandler';
 import { DraftSummaryCard } from '@/src/features/onboarding/DraftSummaryCard';
 import { t } from '@/src/i18n';
 import { PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
@@ -49,6 +50,8 @@ export default function AuthScreen() {
   /** The way they last tried: its button keeps spinning once signed in, until the app opens. */
   const [lastMethod, setLastMethod] = useState<'email' | 'google' | null>(null);
   const busy = workingMethod ?? (user ? lastMethod : null);
+  // Android's Back too: while signing in it does nothing.
+  useBackHandler(Boolean(busy), () => {});
 
   // Signed in: onboarding is done on this phone, and the app opens.
   useEffect(() => {
@@ -128,9 +131,16 @@ export default function AuthScreen() {
               <View style={styles.topBar}>
                 <Pressable
                   onPress={() => router.back()}
-                  style={[styles.back, { backgroundColor: colors.tertiaryBackground }]}
+                  // Not mid-sign-in: leaving now would lose the step that opens the app.
+                  disabled={Boolean(busy)}
+                  style={[
+                    styles.back,
+                    { backgroundColor: colors.tertiaryBackground },
+                    busy && styles.backDisabled,
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel={t('common.back')}
+                  accessibilityState={{ disabled: Boolean(busy) }}
                   testID="authBack"
                 >
                   <AppIcon icon={ArrowLeft01Icon} color={colors.text} size={20} />
@@ -308,6 +318,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.sm,
   },
+  backDisabled: { opacity: 0.4 },
   back: {
     width: 40,
     height: 40,

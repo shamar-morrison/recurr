@@ -153,10 +153,12 @@ export default function SubscriptionsHomeScreen() {
     return result;
   }, [filter, items, searchQuery, sortBy]);
 
+  // Onboarding's subscriptions on their way take their places in the limit
+  // too, so adding by hand meanwhile can't go over it.
   const atFreeLimit = useMemo(() => {
     if (isPremium || configLoading) return false;
-    return items.length >= freeTierLimit;
-  }, [isPremium, items.length, freeTierLimit, configLoading]);
+    return items.length + pendingDraftItems >= freeTierLimit;
+  }, [isPremium, items.length, pendingDraftItems, freeTierLimit, configLoading]);
 
   // The card's figures come from the Calendar's month totals.
   const today = useDayKey();

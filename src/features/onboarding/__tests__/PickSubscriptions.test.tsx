@@ -204,3 +204,9 @@ it('says which fields are missing when Save is tapped too early', async () => {
   // Nothing was added (nothing even written yet).
   expect((await stored())?.items ?? []).toEqual([]);
 });
+
+it('offers no entry for a name of only punctuation', async () => {
+  await open();
+  await fireEvent.changeText(screen.getByTestId('onboardingSearch'), '???');
+  expect(screen.queryByTestId('onboardingAddCustom')).toBeNull();
+});

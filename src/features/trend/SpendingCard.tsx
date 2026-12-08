@@ -1,6 +1,6 @@
 import { ArrowTurnBackwardIcon, ChartLineData02Icon } from '@hugeicons/core-free-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   ReduceMotion,
@@ -65,6 +65,14 @@ export function SpendingCard({ trend, currency, activeCount, budget, loading }: 
     });
     Haptics.selectionAsync().catch(() => {});
   }, [flipped, progress, reduceMotion]);
+
+  // Loading shows its placeholders on the front: turn back to it if the card
+  // was showing the trend (an account can flip it before its import starts).
+  useEffect(() => {
+    if (!loading) return;
+    setFlipped(false);
+    progress.value = 0;
+  }, [loading, progress]);
 
   // Each face also fades out at the halfway point: some Android devices
   // ignore backfaceVisibility, which would show the other face mirrored.
@@ -146,7 +154,7 @@ export function SpendingCard({ trend, currency, activeCount, budget, loading }: 
         )}
       </Animated.View>
 
-      {backMounted && (
+      {backMounted && !loading && (
         <Animated.View
           style={[styles.face, styles.back, faceColors, backStyle]}
           pointerEvents={flipped ? 'auto' : 'none'}

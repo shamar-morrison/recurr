@@ -15,6 +15,12 @@ interface BaseDateInputFieldProps {
   /** The earliest date the picker offers. */
   minimumDate?: Date;
   accessibilityLabel?: string;
+  /**
+   * Opening the picker picks the date it shows. iOS's inline picker reports
+   * nothing until the date is changed, so without this, the date it opens on
+   * would look chosen without being so. (Android's dialog reports it on OK.)
+   */
+  commitShownDate?: boolean;
   testID?: string;
 }
 
@@ -29,6 +35,7 @@ function BaseDateInputField({
   disabled = false,
   minimumDate,
   accessibilityLabel,
+  commitShownDate,
   testID,
 }: BaseDateInputFieldProps) {
   const { colors } = useTheme();
@@ -55,7 +62,10 @@ function BaseDateInputField({
           { backgroundColor: colors.card, borderColor: colors.border },
           disabled && styles.disabledInput,
         ]}
-        onPress={() => setShowPicker(true)}
+        onPress={() => {
+          setShowPicker(true);
+          if (commitShownDate && Platform.OS === 'ios') onDateChange(pickerValue);
+        }}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
@@ -117,6 +127,8 @@ interface OptionalDateInputFieldProps {
   disabled?: boolean;
   minimumDate?: Date;
   accessibilityLabel?: string;
+  /** Opening the picker while empty picks the date it opens on (see the base field). */
+  fillOnOpen?: boolean;
   formatDate: (date: Date) => string;
   testID?: string;
 }
@@ -132,6 +144,7 @@ export function OptionalDateInputField({
   formatDate,
   minimumDate,
   accessibilityLabel,
+  fillOnOpen,
   testID,
 }: OptionalDateInputFieldProps) {
   const { colors } = useTheme();
@@ -145,6 +158,7 @@ export function OptionalDateInputField({
       disabled={disabled}
       minimumDate={minimumDate}
       accessibilityLabel={accessibilityLabel}
+      commitShownDate={fillOnOpen && !value}
       testID={testID}
     />
   );

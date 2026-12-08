@@ -14,7 +14,8 @@ export default {
   notFitBody_one: 'The free plan holds {{limit}} subscriptions, so {{names}} wasn’t added.',
   notFitBody_other: 'The free plan holds {{limit}} subscriptions, so {{names}} weren’t added.',
   importFailedTitle: 'Some subscriptions weren’t added',
-  importFailedBody: 'We’ll try again the next time you open the app.',
+  importFailedBody:
+    '{{names}} couldn’t be added just now. We’ll try again the next time you open the app.',
   pickTitle: 'What do you pay for?',
   pickBody: 'Pick up to {{max}}. You can add more later.',
   pricesInLabel: 'Prices in',
@@ -42,4 +43,6 @@ export default {
   needDate: 'Pick the next payment date first',
   needPrice: 'Enter a price first',
   needPriceAndDate: 'Enter a price and pick the next payment date first',
+  saveFailedTitle: 'Couldn’t keep your list',
+  saveFailedBody: 'Your subscriptions couldn’t be saved on this phone. Try again.',
 };

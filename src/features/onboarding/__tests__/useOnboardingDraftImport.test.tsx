@@ -9,7 +9,13 @@ import { runDraftImport } from '../runDraftImport';
 import { useOnboardingDraftImport } from '../useOnboardingDraftImport';
 
 jest.mock('../runDraftImport', () => ({ runDraftImport: jest.fn(async () => {}) }));
-let mockAuth: { user: { uid: string } | null; isPremium: boolean; accountLoaded?: boolean } = {
+let mockAuth: {
+  user: { uid: string } | null;
+  isPremium: boolean;
+  accountLoaded?: boolean;
+  accountLoadFailed?: boolean;
+  isNewAccount?: boolean;
+} = {
   user: { uid: 'u1' },
   isPremium: false,
 };
@@ -134,3 +140,50 @@ describe('placeholders before the account has loaded', () => {
     expect((await shown()).current).toBe(0);
   });
 });
+
+describe('accounts and runs', () => {
+  beforeEach(() => {
+    mockAuth = { user: { uid: 'u1' }, isPremium: false, accountLoaded: true };
+    mockSubs = [];
+  });
+
+  it('tells the import whether this sign-in created the account', async () => {
+    mockAuth = { ...mockAuth, isNewAccount: true } as typeof mockAuth;
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    expect(run.mock.calls[0][0].isNewAccount).toBe(true);
+  });
+
+  it('lets go of placeholders when the account can’t be loaded', async () => {
+    setPendingDraftItems(2);
+    mockAuth = {
+      user: { uid: 'u1' },
+      isPremium: false,
+      accountLoaded: false,
+      accountLoadFailed: true,
+    } as typeof mockAuth;
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    expect((await shownNow()).current).toBe(0);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('stops a run going on when it unmounts (signed out)', async () => {
+    const first = await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    const { stillCurrent } = run.mock.calls[0][0];
+    expect(stillCurrent()).toBe(true);
+    await first.unmount();
+    expect(stillCurrent()).toBe(false);
+  });
+
+  it('never runs two imports for one account at once', async () => {
+    let done = () => {};
+    run.mockImplementationOnce(() => new Promise<void>((r) => (done = r)));
+    const first = await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    // The layout is rebuilt mid-import: a second instance mounts.
+    await first.unmount();
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    expect(run).toHaveBeenCalledTimes(1);
+    await act(async () => done());
+  });
+});
+
+const shownNow = async () => (await renderHook(() => usePendingDraftItems())).result;

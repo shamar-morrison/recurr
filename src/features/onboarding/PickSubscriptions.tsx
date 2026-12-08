@@ -7,7 +7,7 @@ import {
   Tick02Icon,
 } from '@hugeicons/core-free-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CurrencySelectorModal } from '@/src/components/CurrencySelectorModal';
@@ -114,7 +114,10 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
       .sort((a, b) => +!a.name.toLowerCase().startsWith(q) - +!b.name.toLowerCase().startsWith(q))
       .slice(0, MAX_RESULTS);
   }, [trimmed]);
-  const exact = results.some((s) => serviceKey(s.name) === serviceKey(trimmed));
+  const customKey = serviceKey(trimmed);
+  const exact = results.some((s) => serviceKey(s.name) === customKey);
+  // A name of only punctuation ("???") has nothing to tell it apart by.
+  const canAddCustom = customKey !== '' && !exact;
 
   /** Opens a service's sheet: its entry when it's in the list, else a new one. */
   const open = (name: string, category: string, suggested?: number) => {
@@ -151,7 +154,12 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
   };
 
   const finish = async () => {
-    if (draft) await saveDraft(draft);
+    // Sign-in reads the draft from the device, not from this screen: don't
+    // go on unless it's really there. What's entered stays here to retry.
+    if (draft && !(await saveDraft(draft))) {
+      Alert.alert(t('onboarding.saveFailedTitle'), t('onboarding.saveFailedBody'));
+      return;
+    }
     onContinue();
   };
 
@@ -282,7 +290,7 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
         {trimmed ? (
           <View>
             {results.map(resultRow)}
-            {!exact && (
+            {canAddCustom && (
               <Pressable
                 onPress={() => open(trimmed, 'Other')}
                 disabled={full}
@@ -389,7 +397,7 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
         start={editing?.start ?? null}
         currency={currency}
         onSave={save}
-        onRemove={editing?.key ? () => remove(editing.key!) : undefined}
+        onRemove={editing?.key !== undefined ? () => remove(editing.key!) : undefined}
         onClose={() => setEditing(null)}
       />
       <CurrencySelectorModal

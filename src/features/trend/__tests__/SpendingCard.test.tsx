@@ -194,3 +194,16 @@ it('holds the figures’ places while they load, instead of showing $0, and does
   await fireEvent.press(screen.getByTestId('spendingCard'));
   expect(screen.queryByTestId('spendingCardBack', hidden)).toBeNull();
 });
+
+it('turns back to the front when loading starts while it shows the trend', async () => {
+  const props = { trend: trend(), currency: 'USD', activeCount: 4 };
+  await render(<SpendingCard {...props} />);
+  await fireEvent.press(screen.getByTestId('spendingCard'));
+  expect(screen.getByTestId('spendingCardBack')).toBeTruthy();
+  await screen.rerender(<SpendingCard {...props} loading />);
+  expect(screen.queryByTestId('spendingCardBack', hidden)).toBeNull();
+  expect(screen.getByTestId('spendingCardLoading')).toBeTruthy();
+  await screen.rerender(<SpendingCard {...props} />);
+  expect(screen.getByTestId('spendingCardTotal')).toBeTruthy();
+  expect(screen.getByTestId('spendingCardFlip')).toBeTruthy();
+});

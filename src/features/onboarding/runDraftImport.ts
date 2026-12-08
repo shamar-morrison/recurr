@@ -9,8 +9,14 @@ import { importDraftItems, planDraftImport } from './importDraft';
 
 export type DraftImportDeps = {
   userId: string;
-  /** What the account already has (archived included). */
+  /** What the account already has. */
   existing: Subscription[];
+  /**
+   * This sign-in created the account. Only then is it filled without asking
+   * and given the onboarding currency: an older account with nothing in its
+   * list (all archived, or all deleted) is still asked.
+   */
+  isNewAccount: boolean;
   /** Subscriptions the plan allows; Infinity for Premium. */
   limit: number;
   /** The account's default currency, and its days-before reminder setting (0 = off). */
@@ -53,10 +59,10 @@ function reminderFor(days: number): number | null {
 
 /**
  * Adds what onboarding collected to the signed-in account, once.
- * - A new account (nothing in it yet) gets it all, and the currency picked
+ * - An account this sign-in created gets it all, and the currency picked
  *   during onboarding becomes its default.
- * - An account that already has subscriptions is asked first; ones it
- *   already tracks are skipped either way.
+ * - Any other account is asked first; ones it already tracks are skipped
+ *   either way.
  * - Only as many as the plan allows are added; the rest are named.
  * Then notifications are asked for, so the new subscriptions get reminders.
  */
@@ -67,7 +73,7 @@ export async function runDraftImport(deps: DraftImportDeps): Promise<void> {
     return;
   }
 
-  const isNewAccount = deps.existing.length === 0;
+  const isNewAccount = deps.isNewAccount && deps.existing.length === 0;
   const plan = planDraftImport(draft.items, deps.existing, deps.limit);
   // Only placeholders for what will actually be added, and not while asking.
   deps.onPending(isNewAccount ? plan.add.length : 0);
@@ -107,17 +113,22 @@ export async function runDraftImport(deps: DraftImportDeps): Promise<void> {
   deps.onPending(0);
   if (!deps.stillCurrent()) return;
 
-  if (plan.overLimit.length) {
-    Alert.alert(
-      t('onboarding.notFitTitle'),
-      t('onboarding.notFitBody', {
+  // One message, saying both when some didn't fit and others didn't save.
+  const notFit = plan.overLimit.length
+    ? t('onboarding.notFitBody', {
         count: plan.overLimit.length,
         limit: deps.limit,
         names: plan.overLimit.map((i) => i.serviceName).join(', '),
       })
+    : null;
+  const retry = failed.length
+    ? t('onboarding.importFailedBody', { names: failed.map((i) => i.serviceName).join(', ') })
+    : null;
+  if (notFit || retry) {
+    Alert.alert(
+      notFit ? t('onboarding.notFitTitle') : t('onboarding.importFailedTitle'),
+      [notFit, retry].filter(Boolean).join('\n\n')
     );
-  } else if (failed.length) {
-    Alert.alert(t('onboarding.importFailedTitle'), t('onboarding.importFailedBody'));
   }
 
   const withReminders = added.filter((s) => s.reminderDays);

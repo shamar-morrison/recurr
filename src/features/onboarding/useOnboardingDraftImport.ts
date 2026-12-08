@@ -16,35 +16,57 @@ import { setPendingDraftItems } from './importStatus';
 import { runDraftImport } from './runDraftImport';
 
 /**
+ * Accounts with an import under way, across hook instances: if the tab
+ * layout is rebuilt mid-import (a language change), the new instance must
+ * not start a second import of the same draft.
+ */
+const importing = new Set<string>();
+
+/**
  * Once per sign-in, adds what onboarding collected to the account (see
  * runDraftImport). Mount once, inside the signed-in area.
  */
 export function useOnboardingDraftImport(): void {
-  const { user, accountLoaded, settings, isPremium, setCurrency } = useAuth();
+  const { user, accountLoaded, accountLoadFailed, isNewAccount, settings, isPremium, setCurrency } =
+    useAuth();
   const config = useRemoteConfig();
   const subscriptions = useSubscriptionsQuery();
   const queryClient = useQueryClient();
   const uid = user?.uid;
   const current = useRef(uid);
   current.current = uid;
+  // Unmounted (signed out, or the layout rebuilt): a run already going stops
+  // at its next save, keeping the rest of the draft for later.
+  useEffect(
+    () => () => {
+      current.current = undefined;
+    },
+    []
+  );
   const ranFor = useRef<string | null>(null);
 
-  const latest = useRef({ settings, isPremium, setCurrency, limit: config.freeTierLimit });
-  latest.current = { settings, isPremium, setCurrency, limit: config.freeTierLimit };
+  const latest = useRef({
+    settings,
+    isPremium,
+    isNewAccount,
+    setCurrency,
+    limit: config.freeTierLimit,
+  });
+  latest.current = { settings, isPremium, isNewAccount, setCurrency, limit: config.freeTierLimit };
 
   // As soon as someone signs in on a new account, hold places on the home
   // screen for what onboarding collected, while the account loads. Once it
   // has, runDraftImport says exactly how many are coming (or none).
   const hasSubscriptions = (subscriptions.data?.length ?? 0) > 0;
-  const latestSubs = useRef({ hasSubscriptions });
-  latestSubs.current = { hasSubscriptions };
+  const latestSubs = useRef({ hasSubscriptions, accountLoadFailed });
+  latestSubs.current = { hasSubscriptions, accountLoadFailed };
   useEffect(() => {
     if (!uid || ranFor.current === uid) return;
     let alive = true;
     void loadDraft().then((draft) => {
       if (!alive || ranFor.current === uid || current.current !== uid) return;
       // An account that already has subscriptions is asked first: no placeholders yet.
-      if (latestSubs.current.hasSubscriptions) return;
+      if (latestSubs.current.hasSubscriptions || latestSubs.current.accountLoadFailed) return;
       setPendingDraftItems(draft?.items.length ?? 0);
     });
     return () => {
@@ -54,21 +76,38 @@ export function useOnboardingDraftImport(): void {
     };
   }, [uid]);
 
+  // The account couldn't be loaded: nothing is coming this session (the
+  // draft stays for the next launch), so let go of the placeholders.
+  useEffect(() => {
+    if (accountLoadFailed) setPendingDraftItems(0);
+  }, [accountLoadFailed]);
+
   // The account's own settings and plan, not the signed-out defaults.
   const loaded = accountLoaded && subscriptions.data !== undefined && !config.loading;
   useEffect(() => {
     if (!uid || !loaded || ranFor.current === uid) return;
     ranFor.current = uid;
-    const { settings: s, isPremium: premium, setCurrency: set, limit } = latest.current;
+    if (importing.has(uid)) return;
+    importing.add(uid);
+    const {
+      settings: s,
+      isPremium: premium,
+      isNewAccount: isNew,
+      setCurrency: set,
+      limit,
+    } = latest.current;
     const refresh = () => queryClient.invalidateQueries({ queryKey: subscriptionsKey(uid) });
     void runDraftImport({
       userId: uid,
       existing: subscriptions.data ?? [],
+      isNewAccount: isNew,
       limit: premium ? Infinity : limit,
       currency: s.currency,
       remindDaysBeforeBilling: s.remindDaysBeforeBilling,
       load: loadDraft,
-      persist: saveDraft,
+      persist: async (d) => {
+        await saveDraft(d);
+      },
       clear: clearDraft,
       save: (input) => upsertSubscription(uid, input),
       setCurrency: set,
@@ -81,7 +120,10 @@ export function useOnboardingDraftImport(): void {
       onPending: setPendingDraftItems,
     })
       .catch((e) => console.warn('[onboarding] adding the onboarding subscriptions failed', e))
-      .finally(() => setPendingDraftItems(0));
+      .finally(() => {
+        importing.delete(uid);
+        setPendingDraftItems(0);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per account, when loaded
   }, [uid, loaded]);
 }

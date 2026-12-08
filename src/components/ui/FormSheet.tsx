@@ -1,5 +1,5 @@
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -60,6 +60,11 @@ export function FormSheet({
     message: null,
     id: 0,
   });
+  // A closed sheet keeps its state (it's mounted once): a toast cut short by
+  // closing mustn't come back, and be read out again, on the next opening.
+  useEffect(() => {
+    if (!visible) setToast((t) => (t.message ? { ...t, message: null } : t));
+  }, [visible]);
   const close = () => {
     if (!saving) onClose();
   };

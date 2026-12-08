@@ -151,6 +151,7 @@ function DraftItemForm({ visible, start, currency, onSave, onRemove, onClose }: 
           }}
           placeholder={t('onboarding.pickDate')}
           minimumDate={today()}
+          fillOnOpen
           formatDate={formatShortDate}
           accessibilityLabel={t('onboarding.nextPayment')}
           testID="draftItemNext"

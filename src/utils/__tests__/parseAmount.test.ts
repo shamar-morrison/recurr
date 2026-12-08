@@ -21,9 +21,26 @@ it('reads thousands grouping', () => {
 it('ignores currency symbols and spaces', () => {
   expect(parseAmount('$ 15.49')).toBe(15.49);
   expect(parseAmount('€9,99')).toBe(9.99);
+  expect(parseAmount('£1,234.50')).toBe(1234.5);
+  expect(parseAmount('9,99 €')).toBe(9.99);
 });
 
 it('rejects what it can’t read for certain, rather than guessing', () => {
-  for (const text of ['', ' ', 'abc', '12abc', '-5', '9,9,9', '1,2345', '1.2.3', '.', ','])
+  for (const text of [
+    '',
+    ' ',
+    'abc',
+    '12abc',
+    '-5',
+    '9,9,9',
+    '1,2345',
+    '1.2.3',
+    '.',
+    ',',
+    '1/2',
+    '1+1',
+    '(5)',
+    '5%',
+  ])
     expect(parseAmount(text)).toBeNaN();
 });

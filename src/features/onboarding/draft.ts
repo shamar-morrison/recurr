@@ -70,11 +70,14 @@ export async function loadDraft(): Promise<OnboardingDraft | null> {
   }
 }
 
-export async function saveDraft(draft: OnboardingDraft): Promise<void> {
+/** Keeps the draft on the device. Never throws: false when it couldn't. */
+export async function saveDraft(draft: OnboardingDraft): Promise<boolean> {
   try {
     await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    return true;
   } catch (e) {
     console.warn('[onboarding] could not save the draft', e);
+    return false;
   }
 }
 
