@@ -1,5 +1,6 @@
 import { BORDER_RADIUS, FONT_FAMILY } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { useCustomServiceColor } from '@/src/features/services/useCustomServices';
 import { useServiceLogo } from '@/src/features/services/useServiceLogo';
 import { Image } from 'expo-image';
 import React, { useState } from 'react';
@@ -14,7 +15,7 @@ type ServiceLogoProps = {
   size?: number;
   /** Corner radius of both the image and its fallback tile. */
   borderRadius?: number;
-  /** Background color for fallback (uses theme if not specified) */
+  /** The letter tile's color: else a custom service's own color, else the theme's. */
   fallbackBackgroundColor?: string;
   /** Additional container style */
   style?: ViewStyle;
@@ -40,7 +41,11 @@ export function ServiceLogo({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 
-  const bgColor = fallbackBackgroundColor ?? colors.cardAlt;
+  // A custom service's color makes its letter tile its logo (white letter).
+  const customColor = useCustomServiceColor(serviceName);
+  const tileColor = fallbackBackgroundColor ?? customColor;
+  const bgColor = tileColor ?? colors.cardAlt;
+  const letterColor = tileColor ? '#FFFFFF' : colors.text;
 
   const containerStyle: ViewStyle = {
     width: size,
@@ -66,7 +71,7 @@ export function ServiceLogo({
         {/* The letter until the logo loads: gone after, or it shows through. */}
         {loadedUrl !== logoUrl && (
           <View style={styles.fallbackLayer} testID="serviceLogoLetter">
-            <Text style={[styles.initialText, { fontSize, color: colors.text }]}>{initial}</Text>
+            <Text style={[styles.initialText, { fontSize, color: letterColor }]}>{initial}</Text>
           </View>
         )}
         <Image
@@ -86,7 +91,7 @@ export function ServiceLogo({
 
   return (
     <View style={[styles.container, styles.fallback, containerStyle, { backgroundColor: bgColor }]}>
-      <Text style={[styles.initialText, { fontSize, color: colors.text }]}>{initial}</Text>
+      <Text style={[styles.initialText, { fontSize, color: letterColor }]}>{initial}</Text>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 // A plain view: the real image's test double hides its source and events.
 jest.mock('expo-image', () => {
@@ -7,6 +8,9 @@ jest.mock('expo-image', () => {
   return { Image: (props: object) => <View {...props} /> };
 });
 const mockTheme = { isDark: false };
+jest.mock('@/src/features/services/useCustomServices', () => ({
+  useCustomServiceColor: (name: string) => (name === 'Gym' ? '#ef4444' : undefined),
+}));
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors, isDark: mockTheme.isDark }) };
@@ -44,4 +48,18 @@ it('falls back to the letter when there is no logo', async () => {
   await fireEvent(screen.getByTestId('serviceLogoImage'), 'error', {});
   expect(screen.queryByTestId('serviceLogoImage')).toBeNull();
   expect(screen.getByText('T')).toBeTruthy();
+});
+
+it('draws a custom service’s letter on its own color, in white', async () => {
+  await render(<ServiceLogo serviceName="Gym" />);
+  const letter = screen.getByText('G');
+  expect(StyleSheet.flatten(letter.props.style).color).toBe('#FFFFFF');
+  expect(StyleSheet.flatten(letter.parent!.props.style).backgroundColor).toBe('#ef4444');
+});
+
+it('keeps the plain tile for a service without a color', async () => {
+  const { LightColors } = jest.requireActual('@/constants/colors');
+  await render(<ServiceLogo serviceName="Tiny Gym" />);
+  const letter = screen.getByText('T');
+  expect(StyleSheet.flatten(letter.props.style).color).toBe(LightColors.text);
 });

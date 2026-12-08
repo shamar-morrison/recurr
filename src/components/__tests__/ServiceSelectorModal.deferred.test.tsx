@@ -12,6 +12,10 @@ jest.mock('@/src/features/subscriptions/hooks', () => ({
   useCategories: () => ({ allCategories: [] }),
 }));
 jest.mock('@/src/lib/firestore', () => ({ getFirestoreErrorMessage: jest.fn() }));
+jest.mock('@/src/context/ThemeContext', () => {
+  const { LightColors } = jest.requireActual('@/constants/colors');
+  return { useTheme: () => ({ colors: LightColors, isDark: false }) };
+});
 jest.mock('@legendapp/list', () => ({ LegendList: () => null }));
 jest.mock('@/src/components/ui/BaseModal', () => ({ BaseModal: jest.fn(() => null) }));
 

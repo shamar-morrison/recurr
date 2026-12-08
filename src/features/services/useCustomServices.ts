@@ -38,6 +38,16 @@ export function useCustomServicesQuery() {
 }
 
 /**
+ * The color you gave a custom service with this name (case ignored), for its
+ * letter tile; undefined for services in the list. Reads the shared cache.
+ */
+export function useCustomServiceColor(serviceName: string): string | undefined {
+  const { data } = useCustomServicesQuery();
+  const key = serviceName.trim().toLowerCase();
+  return data?.find((s) => s.name.toLowerCase() === key)?.color;
+}
+
+/**
  * Hook to add a new custom service.
  * Automatically invalidates the cache after successful creation.
  */

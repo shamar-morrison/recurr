@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ServiceEditorModal } from '@/src/components/ServiceEditorModal';
 import { Button } from '@/src/components/ui/Button';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -21,6 +20,7 @@ import { StackHeader } from '@/src/components/ui/StackHeader';
 import { CustomService, CustomServiceInput } from '@/src/constants/customServices';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
+import { ServiceFormSheet } from '@/src/features/services/ServiceFormSheet';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
 import { t } from '@/src/i18n';
 
@@ -87,8 +87,6 @@ export default function ServicesScreen() {
     },
     [deleteService]
   );
-
-  const existingServiceNames = useMemo(() => customServices.map((s) => s.name), [customServices]);
 
   const headerRight = useMemo(
     () => (
@@ -213,12 +211,12 @@ export default function ServicesScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      <ServiceEditorModal
+      <ServiceFormSheet
         visible={showModal}
-        onClose={handleCloseModal}
+        editing={editingService}
+        customServices={customServices}
         onSave={handleSaveService}
-        existingServiceNames={existingServiceNames}
-        editingService={editingService}
+        onClose={handleCloseModal}
       />
     </>
   );
