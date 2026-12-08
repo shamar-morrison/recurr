@@ -197,6 +197,23 @@ describe('accounts and runs', () => {
     expect(mockServerSubs).not.toHaveBeenCalled();
   });
 
+  it('reads the draft once, and imports nothing when that read fails', async () => {
+    await oneItemDraft();
+    mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
+    mockServerSubs = jest.fn(async () => []);
+    const getItem = AsyncStorage.getItem as jest.Mock;
+    // The placeholder count reads it too, first.
+    getItem
+      .mockRejectedValueOnce(new Error('storage busy'))
+      .mockRejectedValueOnce(new Error('storage busy'));
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    // The import gets the same failed read (nothing), not a second try.
+    expect(await run.mock.calls[0][0].load()).toBeNull();
+    expect(mockServerSubs).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(DRAFT_KEY)).not.toBeNull();
+  });
+
   it('gives an older account’s import the list from the server, not the cached one', async () => {
     await oneItemDraft();
     mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
@@ -205,6 +222,7 @@ describe('accounts and runs', () => {
     await renderHook(() => useOnboardingDraftImport(), { wrapper });
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls[0][0].existing).toEqual([{ id: 'netflix' }]);
+    expect((await run.mock.calls[0][0].load()).items).toHaveLength(1);
   });
 
   it('leaves the draft for next time when the server can’t be reached', async () => {
