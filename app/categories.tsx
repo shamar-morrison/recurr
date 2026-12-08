@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getCategoryColors } from '@/constants/colors';
-import { CategoryCreatorModal } from '@/src/components/CategoryCreatorModal';
+import { CategoryFormSheet } from '@/src/components/CategoryFormSheet';
 import { Button } from '@/src/components/ui/Button';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
@@ -245,7 +245,7 @@ export default function CategoriesScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      <CategoryCreatorModal
+      <CategoryFormSheet
         visible={showModal}
         onClose={handleCloseModal}
         onSave={handleSaveCategory}

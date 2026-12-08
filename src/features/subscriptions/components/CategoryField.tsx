@@ -16,7 +16,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { getCategoryColors } from '@/constants/colors';
-import { CategoryCreatorModal } from '@/src/components/CategoryCreatorModal';
+import { CategoryFormSheet } from '@/src/components/CategoryFormSheet';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BaseModal } from '@/src/components/ui/BaseModal';
 import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
@@ -191,7 +191,7 @@ export function CategoryField({
         onRequestCreate={() => setStep(Platform.OS === 'ios' ? 'dismissing' : 'create')}
         onDismiss={() => setStep((current) => (current === 'dismissing' ? 'create' : current))}
       />
-      <CategoryCreatorModal
+      <CategoryFormSheet
         visible={step === 'create'}
         existingCategories={categories}
         onClose={() => setStep('closed')}

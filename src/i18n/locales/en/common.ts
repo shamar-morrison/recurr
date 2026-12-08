@@ -4,6 +4,7 @@ export default {
   clear: 'Clear',
   loading: 'Loading…',
   close: 'Close',
+  colorN: 'Color {{n}}',
   continue: 'Continue',
   create: 'Create',
   createOne: 'Create One',

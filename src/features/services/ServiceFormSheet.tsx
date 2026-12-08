@@ -1,24 +1,11 @@
-import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ServiceLogo } from '@/src/components/ServiceLogo';
-import { AppIcon } from '@/src/components/ui/AppIcon';
 import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
+import { ColorSwatches } from '@/src/components/ui/ColorSwatches';
 import { FormSection } from '@/src/components/ui/FormSection';
+import { FormSheet } from '@/src/components/ui/FormSheet';
 import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
 import { CustomService, CustomServiceInput, SERVICE_COLORS } from '@/src/constants/customServices';
 import { SERVICES } from '@/src/constants/services';
@@ -93,10 +80,6 @@ function ServiceForm({ visible, editing, initialName, customServices, onSave, on
   const problem = serviceNameProblem(trimmed, customServices, editing?.id);
   const canSave = trimmed.length > 0 && !problem && !saving;
 
-  const close = () => {
-    if (!saving) onClose();
-  };
-
   const save = async () => {
     if (!canSave) return;
     setSaving(true);
@@ -122,204 +105,115 @@ function ServiceForm({ visible, editing, initialName, customServices, onSave, on
   ];
 
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={close}
+      title={editing ? t('services.editTitle') : t('services.newTitle')}
+      canSave={canSave}
+      saving={saving}
+      onSave={save}
+      onClose={onClose}
+      testIDPrefix="serviceForm"
     >
-      <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <Pressable
-            onPress={close}
-            style={[styles.close, { backgroundColor: colors.tertiaryBackground }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.close')}
-            testID="serviceFormClose"
+      {/* How it'll look in your lists. */}
+      <View style={[styles.preview, { backgroundColor: colors.card }]} testID="serviceFormPreview">
+        <ServiceLogo serviceName={trimmed || '?'} size={56} fallbackBackgroundColor={color} />
+        <View style={styles.previewText}>
+          <Text
+            style={[styles.previewName, { color: trimmed ? colors.text : colors.secondaryText }]}
+            numberOfLines={1}
           >
-            <AppIcon icon={Cancel01Icon} color={colors.text} size={20} />
-          </Pressable>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            {editing ? t('services.editTitle') : t('services.newTitle')}
+            {trimmed || t('services.namePreview')}
           </Text>
-          <Pressable
-            onPress={save}
-            disabled={!canSave}
-            style={styles.save}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canSave, busy: saving }}
-            testID="serviceFormSave"
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.primary} size="small" />
-            ) : (
-              <Text
-                style={[
-                  styles.saveText,
-                  { color: canSave ? colors.primary : colors.secondaryText },
-                ]}
-              >
-                {t('common.save')}
-              </Text>
-            )}
-          </Pressable>
+          <CategoryBadge
+            category={category}
+            customColor={customCategories.find((c) => c.name === category)?.color}
+            size="sm"
+          />
         </View>
+      </View>
 
-        <KeyboardAvoidingView
-          style={styles.screen}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+      <FormSection label={t('services.nameField')}>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          placeholder={t('services.nameExample')}
+          placeholderTextColor={colors.secondaryText}
+          style={input}
+          autoFocus={!editing}
+          maxLength={MAX_NAME_LENGTH}
+          editable={!saving}
+          returnKeyType="done"
+          accessibilityLabel={t('services.nameField')}
+          testID="serviceFormName"
+        />
+        {problem && (
+          <Text
+            style={[styles.problem, { color: colors.negative }]}
+            accessibilityRole="alert"
+            testID="serviceFormProblem"
           >
-            {/* How it'll look in your lists. */}
-            <View
-              style={[styles.preview, { backgroundColor: colors.card }]}
-              testID="serviceFormPreview"
-            >
-              <ServiceLogo serviceName={trimmed || '?'} size={56} fallbackBackgroundColor={color} />
-              <View style={styles.previewText}>
-                <Text
-                  style={[
-                    styles.previewName,
-                    { color: trimmed ? colors.text : colors.secondaryText },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {trimmed || t('services.namePreview')}
-                </Text>
-                <CategoryBadge
-                  category={category}
-                  customColor={customCategories.find((c) => c.name === category)?.color}
-                  size="sm"
-                />
-              </View>
-            </View>
+            {problem.kind === 'custom'
+              ? t('services.takenCustom', { name: problem.name })
+              : t('services.takenBuiltIn', { name: problem.name })}
+          </Text>
+        )}
+      </FormSection>
 
-            <FormSection label={t('services.nameField')}>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder={t('services.nameExample')}
-                placeholderTextColor={colors.secondaryText}
-                style={input}
-                autoFocus={!editing}
-                maxLength={MAX_NAME_LENGTH}
-                editable={!saving}
-                returnKeyType="done"
-                accessibilityLabel={t('services.nameField')}
-                testID="serviceFormName"
-              />
-              {problem && (
-                <Text
-                  style={[styles.problem, { color: colors.negative }]}
-                  accessibilityRole="alert"
-                  testID="serviceFormProblem"
-                >
-                  {problem.kind === 'custom'
-                    ? t('services.takenCustom', { name: problem.name })
-                    : t('services.takenBuiltIn', { name: problem.name })}
-                </Text>
-              )}
-            </FormSection>
+      <FormSection label={t('services.categoryField')}>
+        <CategoryField
+          value={category}
+          onSelect={setCategory}
+          categories={allCategories}
+          customCategories={customCategories}
+          onCreate={addCategory}
+          disabled={saving}
+          isLoading={isLoading}
+        />
+      </FormSection>
 
-            <FormSection label={t('services.categoryField')}>
-              <CategoryField
-                value={category}
-                onSelect={setCategory}
-                categories={allCategories}
-                customCategories={customCategories}
-                onCreate={addCategory}
-                disabled={saving}
-                isLoading={isLoading}
-              />
-            </FormSection>
+      <FormSection label={t('services.websiteField')} helperText={t('services.websiteHint')}>
+        <TextInput
+          value={website}
+          onChangeText={setWebsite}
+          placeholder={t('services.websiteExample')}
+          placeholderTextColor={colors.secondaryText}
+          style={input}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!saving}
+          accessibilityLabel={t('services.websiteField')}
+          testID="serviceFormWebsite"
+        />
+      </FormSection>
 
-            <FormSection label={t('services.websiteField')} helperText={t('services.websiteHint')}>
-              <TextInput
-                value={website}
-                onChangeText={setWebsite}
-                placeholder={t('services.websiteExample')}
-                placeholderTextColor={colors.secondaryText}
-                style={input}
-                keyboardType="url"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!saving}
-                accessibilityLabel={t('services.websiteField')}
-                testID="serviceFormWebsite"
-              />
-            </FormSection>
+      <FormSection label={t('services.colorField')}>
+        <ColorSwatches
+          value={color}
+          onChange={setColor}
+          disabled={saving}
+          testIDPrefix="serviceForm"
+        />
+      </FormSection>
 
-            <FormSection label={t('services.colorField')}>
-              <View style={styles.colors} accessibilityRole="radiogroup">
-                {SERVICE_COLORS.map((swatch, i) => {
-                  const on = swatch === color;
-                  return (
-                    <Pressable
-                      key={swatch}
-                      onPress={() => setColor(swatch)}
-                      disabled={saving}
-                      style={[
-                        styles.swatch,
-                        { backgroundColor: swatch },
-                        on && { borderColor: colors.text },
-                      ]}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={t('services.colorN', { n: i + 1 })}
-                      testID={`serviceFormColor_${swatch}`}
-                    >
-                      {on && <AppIcon icon={Tick02Icon} color="#FFFFFF" size={18} />}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </FormSection>
-
-            <FormSection label={t('services.notesField')}>
-              <TextInput
-                value={notes}
-                onChangeText={setNotes}
-                placeholder={t('services.notesPlaceholder')}
-                placeholderTextColor={colors.secondaryText}
-                style={[input, styles.notes]}
-                multiline
-                editable={!saving}
-                accessibilityLabel={t('services.notesField')}
-                testID="serviceFormNotes"
-              />
-            </FormSection>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </Modal>
+      <FormSection label={t('services.notesField')}>
+        <TextInput
+          value={notes}
+          onChangeText={setNotes}
+          placeholder={t('services.notesPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          style={[input, styles.notes]}
+          multiline
+          editable={!saving}
+          accessibilityLabel={t('services.notesField')}
+          testID="serviceFormNotes"
+        />
+      </FormSection>
+    </FormSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  close: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { flex: 1, fontSize: FONT_SIZE.xl, fontFamily: FONT_FAMILY.bold },
-  save: { minWidth: 56, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontSize: FONT_SIZE.lg, fontFamily: FONT_FAMILY.bold },
-  content: { padding: SPACING.xl, gap: SPACING.xl, paddingBottom: SPACING.xxxl },
   preview: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,14 +233,4 @@ const styles = StyleSheet.create({
   },
   notes: { minHeight: 100, textAlignVertical: 'top' },
   problem: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.medium, marginLeft: SPACING.xs },
-  colors: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
-  swatch: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.round,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
 });
