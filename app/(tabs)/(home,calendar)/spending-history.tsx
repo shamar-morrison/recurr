@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
@@ -86,34 +87,13 @@ export default function SpendingHistoryScreen() {
         showsVerticalScrollIndicator={false}
         testID="spendingHistoryScroll"
       >
-        <View
-          style={[styles.ranges, { backgroundColor: colors.card }]}
-          accessibilityRole="tablist"
+        <SegmentedControl
+          options={RANGES.map((option) => ({ value: option.value, label: option.label() }))}
+          value={range}
+          onChange={setRange}
           accessibilityLabel={t('spendingHistory.rangeA11y')}
-        >
-          {RANGES.map((option) => {
-            const on = range === option.value;
-            return (
-              <Pressable
-                key={option.value}
-                onPress={() => setRange(option.value)}
-                style={[styles.range, on && { backgroundColor: colors.primary }]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                testID={`range_${option.value}`}
-              >
-                <Text
-                  style={[
-                    styles.rangeText,
-                    { color: on ? colors.onPrimary : colors.secondaryText },
-                  ]}
-                >
-                  {option.label()}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          testIDPrefix="range_"
+        />
 
         {!hasSubscriptions ? (
           <View style={[styles.empty, { backgroundColor: colors.card }]}>
@@ -189,21 +169,6 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, paddingBottom: SPACING.xxxl, gap: SPACING.lg },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.md },
   loadingText: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.medium },
-  ranges: {
-    flexDirection: 'row',
-    borderRadius: BORDER_RADIUS.control,
-    padding: SPACING.xs,
-    gap: SPACING.xs,
-  },
-  range: {
-    flex: 1,
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
-    borderRadius: BORDER_RADIUS.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rangeText: { fontSize: FONT_SIZE.sm, fontFamily: FONT_FAMILY.semiBold, textAlign: 'center' },
   filter: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

@@ -85,3 +85,17 @@ jest.mock('expo-notifications', () => {
 jest.mock('expo-localization', () => ({
   getLocales: jest.fn(() => [{ languageTag: 'en-US', languageCode: 'en' }]),
 }));
+
+// FlashList measures its views to lay rows out, which the test renderer can't:
+// give it a phone-sized list and rows of a fixed height. (The package's own
+// jestSetup swaps in a RecyclerView that 2.0.2 doesn't export.)
+jest.mock('@shopify/flash-list/dist/recyclerview/utils/measureLayout', () => {
+  const actual = jest.requireActual('@shopify/flash-list/dist/recyclerview/utils/measureLayout');
+  const size = (width: number, height: number) => jest.fn(() => ({ x: 0, y: 0, width, height }));
+  return {
+    ...actual,
+    measureParentSize: size(400, 900),
+    measureFirstChildLayout: size(400, 900),
+    measureItemLayout: size(400, 100),
+  };
+});

@@ -109,6 +109,8 @@ export function Button({
           borderWidth: variant === 'outline' ? 1.5 : 0,
           borderColor: variant === 'outline' ? colors.border : 'transparent',
         },
+        // A shadow under a see-through button shows on Android as an empty grey outline.
+        bgColor !== 'transparent' && SHADOWS.md,
         style,
       ]}
       {...props}
@@ -138,7 +140,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.sm,
     borderRadius: BORDER_RADIUS.control,
-    ...SHADOWS.md,
   },
   text: {
     fontFamily: FONT_FAMILY.semiBold,

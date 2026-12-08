@@ -22,7 +22,7 @@ import { DuplicateNotice } from '@/src/features/duplicates/DuplicateNotice';
 import { FormSection } from '@/src/components/ui/FormSection';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import {
@@ -1056,12 +1056,11 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.xs,
   },
   input: {
+    ...FIELD_TEXT,
     minHeight: 56,
     borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
-    fontSize: FONT_SIZE.lg - 1,
-    fontFamily: FONT_FAMILY.semiBold,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOpacity: 0.04,
@@ -1070,8 +1069,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inputText: {
-    fontSize: FONT_SIZE.lg - 1,
-    fontFamily: FONT_FAMILY.semiBold,
+    ...FIELD_TEXT,
   },
   serviceRow: {
     flexDirection: 'row',
@@ -1106,8 +1104,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   dropdownText: {
-    fontFamily: FONT_FAMILY.semiBold,
-    fontSize: FONT_SIZE.md - 1,
+    ...FIELD_TEXT,
   },
   disabledInput: {
     opacity: 0.5,

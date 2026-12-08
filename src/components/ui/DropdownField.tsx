@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
 
@@ -85,9 +85,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   dropdownText: {
+    ...FIELD_TEXT,
     flexShrink: 1,
-    fontFamily: FONT_FAMILY.semiBold,
-    fontSize: FONT_SIZE.md,
   },
   disabledInput: {
     opacity: 0.5,

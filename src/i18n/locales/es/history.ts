@@ -11,10 +11,17 @@ const history: Strings<typeof en> = {
   newPrice: ' · Precio nuevo',
   receipts_one: '{{count}} recibo',
   receipts_other: '{{count}} recibos',
-  pastCharges: 'Cobros anteriores',
-  summary:
-    '{{paid}} pagados · {{skipped}} omitidos · {{estimated}} estimados. Toca un cobro anterior para registrarlo.',
-  all: 'Todos los pagos',
-  loadOlder: 'Cargar cobros anteriores',
+  past: 'Anteriores',
+  totalSoFar: 'Total hasta ahora',
+  since: 'Desde',
+  filterAll: 'Todos',
+  filterToConfirm: 'Por confirmar',
+  filterPaid: 'Pagados',
+  filterSkipped: 'Omitidos',
+  tapToLog: 'Toca un cobro anterior para registrarlo.',
+  yearSummary_one: '{{count}} cobro · {{total}}',
+  yearSummary_other: '{{count}} cobros · {{total}}',
+  noPast: 'Todavía no hay cobros.',
+  noUpcoming: 'No hay cobros próximos.',
 };
 export default history;

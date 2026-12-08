@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SEARCH_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
 
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   searchInput: {
+    ...SEARCH_TEXT,
     flex: 1,
-    fontSize: FONT_SIZE.lg,
     padding: 0,
   },
   content: {

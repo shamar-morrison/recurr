@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import { AppColors } from '@/constants/colors';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { FormSection } from '@/src/components/ui/FormSection';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
 import { MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons';
@@ -291,9 +291,8 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   percentInput: {
+    ...FIELD_TEXT,
     flex: 1,
-    fontSize: FONT_SIZE.lg - 1,
-    fontFamily: FONT_FAMILY.semiBold,
     paddingVertical: SPACING.md,
   },
   percentSign: {

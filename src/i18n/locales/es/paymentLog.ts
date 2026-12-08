@@ -5,7 +5,7 @@ const paymentLog: Strings<typeof en> = {
   title: 'Registrar pago',
   scheduled: 'Programado el {{date}} · {{price}}',
   amountPaid: 'Monto pagado',
-  currencyCode: 'Código de moneda',
+  currency: 'Moneda',
   paidOn: 'Pagado el',
   receipts: 'Recibos',
   confirmPaid: 'Confirmar pago',

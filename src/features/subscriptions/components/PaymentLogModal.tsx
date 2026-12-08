@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { CurrencyField } from '@/src/components/CurrencyField';
 import { BaseModal } from '@/src/components/ui/BaseModal';
 import { Button } from '@/src/components/ui/Button';
 import { DateInputField } from '@/src/components/ui/DateInputField';
-import { BORDER_RADIUS, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { AttachmentsPanel } from '@/src/features/attachments/components/AttachmentsPanel';
 import { formatMoney } from '@/src/utils/formatMoney';
@@ -55,7 +56,7 @@ export function PaymentLogModal({
                 : {
                     status: kind,
                     amount: Number(amount),
-                    currency: currency.trim().toUpperCase(),
+                    currency,
                     paidOn: paymentDay(date),
                     recordedAt: Date.now(),
                   }
@@ -97,15 +98,13 @@ export function PaymentLogModal({
           onChangeText={setAmount}
           editable={!busy}
         />
-        <Text style={{ color: colors.text }}>{t('paymentLog.currencyCode')}</Text>
-        <TextInput
-          style={input}
-          accessibilityLabel={t('paymentLog.currencyCode')}
-          autoCapitalize="characters"
-          maxLength={3}
+        <Text style={{ color: colors.text }}>{t('paymentLog.currency')}</Text>
+        <CurrencyField
           value={currency}
-          onChangeText={setCurrency}
-          editable={!busy}
+          onChange={setCurrency}
+          accessibilityLabel={t('paymentLog.currency')}
+          disabled={busy}
+          testID="paymentLogCurrency"
         />
         <Text style={{ color: colors.text }}>{t('paymentLog.paidOn')}</Text>
         <DateInputField value={date} onChange={setDate} formatDate={formatDate} disabled={busy} />
@@ -150,6 +149,7 @@ export function PaymentLogModal({
 const styles = StyleSheet.create({
   content: { paddingVertical: SPACING.lg, gap: SPACING.md },
   input: {
+    ...FIELD_TEXT,
     padding: SPACING.md,
     minHeight: 48,
     borderWidth: 1,

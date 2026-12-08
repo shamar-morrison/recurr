@@ -766,9 +766,8 @@ export default function SubscriptionDetailsScreen() {
             />
           )}
           <Button
-            variant="ghost"
+            variant="danger"
             title={t('details.delete')}
-            textStyle={{ color: colors.negative }}
             onPress={handleDelete}
             loading={deleteMutation.isPending}
             disabled={deleteMutation.isPending}

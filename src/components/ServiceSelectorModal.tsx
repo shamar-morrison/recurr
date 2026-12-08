@@ -23,7 +23,7 @@ import { BaseModalListItem } from '@/src/components/ui/BaseModalListItem';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { SERVICE_COLORS } from '@/src/constants/customServices';
 import { Service, SERVICES } from '@/src/constants/services';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useCustomServices } from '@/src/features/services/useCustomServices';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { mountOnFirstOpen } from '@/src/components/ui/mountOnFirstOpen';
@@ -491,12 +491,11 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   nameInput: {
+    ...FIELD_TEXT,
     backgroundColor: AppColors.inputBackground,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.lg,
     borderRadius: BORDER_RADIUS.control,
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.semiBold,
     color: AppColors.text,
   },
   notesInput: {

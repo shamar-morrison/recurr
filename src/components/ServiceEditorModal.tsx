@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { CustomService, CustomServiceInput, SERVICE_COLORS } from '@/src/constants/customServices';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useCategories } from '@/src/features/subscriptions/hooks';
 import { SubscriptionCategory } from '@/src/features/subscriptions/types';
@@ -386,11 +386,10 @@ const styles = StyleSheet.create({
     marginLeft: SPACING.xs,
   },
   input: {
+    ...FIELD_TEXT,
     height: 52,
     borderRadius: BORDER_RADIUS.control,
     paddingHorizontal: SPACING.lg,
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.semiBold,
     borderWidth: 1,
   },
   charCount: {

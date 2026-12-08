@@ -24,7 +24,6 @@ const split: Strings<typeof en> = {
   detailsValue: '{{share}} ({{percent}} %)',
   fullBill: 'Total {{amount}}',
   withShare: '{{total}} (tu parte {{share}})',
-  savesPerMonth: 'Dividir te ahorra {{amount}} al mes',
   splitWays: 'dividida entre {{count}}',
 };
 export default split;

@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-nativ
 
 import { AppColors } from '@/constants/colors';
 import { FormSection } from '@/src/components/ui/FormSection';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { TRIAL_LENGTH_OPTIONS, TrialLength } from '@/src/features/subscriptions/types';
 import { t } from '@/src/i18n';
@@ -266,8 +266,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateText: {
-    fontSize: FONT_SIZE.lg - 1,
-    fontFamily: FONT_FAMILY.semiBold,
+    ...FIELD_TEXT,
   },
   helper: {
     fontSize: FONT_SIZE.md - 1,

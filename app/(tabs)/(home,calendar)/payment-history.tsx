@@ -1,17 +1,22 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
+  ArrowDown01Icon,
   ArrowLeft01Icon,
+  ArrowRight01Icon,
   Attachment01Icon,
   Clock01Icon,
   Tick02Icon,
 } from '@hugeicons/core-free-icons';
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServiceLogo } from '@/src/components/ServiceLogo';
 import { Button } from '@/src/components/ui/Button';
 import { AppIcon } from '@/src/components/ui/AppIcon';
+import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
+import { StatGrid, StatTile } from '@/src/components/ui/StatTiles';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
@@ -31,12 +36,18 @@ import {
 } from '@/src/features/subscriptions/paymentDecisions';
 import type { PaymentDecision, Subscription } from '@/src/features/subscriptions/types';
 import {
-  countScheduledPayments,
+  calculateTotalSpent,
   isScheduledCharge,
   priceAt,
   generatePaymentHistory,
   PaymentHistoryEntry,
 } from '@/src/features/subscriptions/subscriptionsUtils';
+import {
+  PAYMENT_FILTERS,
+  paymentYears,
+  type PaymentFilter,
+  type PaymentYear,
+} from '@/src/features/subscriptions/paymentHistoryView';
 import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { useDayKey } from '@/src/hooks/useDayKey';
@@ -44,10 +55,23 @@ import { useAttachments } from '@/src/features/attachments/useAttachments';
 import { t } from '@/src/i18n';
 import { shareOf } from '@/src/features/subscriptions/split';
 
-const Separator = () => <View style={styles.separator} />;
-
 type RouteParams = {
   id: string;
+  /** Opens past charges narrowed to this, e.g. from an Insights highlight. */
+  filter?: PaymentFilter;
+};
+
+type Tab = 'past' | 'upcoming';
+/** The Past list: each year's heading, then its charges while it's open. */
+type PastItem =
+  | { kind: 'year'; year: PaymentYear }
+  | { kind: 'charge'; entry: PaymentHistoryEntry };
+
+const FILTER_LABELS: Record<PaymentFilter, () => string> = {
+  all: () => t('history.filterAll'),
+  toConfirm: () => t('history.filterToConfirm'),
+  paid: () => t('history.filterPaid'),
+  skipped: () => t('history.filterSkipped'),
 };
 
 export default function PaymentHistoryScreen() {
@@ -97,7 +121,6 @@ export default function PaymentHistoryScreen() {
 
   // Generate payment history
   const today = useDayKey();
-  const [pageSize, setPageSize] = useState(100);
   const detached = useMemo(
     () =>
       subscription
@@ -116,26 +139,24 @@ export default function PaymentHistoryScreen() {
         : [],
     [logs, subscription, today]
   );
-  const pastCount = subscription
-    ? countScheduledPayments(subscription, new Date(today)) + detached.length
-    : 0;
   const payments = useMemo(() => {
     if (!subscription) return [];
     return generatePaymentHistory(subscription, {
       futureCount: 12,
-      maxPastCount: pageSize,
+      // Every past charge: years start folded, so a long history stays short.
+      maxPastCount: Infinity,
       now: new Date(today),
     });
-  }, [subscription, pageSize, today]);
+  }, [subscription, today]);
 
   // Separate past and future payments for section headers
   const { pastPayments, futurePayments } = useMemo(() => {
-    const past = [...payments.filter((p) => p.isPast), ...detached]
-      .sort((a, b) => +b.date - +a.date)
-      .slice(0, pageSize);
+    const past = [...payments.filter((p) => p.isPast), ...detached].sort(
+      (a, b) => +b.date - +a.date
+    );
     const future = payments.filter((p) => !p.isPast);
     return { pastPayments: past, futurePayments: future };
-  }, [payments, detached, pageSize]);
+  }, [payments, detached]);
 
   // The first payment at each new price, found from the billing schedule
   // (the list above is capped, so it can't be scanned for this).
@@ -144,11 +165,69 @@ export default function PaymentHistoryScreen() {
     [payments, subscription]
   );
 
-  // Combine past and future payments for the FlatList (must be above early returns)
-  const combinedPayments = useMemo(
-    () => [...pastPayments, ...futurePayments],
-    [pastPayments, futurePayments]
+  // Your share of each bill, as the rows show it (the bill itself underneath).
+  const share = subscription ? shareOf(subscription) : 1;
+  const currency = subscription?.currency ?? 'USD';
+
+  // Past opens first, unless nothing has been charged yet.
+  const [pickedTab, setTab] = useState<Tab | null>(null);
+  const tab: Tab = pickedTab ?? (pastPayments.length ? 'past' : 'upcoming');
+  const [pickedFilter, setFilter] = useState<PaymentFilter>(() =>
+    params.filter && PAYMENT_FILTERS.includes(params.filter) ? params.filter : 'all'
   );
+  const { years, counts } = useMemo(
+    () => paymentYears(pastPayments, logs, pickedFilter, share, currency),
+    [pastPayments, logs, pickedFilter, share, currency]
+  );
+  // Logging the last charge to confirm empties that filter: show them all again.
+  const filter = counts[pickedFilter] ? pickedFilter : 'all';
+  const shownYears = useMemo(
+    () =>
+      filter === pickedFilter
+        ? years
+        : paymentYears(pastPayments, logs, 'all', share, currency).years,
+    [filter, pickedFilter, years, pastPayments, logs, share, currency]
+  );
+
+  // The newest year starts open, the rest folded; a tap flips one.
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(new Set());
+  const newestYear = shownYears[0]?.year;
+  const isOpen = useCallback(
+    (year: number) => (year === newestYear) !== flipped.has(year),
+    [newestYear, flipped]
+  );
+  const flip = useCallback(
+    (year: number) =>
+      setFlipped((old) => {
+        const next = new Set(old);
+        if (!next.delete(year)) next.add(year);
+        return next;
+      }),
+    []
+  );
+
+  const pastItems = useMemo(
+    () =>
+      shownYears.flatMap((year): PastItem[] => [
+        { kind: 'year', year },
+        ...(isOpen(year.year)
+          ? year.entries.map((entry): PastItem => ({ kind: 'charge', entry }))
+          : []),
+      ]),
+    [shownYears, isOpen]
+  );
+  // Year headings stay pinned at the top while their charges scroll under them.
+  const stickyYears = useMemo(
+    () => pastItems.flatMap((item, i) => (item.kind === 'year' ? [i] : [])),
+    [pastItems]
+  );
+
+  // The tab lights up at once; its list follows. Each list is built the first
+  // time it's shown and then kept (hidden while the other is shown), so
+  // switching back doesn't rebuild every row and keeps where you'd scrolled.
+  const shownTab = useDeferredValue(tab);
+  const [built, setBuilt] = useState<ReadonlySet<Tab>>(new Set());
+  if (subscription && !built.has(shownTab)) setBuilt(new Set(built).add(shownTab));
 
   const headerLeft = useCallback(
     () => (
@@ -163,10 +242,8 @@ export default function PaymentHistoryScreen() {
     [colors]
   );
 
-  // Rows show your share of each bill (the bill itself underneath).
-  const share = subscription ? shareOf(subscription) : 1;
-  const renderPaymentItem = useCallback(
-    ({ item }: { item: PaymentHistoryEntry }) => {
+  const renderRow = useCallback(
+    (item: PaymentHistoryEntry) => {
       const isPast = item.isPast;
       const log = logs?.[paymentDay(item.date)];
       const receiptCount = receipts.get(paymentDay(item.date)) ?? 0;
@@ -176,6 +253,7 @@ export default function PaymentHistoryScreen() {
         <Pressable
           disabled={!isPast}
           accessibilityRole={isPast ? 'button' : undefined}
+          testID={`payment_${paymentDay(item.date)}`}
           onPress={() => {
             if (user)
               setEditor({ item, expected: log ?? null, subId: subscriptionId, uid: user.uid });
@@ -257,17 +335,64 @@ export default function PaymentHistoryScreen() {
     [colors, formatDate, newPriceDates, logs, user, subscriptionId, receipts, share]
   );
 
-  const keyExtractor = useCallback((item: PaymentHistoryEntry) => paymentDay(item.date), []);
+  const renderYear = useCallback(
+    (year: PaymentYear) => {
+      const open = isOpen(year.year);
+      return (
+        <Pressable
+          onPress={() => flip(year.year)}
+          style={[styles.yearHeader, { backgroundColor: colors.background }]}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          testID={`paymentYear_${year.year}`}
+        >
+          <Text style={[styles.yearTitle, { color: colors.text }]}>{year.year}</Text>
+          <Text style={[styles.yearSummary, { color: colors.secondaryText }]}>
+            {t('history.yearSummary', {
+              count: year.count,
+              total: formatMoney(year.total, currency),
+            })}
+          </Text>
+          <AppIcon
+            icon={open ? ArrowDown01Icon : ArrowRight01Icon}
+            color={colors.secondaryText}
+            size={18}
+          />
+        </Pressable>
+      );
+    },
+    [isOpen, flip, colors, currency]
+  );
 
-  const ListHeader = useMemo(() => {
+  const renderPast = useCallback(
+    ({ item }: { item: PastItem }) =>
+      item.kind === 'year' ? (
+        <View style={[styles.item, { backgroundColor: colors.background }]}>
+          {renderYear(item.year)}
+        </View>
+      ) : (
+        <View style={[styles.item, styles.rowGap]}>{renderRow(item.entry)}</View>
+      ),
+    [renderYear, renderRow, colors]
+  );
+  const renderUpcoming = useCallback(
+    ({ item }: { item: PaymentHistoryEntry }) => (
+      <View style={[styles.item, styles.rowGap]}>{renderRow(item)}</View>
+    ),
+    [renderRow]
+  );
+
+  const totalSoFar = useMemo(
+    () => (subscription ? calculateTotalSpent(subscription, new Date(today)) : 0),
+    [subscription, today]
+  );
+
+  // What both tabs show above their list: who, how much so far, and the tabs.
+  const top = useMemo(() => {
     if (!subscription) return null;
-    const decisions = Object.entries(subscription.paymentLogs ?? {}).filter(
-      ([due]) => due <= paymentDay(new Date(today))
-    );
-    const paid = decisions.filter(([, log]) => log.status === 'paid').length;
-
+    const first = pastPayments.at(-1);
     return (
-      <View style={styles.header}>
+      <>
         <View style={styles.heroCompact}>
           <ServiceLogo
             serviceName={subscription.serviceName}
@@ -284,43 +409,86 @@ export default function PaymentHistoryScreen() {
           </View>
         </View>
 
-        {/* Summary Stats */}
-        <View
-          style={[styles.statsRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{pastCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
-              {t('history.pastCharges')}
-            </Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{futurePayments.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
-              {t('history.upcoming')}
-            </Text>
-          </View>
-        </View>
+        {first && (
+          <StatGrid>
+            <StatTile
+              value={formatMoney(totalSoFar, currency)}
+              label={t('history.totalSoFar')}
+              testID="paymentHistoryTotal"
+            />
+            <StatTile
+              value={formatDate(first.date)}
+              label={t('history.since')}
+              testID="paymentHistorySince"
+            />
+          </StatGrid>
+        )}
 
-        {/* Section Header for list */}
-        {pastCount > 0 && (
-          <Text style={{ color: colors.secondaryText }}>
-            {t('history.summary', {
-              paid,
-              skipped: decisions.length - paid,
-              estimated: pastCount - decisions.length,
-            })}
-          </Text>
-        )}
-        {payments.length > 0 && (
-          <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>
-            {t('history.all')}
-          </Text>
-        )}
-      </View>
+        <SegmentedControl
+          options={[
+            { value: 'past', label: t('history.past') },
+            { value: 'upcoming', label: t('history.upcoming') },
+          ]}
+          value={tab}
+          onChange={setTab}
+          accessibilityLabel={t('history.title')}
+          testIDPrefix="paymentTab_"
+        />
+      </>
     );
-  }, [subscription, colors, pastCount, futurePayments.length, payments.length, today]);
+  }, [subscription, colors, pastPayments, totalSoFar, currency, formatDate, tab]);
+
+  const empty = (text: string) => (
+    <Text style={[styles.hint, { color: colors.secondaryText }]} testID="paymentHistoryEmpty">
+      {text}
+    </Text>
+  );
+
+  const pastHeader = (
+    <View style={[styles.header, styles.item]}>
+      {top}
+      {pastPayments.length > 0 ? (
+        <>
+          <View style={styles.filters}>
+            {PAYMENT_FILTERS.filter((f) => f === 'all' || counts[f] > 0).map((f) => {
+              const on = filter === f;
+              return (
+                <Pressable
+                  key={f}
+                  onPress={() => setFilter(f)}
+                  style={[
+                    styles.filter,
+                    on
+                      ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                      : { borderColor: colors.border },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  testID={`paymentFilter_${f}`}
+                >
+                  <Text style={[styles.filterText, { color: on ? colors.onPrimary : colors.text }]}>
+                    {FILTER_LABELS[f]()} · {counts[f]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={[styles.hint, { color: colors.secondaryText }]}>
+            {t('history.tapToLog')}
+          </Text>
+        </>
+      ) : (
+        empty(t('history.noPast'))
+      )}
+    </View>
+  );
+
+  const upcomingHeader = (
+    <View style={[styles.header, styles.item]}>
+      {top}
+      {futurePayments.length === 0 && empty(t('history.noUpcoming'))}
+    </View>
+  );
 
   // Loading state
   if (isLoading) {
@@ -351,22 +519,49 @@ export default function PaymentHistoryScreen() {
     <>
       <Stack.Screen options={{ title: t('history.title'), headerLeft }} />
 
-      <FlatList
-        data={combinedPayments}
-        renderItem={renderPaymentItem}
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={ListHeader}
-        ListFooterComponent={
-          pastPayments.length < pastCount ? (
-            <Button title={t('history.loadOlder')} onPress={() => setPageSize((n) => n + 100)} />
-          ) : null
-        }
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-        style={[styles.container, { backgroundColor: colors.background }]}
-        ItemSeparatorComponent={Separator}
-        showsVerticalScrollIndicator={false}
-        testID="paymentHistoryList"
-      />
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        {(['past', 'upcoming'] as const)
+          .filter((which) => built.has(which))
+          .map((which) => {
+            const hidden = which !== shownTab;
+            const listProps = {
+              contentContainerStyle: { paddingTop: SPACING.xl, paddingBottom: insets.bottom + 24 },
+              showsVerticalScrollIndicator: false,
+            };
+            return (
+              <View
+                key={which}
+                style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
+                pointerEvents={hidden ? 'none' : 'auto'}
+                accessibilityElementsHidden={hidden}
+                importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+                testID={`paymentList_${which}`}
+              >
+                {which === 'past' ? (
+                  <FlashList
+                    data={pastItems}
+                    renderItem={renderPast}
+                    keyExtractor={(item) =>
+                      item.kind === 'year' ? `year-${item.year.year}` : paymentDay(item.entry.date)
+                    }
+                    getItemType={(item) => item.kind}
+                    stickyHeaderIndices={stickyYears}
+                    ListHeaderComponent={pastHeader}
+                    {...listProps}
+                  />
+                ) : (
+                  <FlashList
+                    data={futurePayments}
+                    renderItem={renderUpcoming}
+                    keyExtractor={(item) => paymentDay(item.date)}
+                    ListHeaderComponent={upcomingHeader}
+                    {...listProps}
+                  />
+                )}
+              </View>
+            );
+          })}
+      </View>
       {editor && editor.subId === subscriptionId && editor.uid === user?.uid && (
         <PaymentLogModal
           item={editor.item}
@@ -386,8 +581,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   receipts: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  content: {
-    padding: SPACING.xl,
+  // Horizontal padding sits on each item, so pinned year headings line up.
+  item: {
+    paddingHorizontal: SPACING.xl,
+  },
+  rowGap: {
+    paddingBottom: SPACING.sm,
+  },
+  hidden: {
+    opacity: 0,
   },
   centered: {
     flex: 1,
@@ -427,38 +629,40 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,
   },
-  statsRow: {
+  filters: {
     flexDirection: 'row',
-    borderRadius: BORDER_RADIUS.surface,
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  filter: {
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: BORDER_RADIUS.round,
     borderWidth: 1,
-    padding: SPACING.lg,
   },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: SPACING.xs,
-  },
-  statValue: {
-    fontSize: 28,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.5,
-  },
-  statLabel: {
+  filterText: {
     fontSize: FONT_SIZE.sm,
     fontFamily: FONT_FAMILY.semiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
-  statDivider: {
-    width: 1,
-    marginHorizontal: SPACING.lg,
-  },
-  sectionHeader: {
+  hint: {
     fontSize: FONT_SIZE.sm,
+    fontFamily: FONT_FAMILY.medium,
+  },
+  yearHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingVertical: SPACING.md,
+  },
+  yearTitle: {
+    fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.bold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: SPACING.sm,
+  },
+  yearSummary: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: FONT_SIZE.sm,
+    fontFamily: FONT_FAMILY.medium,
   },
   paymentRow: {
     flexDirection: 'row',
@@ -474,13 +678,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-  },
-  paidBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: BORDER_RADIUS.round,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   paymentInfo: {
     flex: 1,
@@ -502,8 +699,5 @@ const styles = StyleSheet.create({
   paymentAmount: {
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.bold,
-  },
-  separator: {
-    height: SPACING.sm,
   },
 });

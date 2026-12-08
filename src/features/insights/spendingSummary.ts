@@ -15,6 +15,12 @@ export interface CategoryShare {
   share: number;
 }
 
+/** A By category row: the category and what each subscription in it costs a month. */
+export interface CategoryCost extends CategoryShare {
+  /** Largest first. */
+  subscriptions: { id: string; serviceName: string; monthly: number }[];
+}
+
 export interface SpendingSummary {
   /** What the subscriptions due to charge again cost a month: your share, in the display currency. */
   monthly: number;
@@ -23,7 +29,7 @@ export interface SpendingSummary {
   /** Recurring subscriptions due to charge again (trials included, paused and ended not). */
   activeCount: number;
   /** Every category with a cost, largest first: the By category list. */
-  byCategory: CategoryShare[];
+  byCategory: CategoryCost[];
   /** The same for the bar: the smallest under Other once there are too many to show. */
   categories: CategoryShare[];
   /** Price rises in the last 12 months on subscriptions still charging, and what they add a month. */
@@ -44,7 +50,7 @@ export function spendingSummary(
 
   let monthly = 0;
   let activeCount = 0;
-  const byCategory = new Map<string, number>();
+  const byCategory = new Map<string, CategoryCost['subscriptions']>();
   const priceRises = { count: 0, monthly: 0 };
 
   for (const sub of subs) {
@@ -55,7 +61,9 @@ export function spendingSummary(
     const cost = convertCurrency(item.monthlyEquivalent, item.currency, currency);
     monthly += cost;
     activeCount += 1;
-    byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + cost);
+    const inCategory = byCategory.get(item.category) ?? [];
+    inCategory.push({ id: sub.id, serviceName: sub.serviceName, monthly: cost });
+    byCategory.set(item.category, inCategory);
 
     // Each history entry is a price that lasted until `until`; the next entry
     // (or the current price) is what replaced it.
@@ -74,13 +82,19 @@ export function spendingSummary(
   }
 
   const all = [...byCategory]
-    .filter(([, amount]) => amount > 0)
-    .sort((a, b) => b[1] - a[1])
-    .map(([category, amount]) => ({
-      category,
-      monthly: amount,
-      share: monthly > 0 ? amount / monthly : 0,
-    }));
+    .map(([category, subscriptions]) => {
+      const amount = subscriptions.reduce((sum, s) => sum + s.monthly, 0);
+      return {
+        category,
+        monthly: amount,
+        share: monthly > 0 ? amount / monthly : 0,
+        subscriptions: subscriptions
+          .filter((s) => s.monthly > 0)
+          .sort((a, b) => b.monthly - a.monthly),
+      };
+    })
+    .filter((c) => c.monthly > 0)
+    .sort((a, b) => b.monthly - a.monthly);
 
   return {
     monthly,
@@ -94,7 +108,8 @@ export function spendingSummary(
 }
 
 /** Past MAX_CATEGORY_SEGMENTS, the largest stay and the rest go under Other. */
-function forTheBar(all: CategoryShare[]): CategoryShare[] {
+function forTheBar(byCategory: CategoryCost[]): CategoryShare[] {
+  const all = byCategory.map(({ category, monthly, share }) => ({ category, monthly, share }));
   if (all.length <= MAX_CATEGORY_SEGMENTS) return all;
   // Other is where the rest go, so it isn't shown twice.
   const top = all.filter((c) => c.category !== OTHER).slice(0, MAX_CATEGORY_SEGMENTS - 1);

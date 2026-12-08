@@ -6,7 +6,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 
 import { ReminderSelectorModal } from '@/src/components/ReminderSelectorModal';
 import { ReminderTimeSelectorModal } from '@/src/components/ReminderTimeSelectorModal';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { ReminderDays, ReminderHour } from '@/src/features/subscriptions/types';
 import { appLocale, t } from '@/src/i18n';
@@ -155,8 +155,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   dropdownText: {
-    fontFamily: FONT_FAMILY.semiBold,
-    fontSize: FONT_SIZE.md - 1,
+    ...FIELD_TEXT,
   },
   disabledInput: {
     opacity: 0.5,

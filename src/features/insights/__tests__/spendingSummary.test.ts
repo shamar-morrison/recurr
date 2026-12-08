@@ -68,6 +68,18 @@ describe('categories', () => {
     ]);
   });
 
+  it('lists the subscriptions in each category, largest first', () => {
+    const s = summary([
+      sub({ id: 'small', category: 'Streaming', amount: 5 }),
+      sub({ id: 'big', category: 'Streaming', amount: 10 }),
+      sub({ id: 'paused', category: 'Streaming', status: 'Paused' }),
+    ]);
+    expect(s.byCategory[0].subscriptions.map((x) => [x.id, x.monthly])).toEqual([
+      ['big', 10],
+      ['small', 5],
+    ]);
+  });
+
   it('puts the smallest under Other past four, together with Other itself', () => {
     const s = summary([
       sub({ category: 'Streaming', amount: 50 }),
@@ -98,7 +110,12 @@ describe('categories', () => {
       'Health',
       'AI',
     ]);
-    expect(s.byCategory[0]).toEqual({ category: 'Streaming', monthly: 10, share: 10 / 40 });
+    expect(s.byCategory[0]).toEqual({
+      category: 'Streaming',
+      monthly: 10,
+      share: 10 / 40,
+      subscriptions: [expect.objectContaining({ monthly: 10 })],
+    });
   });
 
   it('shows four as they are', () => {

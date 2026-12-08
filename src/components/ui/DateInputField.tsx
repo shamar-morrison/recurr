@@ -2,7 +2,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { t } from '@/src/i18n';
 
@@ -150,8 +150,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   dateText: {
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.semiBold,
+    ...FIELD_TEXT,
   },
   disabledInput: {
     opacity: 0.5,

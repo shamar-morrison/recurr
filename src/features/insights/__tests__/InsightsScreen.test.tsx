@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import React from 'react';
 
 import InsightsScreen from '@/app/(tabs)/insights';
@@ -7,7 +8,7 @@ import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
-    router: { push: jest.fn() },
+    router: { push: jest.fn(), navigate: jest.fn() },
     useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
   };
 });
@@ -24,8 +25,9 @@ jest.mock('@/src/features/auth/AuthProvider', () => {
   const auth = { isPremium: false, settings: { currency: 'USD', budgets: NO_BUDGETS } };
   return { useAuth: () => auth };
 });
+const mockCategories = { customCategories: [] as { id: string; name: string; color: string }[] };
 jest.mock('@/src/features/subscriptions/hooks', () => ({
-  useCategories: () => ({ customCategories: [] }),
+  useCategories: () => mockCategories,
 }));
 const mockQuery = { isLoading: false, data: [] as unknown[] };
 jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => {
@@ -76,4 +78,120 @@ it('lists categories at what they cost now, like the card above', async () => {
   await render(<InsightsScreen />);
   expect(screen.getByTestId('insightsCategory_Streaming')).toHaveTextContent(/\$10\.00/);
   expect(screen.queryByTestId('insightsCategory_Music')).toBeNull();
+});
+
+describe('highlights', () => {
+  // Due on the 20th; June 20's charge wasn't logged.
+  const due20 = () =>
+    makeSubscription({ id: 'a', amount: 10, billingDay: 20, startDate: localDate(2026, 1, 20) });
+
+  it('opens the Calendar from what is coming up', async () => {
+    mockQuery.data = [due20()];
+    await render(<InsightsScreen />);
+    const comingUp = screen.getByTestId('insightsHighlight_comingUp');
+    expect(comingUp).toHaveTextContent('Next 7 days1 charge$10.00');
+    await fireEvent.press(comingUp);
+    expect(router.navigate).toHaveBeenCalledWith('/(tabs)/(calendar)/calendar');
+  });
+
+  it('opens Payment History on the charges to confirm', async () => {
+    mockQuery.data = [due20()];
+    await render(<InsightsScreen />);
+    const toConfirm = screen.getByTestId('insightsHighlight_toConfirm');
+    expect(toConfirm).toHaveTextContent('1 charge to confirmFrom the last 30 days');
+    await fireEvent.press(toConfirm);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/(home)/payment-history',
+      params: { id: 'a', filter: 'toConfirm' },
+    });
+  });
+
+  it('keeps the name, the detail and the figure apart on the most expensive', async () => {
+    const big = makeSubscription({
+      id: 'big',
+      serviceName: 'Apple TV+',
+      amount: 30,
+      billingDay: 1,
+      startDate: localDate(2026, 1, 1),
+    });
+    const small = makeSubscription({ id: 'small', amount: 10, billingDay: 1 });
+    mockQuery.data = [big, small];
+    await render(<InsightsScreen />);
+    const row = screen.getByTestId('insightsHighlight_mostExpensive');
+    expect(within(row).getByText('Apple TV+')).toBeTruthy();
+    expect(within(row).getByText('Most expensive · 75% of your total')).toBeTruthy();
+    expect(within(row).getByText('$30.00')).toBeTruthy();
+    expect(within(row).getByText('a month')).toBeTruthy();
+  });
+
+  it('says when nothing needs attention', async () => {
+    mockQuery.data = [
+      makeSubscription({
+        id: 'c',
+        amount: 30,
+        billingDay: 1,
+        startDate: localDate(2026, 1, 1),
+        paymentLogs: {
+          '2026-07-01': {
+            status: 'paid',
+            amount: 30,
+            currency: 'USD',
+            paidOn: '2026-07-01',
+            recordedAt: 0,
+          },
+        },
+      }),
+    ];
+    await render(<InsightsScreen />);
+    expect(screen.getByTestId('insightsEmpty')).toHaveTextContent(
+      'Nothing needs your attention right now.'
+    );
+  });
+});
+
+describe('by category', () => {
+  const streaming = (id: string, amount: number) =>
+    makeSubscription({
+      id,
+      serviceName: id,
+      category: 'Streaming',
+      amount,
+      billingDay: 1,
+      startDate: localDate(2026, 1, 1),
+    });
+
+  beforeEach(() => {
+    mockCategories.customCategories = [];
+  });
+
+  it('lists a category’s subscriptions when tapped, each opening its details', async () => {
+    mockQuery.data = [
+      streaming('Hulu', 5),
+      streaming('Netflix', 15),
+      makeSubscription({ id: 'm', category: 'Music', amount: 10, billingDay: 1 }),
+    ];
+    await render(<InsightsScreen />);
+    const row = screen.getByTestId('insightsCategory_Streaming');
+    expect(row).toHaveTextContent(/2 subscriptions · 67%/);
+    expect(screen.queryByTestId('insightsCategorySubs_Streaming')).toBeNull();
+    await fireEvent.press(row);
+    expect(screen.getByTestId('insightsCategorySubs_Streaming')).toHaveTextContent(
+      /Netflix.*\$15\.00\/mo.*Hulu.*\$5\.00\/mo/
+    );
+    await fireEvent.press(screen.getByTestId('insightsCategorySub_Netflix'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/(home)/subscription-details',
+      params: { id: 'Netflix' },
+    });
+    await fireEvent.press(row);
+    expect(screen.queryByTestId('insightsCategorySubs_Streaming')).toBeNull();
+  });
+
+  it('leaves out categories that cost nothing', async () => {
+    mockCategories.customCategories = [{ id: 'g', name: 'Gaming', color: '#123456' }];
+    mockQuery.data = [streaming('Netflix', 15)];
+    await render(<InsightsScreen />);
+    expect(screen.getByTestId('insightsCategory_Streaming')).toBeTruthy();
+    expect(screen.queryByTestId('insightsCategory_Gaming')).toBeNull();
+  });
 });

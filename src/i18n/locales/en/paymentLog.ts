@@ -2,7 +2,7 @@ export default {
   title: 'Log payment',
   scheduled: 'Scheduled {{date}} · {{price}}',
   amountPaid: 'Amount paid',
-  currencyCode: 'Currency code',
+  currency: 'Currency',
   paidOn: 'Paid on',
   receipts: 'Receipts',
   confirmPaid: 'Confirm paid',

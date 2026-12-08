@@ -42,7 +42,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { HORIZONTAL_SCROLL_PROPS } from '@/src/components/ui/horizontalScrollProps';
 import { getServiceDomain } from '@/src/constants/services';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SEARCH_TEXT, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { useRemoteConfig } from '@/src/features/config/useRemoteConfig';
@@ -941,8 +941,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   searchInput: {
+    ...SEARCH_TEXT,
     flex: 1,
-    fontSize: FONT_SIZE.md,
     color: AppColors.text,
   },
   sortButton: {

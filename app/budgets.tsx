@@ -17,7 +17,7 @@ import { CategoryBadge } from '@/src/components/ui/CategoryBadge';
 import { PremiumBadge } from '@/src/components/ui/PremiumBadge';
 import { StackHeader } from '@/src/components/ui/StackHeader';
 import { CURRENCIES } from '@/src/constants/currencies';
-import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
+import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { budgetsFromForm, formFromBudgets } from '@/src/features/budgets/budgetForm';
@@ -340,9 +340,8 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.semiBold,
   },
   amountText: {
+    ...FIELD_TEXT,
     flex: 1,
-    fontSize: FONT_SIZE.lg,
-    fontFamily: FONT_FAMILY.semiBold,
     paddingVertical: SPACING.sm,
   },
   note: {

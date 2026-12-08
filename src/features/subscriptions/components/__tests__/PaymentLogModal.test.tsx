@@ -61,3 +61,25 @@ it('shows the charge’s receipts when it knows the subscription', async () => {
   await render(<PaymentLogModal {...props} subscriptionId="s1" formatDate={() => 'March 31'} />);
   expect(screen.getByTestId('receipts')).toHaveTextContent('s1 2024-03-31');
 });
+
+it('records the currency picked from the list', async () => {
+  const onSave = jest.fn().mockResolvedValue(undefined);
+  await render(
+    <PaymentLogModal
+      item={item}
+      expected={null}
+      onSave={onSave}
+      onClose={jest.fn()}
+      formatDate={() => 'March 31'}
+    />
+  );
+  expect(screen.getByTestId('paymentLogCurrency')).toHaveTextContent('USD ($)');
+  await fireEvent.press(screen.getByTestId('paymentLogCurrency'));
+  await fireEvent.changeText(screen.getByPlaceholderText('Search currencies...'), 'euro');
+  await fireEvent.press(screen.getByText('EUR'));
+  expect(screen.getByTestId('paymentLogCurrency')).toHaveTextContent('EUR (€)');
+  await fireEvent.press(screen.getByText('Confirm paid'));
+  expect(onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ next: expect.objectContaining({ currency: 'EUR' }) })
+  );
+});

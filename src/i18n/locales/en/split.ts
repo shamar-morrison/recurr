@@ -21,6 +21,5 @@ export default {
   detailsValue: '{{share}} ({{percent}}%)',
   fullBill: 'Full bill {{amount}}',
   withShare: '{{total}} (your share {{share}})',
-  savesPerMonth: 'Splitting saves you {{amount}} a month',
   splitWays: 'split {{count}} ways',
 };
