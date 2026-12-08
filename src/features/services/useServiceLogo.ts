@@ -11,14 +11,19 @@
 
 const LOGO_DEV_TOKEN = process.env.EXPO_PUBLIC_LOGO_DEV_PUBLISHABLE_KEY;
 
+export type LogoTheme = 'light' | 'dark';
+
 /**
- * Generates the logo.dev URL for a given domain.
+ * The logo.dev URL for a domain. WebP keeps transparency (logo.dev's default
+ * JPG puts every logo on a white square); `theme` adjusts logo colours to show
+ * on the app's background; `fallback=404` fails instead of sending logo.dev's
+ * monogram, so the app shows its own letter tile.
  */
-export function getLogoUrl(domain: string): string | null {
+export function getLogoUrl(domain: string, theme: LogoTheme): string | null {
   if (!LOGO_DEV_TOKEN) {
     return null;
   }
-  return `https://img.logo.dev/${domain}?token=${LOGO_DEV_TOKEN}`;
+  return `https://img.logo.dev/${domain}?token=${LOGO_DEV_TOKEN}&format=webp&theme=${theme}&fallback=404`;
 }
 
 type UseServiceLogoResult = {
@@ -38,10 +43,10 @@ type UseServiceLogoResult = {
  * - expo-image has built-in caching (disk + memory)
  * - Works offline once cached by expo-image
  */
-export function useServiceLogo(domain?: string): UseServiceLogoResult {
+export function useServiceLogo(domain: string | undefined, theme: LogoTheme): UseServiceLogoResult {
   if (!domain || !LOGO_DEV_TOKEN) {
     return { logoUrl: null };
   }
 
-  return { logoUrl: getLogoUrl(domain) };
+  return { logoUrl: getLogoUrl(domain, theme) };
 }

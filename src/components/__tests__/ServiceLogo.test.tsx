@@ -1,0 +1,47 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import React from 'react';
+
+// A plain view: the real image's test double hides its source and events.
+jest.mock('expo-image', () => {
+  const { View } = jest.requireActual('react-native');
+  return { Image: (props: object) => <View {...props} /> };
+});
+const mockTheme = { isDark: false };
+jest.mock('@/src/context/ThemeContext', () => {
+  const { LightColors } = jest.requireActual('@/constants/colors');
+  return { useTheme: () => ({ colors: LightColors, isDark: mockTheme.isDark }) };
+});
+
+// The key is read when the module loads.
+process.env.EXPO_PUBLIC_LOGO_DEV_PUBLISHABLE_KEY = 'pk_test';
+const { ServiceLogo } = require('../ServiceLogo') as typeof import('../ServiceLogo');
+
+const uri = () => screen.getByTestId('serviceLogoImage').props.source.uri as string;
+
+beforeEach(() => {
+  mockTheme.isDark = false;
+});
+
+it('asks logo.dev for a transparent logo for the app’s theme, failing rather than a monogram', async () => {
+  await render(<ServiceLogo serviceName="Netflix" domain="netflix.com" />);
+  expect(uri()).toBe(
+    'https://img.logo.dev/netflix.com?token=pk_test&format=webp&theme=light&fallback=404'
+  );
+  mockTheme.isDark = true;
+  await render(<ServiceLogo serviceName="Netflix" domain="netflix.com" />);
+  expect(uri()).toContain('&theme=dark&');
+});
+
+it('shows the letter only until the logo loads, so it can’t show through', async () => {
+  await render(<ServiceLogo serviceName="Netflix" domain="netflix.com" />);
+  expect(screen.getByTestId('serviceLogoLetter')).toHaveTextContent('N');
+  await fireEvent(screen.getByTestId('serviceLogoImage'), 'load', {});
+  expect(screen.queryByTestId('serviceLogoLetter')).toBeNull();
+});
+
+it('falls back to the letter when there is no logo', async () => {
+  await render(<ServiceLogo serviceName="Tiny Gym" domain="tinygym.example" />);
+  await fireEvent(screen.getByTestId('serviceLogoImage'), 'error', {});
+  expect(screen.queryByTestId('serviceLogoImage')).toBeNull();
+  expect(screen.getByText('T')).toBeTruthy();
+});

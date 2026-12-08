@@ -1,8 +1,8 @@
 import { BORDER_RADIUS, FONT_FAMILY } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useServiceLogo } from '@/src/features/services/useServiceLogo';
-import { Image, ImageErrorEventData } from 'expo-image';
-import React, { useCallback, useState } from 'react';
+import { Image } from 'expo-image';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 type ServiceLogoProps = {
@@ -21,10 +21,10 @@ type ServiceLogoProps = {
 };
 
 /**
- * Displays a service logo fetched from logo.dev.
- * Falls back to showing the first letter of the service name if:
- * - No domain is provided
- * - The logo fails to load (404, network error, etc.)
+ * A service logo from logo.dev: transparent, coloured for the app's theme, on
+ * a soft tile with a little padding so every logo keeps the same square shape.
+ * Shows the service's first letter instead when there's no domain or the logo
+ * fails to load (logo.dev has none, network error), and while it loads.
  */
 export function ServiceLogo({
   serviceName,
@@ -34,14 +34,11 @@ export function ServiceLogo({
   fallbackBackgroundColor,
   style,
 }: ServiceLogoProps) {
-  const { colors } = useTheme();
-  const { logoUrl } = useServiceLogo(domain);
-  const [hasError, setHasError] = useState(false);
-
-  const handleError = useCallback((event: ImageErrorEventData) => {
-    // Logo failed to load - show fallback
-    setHasError(true);
-  }, []);
+  const { colors, isDark } = useTheme();
+  const { logoUrl } = useServiceLogo(domain, isDark ? 'dark' : 'light');
+  // Kept per URL, so a theme switch (a new URL) tries again.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 
   const bgColor = fallbackBackgroundColor ?? colors.cardAlt;
 
@@ -56,28 +53,37 @@ export function ServiceLogo({
   const fontSize = Math.round(size * 0.35);
   const initial = (serviceName[0] ?? '?').toUpperCase();
 
-  // Show logo if we have a URL and no error
-  if (logoUrl && !hasError) {
+  if (logoUrl && failedUrl !== logoUrl) {
     return (
-      <View style={[styles.container, containerStyle]}>
+      <View
+        style={[
+          styles.container,
+          containerStyle,
+          { backgroundColor: bgColor, padding: Math.round(size * 0.12) },
+        ]}
+        testID="serviceLogo"
+      >
+        {/* The letter until the logo loads: gone after, or it shows through. */}
+        {loadedUrl !== logoUrl && (
+          <View style={styles.fallbackLayer} testID="serviceLogoLetter">
+            <Text style={[styles.initialText, { fontSize, color: colors.text }]}>{initial}</Text>
+          </View>
+        )}
         <Image
           source={{ uri: logoUrl }}
           style={styles.image}
           contentFit="contain"
           transition={200}
-          onError={handleError}
+          onLoad={() => setLoadedUrl(logoUrl)}
+          onError={() => setFailedUrl(logoUrl)}
           cachePolicy="disk"
           recyclingKey={logoUrl}
+          testID="serviceLogoImage"
         />
-        {/* Fallback layer behind the image in case of transparent PNGs or slow loads */}
-        <View style={[styles.fallbackLayer, { backgroundColor: bgColor, borderRadius }]}>
-          <Text style={[styles.initialText, { fontSize, color: colors.text }]}>{initial}</Text>
-        </View>
       </View>
     );
   }
 
-  // Fallback: show first letter
   return (
     <View style={[styles.container, styles.fallback, containerStyle, { backgroundColor: bgColor }]}>
       <Text style={[styles.initialText, { fontSize, color: colors.text }]}>{initial}</Text>

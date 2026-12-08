@@ -36,9 +36,17 @@ it('shows the version and links to the legal pages', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   await render(<AboutScreen />);
   expect(screen.getByTestId('aboutVersion')).toHaveTextContent('Version 1.3.0');
-  fireEvent.press(screen.getByTestId('aboutPrivacy'));
-  fireEvent.press(screen.getByTestId('aboutTerms'));
+  await fireEvent.press(screen.getByTestId('aboutPrivacy'));
+  await fireEvent.press(screen.getByTestId('aboutTerms'));
   expect(open.mock.calls).toEqual([[PRIVACY_URL], [TERMS_URL]]);
-  fireEvent.press(screen.getByLabelText('Back'));
+  await fireEvent.press(screen.getByLabelText('Back'));
   expect(router.back).toHaveBeenCalled();
+});
+
+it('credits logo.dev for the service logos', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await render(<AboutScreen />);
+  expect(screen.getByTestId('aboutLogos')).toHaveTextContent('Logos provided by Logo.dev');
+  await fireEvent.press(screen.getByTestId('aboutLogos'));
+  expect(open).toHaveBeenCalledWith('https://logo.dev');
 });

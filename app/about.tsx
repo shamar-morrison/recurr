@@ -12,6 +12,9 @@ import { BRAND_GRADIENT, PRIVACY_URL, TERMS_URL } from '@/src/constants/brand';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { t } from '@/src/i18n';
 
+/** Service logos come from logo.dev, whose free plan asks for this credit. */
+const LOGO_DEV_URL = 'https://logo.dev';
+
 /**
  * The app icon, full screen: the icon's own gradient with its white R, so
  * nothing here can differ in shade from the icon or the splash screen.
@@ -75,6 +78,7 @@ export default function AboutScreen() {
             <Text style={styles.dot}>·</Text>
             {link(TERMS_URL, t('auth.terms'), 'aboutTerms')}
           </View>
+          <View style={styles.credit}>{link(LOGO_DEV_URL, t('about.logos'), 'aboutLogos')}</View>
         </SafeAreaView>
       </LinearGradient>
     </View>
@@ -136,6 +140,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: SPACING.md,
     rowGap: SPACING.xs,
+    paddingHorizontal: SPACING.xl,
+  },
+  credit: {
+    alignItems: 'center',
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.xl,
   },
