@@ -798,7 +798,12 @@ export default function SubscriptionDetailsScreen() {
               ))}
             </View>
             <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
-              {t('details.afterCancelling')}
+              {/* Names the button as it reads: it's in the price card at the top. */}
+              {t('details.afterCancelling', {
+                button: activeTrial
+                  ? t('details.iCancelledTrial')
+                  : t('details.iCancelledSubscription'),
+              })}
             </Text>
           </View>
         )}

@@ -59,7 +59,7 @@ export default {
   signInMayBeNeeded: 'Sign in may be needed',
   openSite: 'Open {{site}}',
   accountSubscription: 'Account → Subscription',
-  afterCancelling: 'After cancelling, tap “I cancelled this subscription” below.',
+  afterCancelling: 'After cancelling, tap “{{button}}” at the top.',
   actionsSection: 'ACTIONS',
   edit: 'Edit Subscription',
   iCancelledTrial: 'I cancelled this trial',

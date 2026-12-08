@@ -139,3 +139,22 @@ it('puts Edit and Delete in the header, and the cancel action under the price', 
     within(screen.getByTestId('subscriptionDetailsHero')).getByTestId('detailsCancel')
   ).toBeTruthy();
 });
+
+it('points to the cancel button at the top, by the name it shows', async () => {
+  mockSub = google();
+  await render(<SubscriptionDetailsScreen />);
+  expect(
+    screen.getByText('After cancelling, tap “I cancelled this subscription” at the top.')
+  ).toBeTruthy();
+
+  mockSub = google({
+    trialStartedAt: localDate(2026, 12, 1),
+    trialEndsAt: localDate(2026, 12, 15),
+    startDate: localDate(2026, 12, 15),
+    billingDay: 15,
+  });
+  await render(<SubscriptionDetailsScreen />);
+  expect(
+    screen.getByText('After cancelling, tap “I cancelled this trial” at the top.')
+  ).toBeTruthy();
+});

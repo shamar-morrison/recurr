@@ -62,7 +62,7 @@ const details: Strings<typeof en> = {
   signInMayBeNeeded: 'Puede que debas iniciar sesión',
   openSite: 'Abrir {{site}}',
   accountSubscription: 'Cuenta → Suscripción',
-  afterCancelling: 'Después de cancelar, toca “Cancelé esta suscripción” abajo.',
+  afterCancelling: 'Después de cancelar, toca “{{button}}” arriba.',
   actionsSection: 'ACCIONES',
   edit: 'Editar suscripción',
   iCancelledTrial: 'Cancelé esta prueba',

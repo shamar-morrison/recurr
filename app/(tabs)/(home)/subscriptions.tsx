@@ -28,7 +28,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppColors } from '@/constants/colors';
 import { ServiceLogo } from '@/src/components/ServiceLogo';
@@ -84,7 +83,6 @@ function amountLabel(item: SubscriptionListItem): string {
 }
 
 export default function SubscriptionsHomeScreen() {
-  const insets = useSafeAreaInsets();
   const { isPremium, settings } = useAuth();
   const { freeTierLimit, loading: configLoading } = useRemoteConfig();
   const { colors } = useTheme();
@@ -786,6 +784,7 @@ export default function SubscriptionsHomeScreen() {
 
   return (
     <>
+      {/* Add lives in the header, the same on Android and iOS. */}
       <Stack.Screen options={{ title: t('home.title'), headerRight }} />
 
       <View
@@ -811,17 +810,6 @@ export default function SubscriptionsHomeScreen() {
           }
           testID="subscriptionsList"
         />
-
-        <Pressable
-          onPress={handleAdd}
-          style={[
-            styles.fab,
-            { backgroundColor: colors.tint, bottom: Math.max(24, insets.bottom + 8) },
-          ]}
-          testID="subscriptionsFab"
-        >
-          <AppIcon icon={Add01Icon} color="#fff" size={22} />
-        </Pressable>
       </View>
     </>
   );
@@ -854,7 +842,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: SPACING.lg,
-    paddingBottom: 120,
+    paddingBottom: 28,
   },
   top: {
     gap: SPACING.lg,
@@ -1168,20 +1156,6 @@ const styles = StyleSheet.create({
     color: AppColors.secondaryText,
     fontSize: FONT_SIZE.md,
     fontFamily: FONT_FAMILY.medium,
-  },
-  fab: {
-    position: 'absolute',
-    right: SPACING.xl,
-    width: 60,
-    height: 60,
-    borderRadius: BORDER_RADIUS.round,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: AppColors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
   // Grid view styles
   gridColumnWrapper: {
