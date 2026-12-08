@@ -19,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BRAND_GRADIENT } from '@/src/constants/brand';
 import { SERVICES } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
-import { getLogoUrl } from '@/src/features/services/useServiceLogo';
+import { getLogoUrl, logoZoom } from '@/src/features/services/useServiceLogo';
 import { useReduceMotionSetting } from '@/src/hooks/useReduceMotionSetting';
 import { t } from '@/src/i18n';
 
@@ -210,7 +210,7 @@ function OrbitTile({
       {url && !failed ? (
         <Image
           source={{ uri: url }}
-          style={styles.tileImage}
+          style={[styles.tileImage, { transform: [{ scale: logoZoom(domain) }] }]}
           contentFit="contain"
           onError={() => setFailed(true)}
           accessible={false}

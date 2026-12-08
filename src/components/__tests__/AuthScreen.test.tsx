@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import AuthScreen from '@/app/auth';
 import { enterApp } from '@/src/features/auth/enterApp';
@@ -98,4 +99,12 @@ it('once signed in, finishes onboarding and opens the app', async () => {
   await render(<AuthScreen />);
   expect(mockMarkOnboardingComplete).toHaveBeenCalled();
   expect(enterApp).toHaveBeenCalled();
+});
+
+it('makes the sign-in buttons as tall as the fields', async () => {
+  await render(<AuthScreen />);
+  for (const name of [/continue with email/i, /continue with google/i]) {
+    const style = StyleSheet.flatten(screen.getByRole('button', { name }).props.style);
+    expect(style).toMatchObject({ minHeight: 56, paddingVertical: 0 });
+  }
 });

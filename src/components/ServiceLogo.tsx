@@ -1,7 +1,7 @@
 import { BORDER_RADIUS, FONT_FAMILY } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useCustomServiceColor } from '@/src/features/services/useCustomServices';
-import { useServiceLogo } from '@/src/features/services/useServiceLogo';
+import { logoZoom, useServiceLogo } from '@/src/features/services/useServiceLogo';
 import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
@@ -37,6 +37,8 @@ export function ServiceLogo({
 }: ServiceLogoProps) {
   const { colors, isDark } = useTheme();
   const { logoUrl } = useServiceLogo(domain, isDark ? 'dark' : 'light');
+  // A few logos come with wide empty margins: drawn larger to match the rest.
+  const zoom = logoZoom(domain);
   // Kept per URL, so a theme switch (a new URL) tries again.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function ServiceLogo({
         )}
         <Image
           source={{ uri: logoUrl }}
-          style={styles.image}
+          style={[styles.image, zoom !== 1 && { transform: [{ scale: zoom }] }]}
           contentFit="contain"
           transition={200}
           onLoad={() => setLoadedUrl(logoUrl)}

@@ -63,3 +63,14 @@ it('keeps the plain tile for a service without a color', async () => {
   const letter = screen.getByText('T');
   expect(StyleSheet.flatten(letter.props.style).color).toBe(LightColors.text);
 });
+
+it('draws a logo with a wide empty margin larger, to match the rest', async () => {
+  await render(<ServiceLogo serviceName="Netflix" domain="netflix.com" />);
+  expect(StyleSheet.flatten(screen.getByTestId('serviceLogoImage').props.style).transform).toEqual([
+    { scale: 2.2 },
+  ]);
+  await render(<ServiceLogo serviceName="Spotify" domain="spotify.com" />);
+  expect(
+    StyleSheet.flatten(screen.getByTestId('serviceLogoImage').props.style).transform
+  ).toBeUndefined();
+});

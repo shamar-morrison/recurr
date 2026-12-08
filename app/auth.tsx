@@ -234,7 +234,8 @@ export default function AuthScreen() {
                       loading={workingMethod === 'email'}
                       disabled={Boolean(workingMethod)}
                       variant="primary"
-                      size="lg"
+                      size="md"
+                      style={styles.button}
                     />
 
                     <View style={styles.dividerRow}>
@@ -251,7 +252,7 @@ export default function AuthScreen() {
                       loading={workingMethod === 'google'}
                       disabled={Boolean(workingMethod)}
                       variant="secondary"
-                      size="lg"
+                      size="md"
                       icon={
                         <Image
                           source={require('@/assets/images/google-icon.png')}
@@ -259,6 +260,7 @@ export default function AuthScreen() {
                         />
                       }
                       style={[
+                        styles.button,
                         styles.googleButton,
                         { backgroundColor: colors.card, borderColor: colors.border },
                       ]}
@@ -401,6 +403,11 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
+  // As tall as the email and password fields above.
+  button: {
+    minHeight: 56,
+    paddingVertical: 0,
+  },
   googleButton: {
     borderWidth: 1,
     shadowColor: '#000',
@@ -418,6 +425,7 @@ const styles = StyleSheet.create({
     height: 24,
   },
   footer: {
+    paddingTop: SPACING.xxl,
     fontSize: FONT_SIZE.sm,
     textAlign: 'center',
     opacity: 0.6,
