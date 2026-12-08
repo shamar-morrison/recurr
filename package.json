@@ -94,6 +94,9 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^firebase/auth$": "<rootDir>/node_modules/firebase/auth/dist/index.cjs.js"
+    },
     "globalSetup": "<rootDir>/jest.globalSetup.js",
     "setupFiles": [
       "<rootDir>/jest.setup.ts"

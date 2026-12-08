@@ -153,10 +153,19 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
     update({ ...draft, items: draft.items.filter((i) => i.key !== key) });
   };
 
+  // Set before the save settles, so a second tap can't open sign-in twice.
+  const finishing = useRef(false);
+  const [saving, setSaving] = useState(false);
   const finish = async () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    setSaving(true);
     // Sign-in reads the draft from the device, not from this screen: don't
     // go on unless it's really there. What's entered stays here to retry.
-    if (draft && !(await saveDraft(draft))) {
+    const ok = !draft || (await saveDraft(draft));
+    finishing.current = false;
+    setSaving(false);
+    if (!ok) {
       Alert.alert(t('onboarding.saveFailedTitle'), t('onboarding.saveFailedBody'));
       return;
     }
@@ -388,6 +397,7 @@ export function PickSubscriptions({ onContinue, onBack }: Props) {
           variant={items.length ? 'primary' : 'secondary'}
           size="lg"
           disabled={!draft}
+          loading={saving}
           testID="onboardingContinue"
         />
       </View>

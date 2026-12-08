@@ -36,8 +36,11 @@ jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => ({
   subscriptionsKey: (uid: string) => ['subscriptions', uid],
   useSubscriptionsQuery: () => ({ data: mockSubs }),
 }));
+/** The account's list as the server has it; by default the same as the query's. */
+let mockServerSubs: (() => Promise<object[]>) | null = null;
 jest.mock('@/src/features/subscriptions/subscriptionsRepo', () => ({
   upsertSubscription: jest.fn(),
+  listForBackup: jest.fn(() => (mockServerSubs ? mockServerSubs() : Promise.resolve(mockSubs))),
 }));
 
 const run = runDraftImport as jest.Mock;
@@ -50,6 +53,7 @@ beforeEach(() => {
   mockAuth = { user: { uid: 'u1' }, isPremium: false };
   mockConfigLoading = false;
   mockSubs = [];
+  mockServerSubs = null;
 });
 
 it('waits for the account, its subscriptions and the plan limit, then runs once', async () => {
@@ -172,6 +176,56 @@ describe('accounts and runs', () => {
     expect(stillCurrent()).toBe(true);
     await first.unmount();
     expect(stillCurrent()).toBe(false);
+  });
+
+  it('gives a new account’s import the list it has, without asking the server', async () => {
+    mockAuth = { ...mockAuth, isNewAccount: true } as typeof mockAuth;
+    mockServerSubs = jest.fn(async () => [{ id: 'server' }]);
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    expect(run.mock.calls[0][0].existing).toEqual([]);
+    expect(mockServerSubs).not.toHaveBeenCalled();
+  });
+
+  it('gives an older account’s import the list from the server, not the cached one', async () => {
+    mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
+    mockSubs = []; // On a new phone the cached list can be empty.
+    mockServerSubs = async () => [{ id: 'netflix' }];
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    expect(run.mock.calls[0][0].existing).toEqual([{ id: 'netflix' }]);
+  });
+
+  it('leaves the draft for next time when the server can’t be reached', async () => {
+    mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
+    setPendingDraftItems(2);
+    mockServerSubs = async () => {
+      throw new Error('offline');
+    };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(async () => expect((await shownNow()).current).toBe(0));
+    expect(run).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('doesn’t let an earlier account’s import clear the next one’s placeholders', async () => {
+    let finishFirst = () => {};
+    run.mockImplementationOnce(() => new Promise<void>((r) => (finishFirst = r)));
+    const { rerender } = await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    // Signed out of u1 and into u2 while u1's import is still saving.
+    run.mockImplementationOnce(() => new Promise<void>(() => {}));
+    mockAuth = { ...mockAuth, user: { uid: 'u2' } };
+    await rerender({});
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    await act(async () => run.mock.calls[1][0].onPending(3));
+    await act(async () => finishFirst());
+    expect((await shownNow()).current).toBe(3);
+    // And u1's own updates are ignored now.
+    await act(async () => run.mock.calls[0][0].onPending(0));
+    expect((await shownNow()).current).toBe(3);
+    await act(async () => setPendingDraftItems(0));
   });
 
   it('never runs two imports for one account at once', async () => {

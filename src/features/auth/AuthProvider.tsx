@@ -288,9 +288,11 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
 
       // Set up real-time listener for user document
       // This ensures isPremium and settings update immediately when changed in Firestore
+      let gotSnapshot = false;
       unsubUserDoc = onSnapshot(
         userRef,
         async (snap) => {
+          gotSnapshot = true;
           if (!snap.exists()) {
             setIsPremium(false);
             setSettings(DEFAULT_SETTINGS);
@@ -348,6 +350,8 @@ export const [AuthProvider, useAuth] = createContextHook<AuthState>(() => {
         },
         (error) => {
           console.log('[auth] user doc listener error', error);
+          // Never loaded: say so, as when the first read fails.
+          if (!gotSnapshot) setAccount({ uid: u.uid, isNew: created, failed: true });
           setIsReady(true);
         }
       );

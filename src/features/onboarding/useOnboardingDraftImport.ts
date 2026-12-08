@@ -9,7 +9,7 @@ import {
   subscriptionsKey,
   useSubscriptionsQuery,
 } from '@/src/features/subscriptions/subscriptionsHooks';
-import { upsertSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
+import { listForBackup, upsertSubscription } from '@/src/features/subscriptions/subscriptionsRepo';
 
 import { clearDraft, loadDraft, saveDraft } from './draft';
 import { setPendingDraftItems } from './importStatus';
@@ -97,32 +97,44 @@ export function useOnboardingDraftImport(): void {
       limit,
     } = latest.current;
     const refresh = () => queryClient.invalidateQueries({ queryKey: subscriptionsKey(uid) });
-    void runDraftImport({
-      userId: uid,
-      existing: subscriptions.data ?? [],
-      isNewAccount: isNew,
-      limit: premium ? Infinity : limit,
-      currency: s.currency,
-      remindDaysBeforeBilling: s.remindDaysBeforeBilling,
-      load: loadDraft,
-      persist: async (d) => {
-        await saveDraft(d);
-      },
-      clear: clearDraft,
-      save: (input) => upsertSubscription(uid, input),
-      setCurrency: set,
-      askNotifications: () => requestNotificationPermissions({ silent: true }),
-      scheduleReminders: async (added) => {
-        await topUpReminders(added, { remindersEnabled: true });
-      },
-      refresh,
-      stillCurrent: () => current.current === uid,
-      onPending: setPendingDraftItems,
-    })
+    // Only while this account is the signed-in one: a finished import from an
+    // account signed out of mustn't clear the next one's placeholders.
+    const pending = (n: number) => {
+      if (current.current === uid) setPendingDraftItems(n);
+    };
+    // An older account's list must come from the server: on a new phone the
+    // cached one can be empty, and the draft would add what's already there.
+    // Can't reach it: the draft waits for the next launch.
+    const existing = isNew ? Promise.resolve(subscriptions.data ?? []) : listForBackup(uid);
+    void existing
+      .then((existing) =>
+        runDraftImport({
+          userId: uid,
+          existing,
+          isNewAccount: isNew,
+          limit: premium ? Infinity : limit,
+          currency: s.currency,
+          remindDaysBeforeBilling: s.remindDaysBeforeBilling,
+          load: loadDraft,
+          persist: async (d) => {
+            await saveDraft(d);
+          },
+          clear: clearDraft,
+          save: (input) => upsertSubscription(uid, input),
+          setCurrency: set,
+          askNotifications: () => requestNotificationPermissions({ silent: true }),
+          scheduleReminders: async (added) => {
+            await topUpReminders(added, { remindersEnabled: true });
+          },
+          refresh,
+          stillCurrent: () => current.current === uid,
+          onPending: pending,
+        })
+      )
       .catch((e) => console.warn('[onboarding] adding the onboarding subscriptions failed', e))
       .finally(() => {
         importing.delete(uid);
-        setPendingDraftItems(0);
+        pending(0);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per account, when loaded
   }, [uid, loaded]);

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import * as Localization from 'expo-localization';
 import React from 'react';
 
@@ -86,6 +87,31 @@ it('can be skipped, keeping the phone’s currency for later', async () => {
   await fireEvent.press(screen.getByTestId('onboardingContinue'));
   expect(onContinue).toHaveBeenCalled();
   expect(await stored()).toEqual({ currency: 'MXN', items: [] });
+});
+
+it('goes on once however often Continue is tapped, and can try again if saving fails', async () => {
+  const { onContinue } = await open();
+  // Already a mock: count from here, and leave its storage working afterwards.
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  setItem.mockClear();
+  let finishSave = () => {};
+  setItem.mockImplementationOnce(() => new Promise<void>((r) => (finishSave = r)));
+  await fireEvent.press(screen.getByTestId('onboardingContinue'));
+  await fireEvent.press(screen.getByTestId('onboardingContinue'));
+  expect(setItem).toHaveBeenCalledTimes(1);
+  await act(async () => finishSave());
+  expect(onContinue).toHaveBeenCalledTimes(1);
+
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  setItem.mockRejectedValueOnce(new Error('disk full'));
+  await fireEvent.press(screen.getByTestId('onboardingContinue'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(onContinue).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('onboardingContinue'));
+  expect(onContinue).toHaveBeenCalledTimes(2);
+  alert.mockRestore();
+  warn.mockRestore();
 });
 
 it('adds a popular service with its usual price, once a next payment is picked', async () => {
