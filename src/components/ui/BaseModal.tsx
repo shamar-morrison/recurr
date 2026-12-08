@@ -79,6 +79,8 @@ export function BaseModal({
               onChangeText={onSearchChange}
               placeholder={searchPlaceholder}
               placeholderTextColor={colors.secondaryText}
+              // One line: at large text sizes Android wraps the placeholder.
+              numberOfLines={1}
               style={[styles.searchInput, { color: colors.text }]}
               autoCapitalize="none"
               autoCorrect={false}

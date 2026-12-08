@@ -22,7 +22,7 @@ const home: Strings<typeof en> = {
   checkingLimit: 'Comprobando el límite…',
   freeTier: 'Plan gratuito: {{used}}/{{limit}} suscripciones',
   unlock: 'Desbloquear',
-  search: 'Buscar suscripciones...',
+  search: 'Buscar',
   sortDate: 'Próximo cobro',
   sortCostDesc: 'Costo más alto',
   sortCostAsc: 'Costo más bajo',

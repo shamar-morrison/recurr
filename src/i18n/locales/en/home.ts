@@ -19,7 +19,7 @@ export default {
   checkingLimit: 'Checking limit…',
   freeTier: 'Free tier: {{used}}/{{limit}} subscriptions',
   unlock: 'Unlock',
-  search: 'Search subscriptions...',
+  search: 'Search',
   sortDate: 'Next Bill Date',
   sortCostDesc: 'Highest Cost',
   sortCostAsc: 'Lowest Cost',

@@ -535,6 +535,8 @@ export default function SubscriptionsHomeScreen() {
               style={[styles.searchInput, { color: colors.text }]}
               placeholder={t('home.search')}
               placeholderTextColor={colors.secondaryText}
+              // One line: at large text sizes Android wraps the placeholder.
+              numberOfLines={1}
               value={searchQuery}
               onChangeText={setSearchQuery}
               returnKeyType="search"
