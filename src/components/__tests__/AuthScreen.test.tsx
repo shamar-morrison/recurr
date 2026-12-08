@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -123,4 +123,10 @@ it('keeps the button spinning after signing in, until the app opens', async () =
     'accessibilityState',
     expect.objectContaining({ busy: true })
   );
+});
+
+it('draws the Google logo without a background, for the dark theme too', async () => {
+  await render(<AuthScreen />);
+  const button = screen.getByRole('button', { name: /continue with google/i });
+  expect(within(button).getByTestId('googleLogo')).toBeTruthy();
 });

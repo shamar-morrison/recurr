@@ -24,6 +24,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/src/components/ui/Button';
+import { GoogleLogo } from '@/src/components/ui/GoogleLogo';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { BORDER_RADIUS, FIELD_TEXT, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
@@ -259,12 +260,7 @@ export default function AuthScreen() {
                       disabled={Boolean(busy)}
                       variant="secondary"
                       size="md"
-                      icon={
-                        <Image
-                          source={require('@/assets/images/google-icon.png')}
-                          style={styles.googleIcon}
-                        />
-                      }
+                      icon={<GoogleLogo size={20} />}
                       style={[
                         styles.button,
                         styles.googleButton,
@@ -425,10 +421,6 @@ const styles = StyleSheet.create({
   googleButtonText: {
     fontSize: FONT_SIZE.lg,
     fontFamily: FONT_FAMILY.semiBold,
-  },
-  googleIcon: {
-    width: 24,
-    height: 24,
   },
   footer: {
     paddingTop: SPACING.xxl,

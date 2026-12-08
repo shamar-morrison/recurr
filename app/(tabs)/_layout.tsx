@@ -12,7 +12,7 @@ import { useDigestSchedule, useOpenLaunchDigest } from '@/src/features/digest/us
 import { useOnboardingDraftImport } from '@/src/features/onboarding/useOnboardingDraftImport';
 import {
   Calendar03Icon,
-  ChartBarLineIcon,
+  Analytics01Icon,
   CreditCardIcon,
   Settings01Icon,
 } from '@hugeicons/core-free-icons';
@@ -82,7 +82,7 @@ export default function TabLayout() {
         options={{
           title: t('insights.tab'),
           tabBarIcon: ({ color, size }) => (
-            <AppIcon icon={ChartBarLineIcon} color={color} size={size} />
+            <AppIcon icon={Analytics01Icon} color={color} size={size} />
           ),
         }}
       />
