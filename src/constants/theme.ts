@@ -65,7 +65,7 @@ export const FONT_WEIGHT_TO_FAMILY: Record<string, string> = {
  * The value in any form field (typed, picked from a list, or a date), so
  * fields side by side always match.
  */
-export const FIELD_TEXT = { fontFamily: FONT_FAMILY.semiBold, fontSize: FONT_SIZE.lg } as const;
+export const FIELD_TEXT = { fontFamily: FONT_FAMILY.semiBold, fontSize: FONT_SIZE.md } as const;
 
 /** What's typed in a search box. */
 export const SEARCH_TEXT = { fontFamily: FONT_FAMILY.medium, fontSize: FONT_SIZE.md } as const;

@@ -2,6 +2,7 @@ export default {
   title: 'Did the price change?',
   whenTitle: 'When did it change?',
   save: 'Save price change',
+  saveFix: 'Fix past payments',
   changed: 'The price changed',
   changedHint: 'Past payments stay at {{old}}. {{new}} applies from a date you choose.',
   fix: 'Fix a mistake',

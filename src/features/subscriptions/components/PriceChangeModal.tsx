@@ -41,6 +41,8 @@ export function PriceChangeModal({
 }: PriceChangeModalProps) {
   const { colors } = useTheme();
   const [step, setStep] = useState<'choose' | 'when'>('choose');
+  // Tapping an answer only picks it: nothing is saved until it's confirmed.
+  const [answer, setAnswer] = useState<'changed' | 'fix' | null>(null);
   const [choice, setChoice] = useState<'next' | 'earlier' | null>(null);
   const [earlierDate, setEarlierDate] = useState<Date | null>(null);
   const [showPicker, setShowPicker] = useState(false);
@@ -49,6 +51,7 @@ export function PriceChangeModal({
   useEffect(() => {
     if (visible) {
       setStep('choose');
+      setAnswer(null);
       setChoice(null);
       setEarlierDate(null);
       setShowPicker(false);
@@ -76,6 +79,10 @@ export function PriceChangeModal({
   const handleSave = () => {
     if (effectiveFrom) onConfirm({ kind: 'change', effectiveFrom });
   };
+  const handleContinue = () => {
+    if (answer === 'changed') setStep('when');
+    else if (answer === 'fix') onConfirm({ kind: 'correction' });
+  };
 
   return (
     <BaseModal
@@ -83,7 +90,14 @@ export function PriceChangeModal({
       title={step === 'choose' ? t('priceChange.title') : t('priceChange.whenTitle')}
       onClose={onCancel}
       footer={
-        step === 'when' ? (
+        step === 'choose' ? (
+          <Button
+            title={answer === 'fix' ? t('priceChange.saveFix') : t('common.continue')}
+            onPress={handleContinue}
+            disabled={!answer}
+            testID="priceChangeContinue"
+          />
+        ) : (
           <View style={styles.footer}>
             <Button
               title={t('priceChange.save')}
@@ -97,7 +111,7 @@ export function PriceChangeModal({
               </Text>
             </Pressable>
           </View>
-        ) : undefined
+        )
       }
     >
       <Text style={[styles.summary, { color: colors.secondaryText }]}>
@@ -110,7 +124,8 @@ export function PriceChangeModal({
             <BaseModalListItem
               label={t('priceChange.changed')}
               sublabel={t('priceChange.changedHint', { old: oldPriceLabel, new: newPriceLabel })}
-              onPress={() => setStep('when')}
+              isSelected={answer === 'changed'}
+              onPress={() => setAnswer('changed')}
               testID="priceChangeChanged"
             />
           )}
@@ -125,7 +140,8 @@ export function PriceChangeModal({
                   })
                 : t('priceChange.fixAll', { old: oldPriceLabel, new: newPriceLabel })
             }
-            onPress={() => onConfirm({ kind: 'correction' })}
+            isSelected={answer === 'fix'}
+            onPress={() => setAnswer('fix')}
             testID="priceChangeCorrection"
           />
         </>

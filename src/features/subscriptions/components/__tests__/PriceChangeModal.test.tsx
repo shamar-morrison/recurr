@@ -50,16 +50,36 @@ beforeEach(() => {
   pickerProps.length = 0;
 });
 
+/** Picks "The price changed" and confirms it, to reach the date step. */
+async function priceChanged() {
+  await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+  await fireEvent.press(screen.getByTestId('priceChangeContinue'));
+}
+
 describe('PriceChangeModal', () => {
-  it('"Fix a mistake" confirms a correction', async () => {
+  it('"Fix a mistake" is only picked by a tap, and saved when confirmed', async () => {
+    const { onConfirm } = await open();
+    expect(screen.getByTestId('priceChangeContinue')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('priceChangeCorrection'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByTestId('priceChangeContinue')).toHaveTextContent('Fix past payments');
+    await fireEvent.press(screen.getByTestId('priceChangeContinue'));
+    expect(onConfirm).toHaveBeenCalledWith({ kind: 'correction' });
+  });
+
+  it('lets the answer be changed before it is confirmed', async () => {
     const { onConfirm } = await open();
     await fireEvent.press(screen.getByTestId('priceChangeCorrection'));
-    expect(onConfirm).toHaveBeenCalledWith({ kind: 'correction' });
+    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    expect(screen.getByTestId('priceChangeContinue')).toHaveTextContent('Continue');
+    await fireEvent.press(screen.getByTestId('priceChangeContinue'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText('When did it change?')).toBeTruthy();
   });
 
   it('"The price changed" -> next charge -> save', async () => {
     const { onConfirm } = await open();
-    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    await priceChanged();
     expect(screen.getByText(/4\/10\/2026/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('priceChangeFromNextCharge'));
     await fireEvent.press(screen.getByTestId('priceChangeSave'));
@@ -68,7 +88,7 @@ describe('PriceChangeModal', () => {
 
   it('an earlier date uses a picker bounded to the allowed range', async () => {
     const { onConfirm } = await open();
-    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    await priceChanged();
     await fireEvent.press(screen.getByTestId('priceChangeFromEarlierDate'));
     const picker = pickerProps.at(-1)!;
     expect(picker.minimumDate).toEqual(d(2025, 1, 11));
@@ -81,7 +101,7 @@ describe('PriceChangeModal', () => {
 
   it('keeps the picker onChange stable across re-renders (Android dialog)', async () => {
     await open();
-    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    await priceChanged();
     await fireEvent.press(screen.getByTestId('priceChangeFromEarlierDate'));
     await fireEvent.press(screen.getByTestId('priceChangeFromNextCharge'));
     await fireEvent.press(screen.getByTestId('priceChangeFromEarlierDate'));
@@ -90,14 +110,14 @@ describe('PriceChangeModal', () => {
 
   it('Save is disabled until a date option is chosen', async () => {
     const { onConfirm } = await open();
-    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    await priceChanged();
     await fireEvent.press(screen.getByTestId('priceChangeSave'));
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('only offers the dates that are allowed', async () => {
     await open({ ...OPTIONS, nextCharge: null });
-    await fireEvent.press(screen.getByTestId('priceChangeChanged'));
+    await priceChanged();
     expect(screen.queryByTestId('priceChangeFromNextCharge')).toBeNull();
     expect(screen.getByTestId('priceChangeFromEarlierDate')).toBeTruthy();
   });

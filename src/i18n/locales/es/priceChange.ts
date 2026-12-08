@@ -5,6 +5,7 @@ const priceChange: Strings<typeof en> = {
   title: '¿Cambió el precio?',
   whenTitle: '¿Cuándo cambió?',
   save: 'Guardar cambio de precio',
+  saveFix: 'Corregir pagos anteriores',
   changed: 'El precio cambió',
   changedHint:
     'Los pagos anteriores se quedan en {{old}}. {{new}} se aplica desde la fecha que elijas.',

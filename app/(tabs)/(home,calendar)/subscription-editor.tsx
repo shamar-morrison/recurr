@@ -764,7 +764,7 @@ export default function SubscriptionEditorScreen() {
                 />
               </FormSection>
 
-              {/* Cost, Currency, Frequency Grid */}
+              {/* Cost and currency side by side; frequency below, full width */}
               <View style={styles.grid}>
                 <View style={[styles.section, styles.gridItem]}>
                   <Text style={[styles.label, { color: colors.secondaryText }]}>
@@ -810,27 +810,27 @@ export default function SubscriptionEditorScreen() {
                     <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />
                   </Pressable>
                 </View>
+              </View>
 
-                <View style={[styles.section, styles.gridItem]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>
-                    {t('editor.frequency')}
+              <View style={styles.section}>
+                <Text style={[styles.label, { color: colors.secondaryText }]}>
+                  {t('editor.frequency')}
+                </Text>
+                <Pressable
+                  style={[
+                    styles.dropdownButton,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                    isProcessing && styles.disabledInput,
+                  ]}
+                  onPress={() => setShowFrequencyModal(true)}
+                  disabled={isProcessing}
+                  testID="subscriptionEditorFrequency"
+                >
+                  <Text style={[styles.dropdownText, { color: colors.text }]}>
+                    {cycleLabel(form.billingCycle)}
                   </Text>
-                  <Pressable
-                    style={[
-                      styles.dropdownButton,
-                      { backgroundColor: colors.card, borderColor: colors.border },
-                      isProcessing && styles.disabledInput,
-                    ]}
-                    onPress={() => setShowFrequencyModal(true)}
-                    disabled={isProcessing}
-                    testID="subscriptionEditorFrequency"
-                  >
-                    <Text style={[styles.dropdownText, { color: colors.text }]}>
-                      {cycleLabel(form.billingCycle)}
-                    </Text>
-                    <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />
-                  </Pressable>
-                </View>
+                  <AppIcon icon={ArrowDown01Icon} color={colors.secondaryText} size={16} />
+                </Pressable>
               </View>
 
               {sectionsReady ? (
@@ -1083,7 +1083,7 @@ const styles = StyleSheet.create({
   },
   grid: {
     flexDirection: 'row',
-    gap: 5,
+    gap: SPACING.md,
   },
   gridItem: {
     flex: 1,
@@ -1091,7 +1091,7 @@ const styles = StyleSheet.create({
   dropdownButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     gap: SPACING.sm,
     minHeight: 56,
     borderRadius: BORDER_RADIUS.control,
@@ -1103,8 +1103,10 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
+  // Wraps rather than pushing the arrow out (at the largest text sizes).
   dropdownText: {
     ...FIELD_TEXT,
+    flexShrink: 1,
   },
   disabledInput: {
     opacity: 0.5,
