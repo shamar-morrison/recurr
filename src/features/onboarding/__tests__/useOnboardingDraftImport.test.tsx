@@ -146,7 +146,8 @@ describe('placeholders before the account has loaded', () => {
 });
 
 describe('accounts and runs', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     mockAuth = { user: { uid: 'u1' }, isPremium: false, accountLoaded: true };
     mockSubs = [];
   });
@@ -187,7 +188,17 @@ describe('accounts and runs', () => {
     expect(mockServerSubs).not.toHaveBeenCalled();
   });
 
+  it('doesn’t ask the server for an older account’s list when there’s nothing to add', async () => {
+    await AsyncStorage.removeItem(DRAFT_KEY);
+    mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
+    mockServerSubs = jest.fn(async () => []);
+    await renderHook(() => useOnboardingDraftImport(), { wrapper });
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    expect(mockServerSubs).not.toHaveBeenCalled();
+  });
+
   it('gives an older account’s import the list from the server, not the cached one', async () => {
+    await oneItemDraft();
     mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
     mockSubs = []; // On a new phone the cached list can be empty.
     mockServerSubs = async () => [{ id: 'netflix' }];
@@ -197,6 +208,7 @@ describe('accounts and runs', () => {
   });
 
   it('leaves the draft for next time when the server can’t be reached', async () => {
+    await oneItemDraft();
     mockAuth = { ...mockAuth, isNewAccount: false } as typeof mockAuth;
     setPendingDraftItems(2);
     mockServerSubs = async () => {
@@ -239,5 +251,23 @@ describe('accounts and runs', () => {
     await act(async () => done());
   });
 });
+
+const oneItemDraft = () =>
+  AsyncStorage.setItem(
+    DRAFT_KEY,
+    JSON.stringify({
+      currency: 'USD',
+      items: [
+        {
+          key: 'n',
+          serviceName: 'Netflix',
+          category: 'Streaming',
+          amount: 10,
+          billingCycle: 'Monthly',
+          nextPayment: '2030-01-15',
+        },
+      ],
+    })
+  );
 
 const shownNow = async () => (await renderHook(() => usePendingDraftItems())).result;

@@ -104,8 +104,12 @@ export function useOnboardingDraftImport(): void {
     };
     // An older account's list must come from the server: on a new phone the
     // cached one can be empty, and the draft would add what's already there.
-    // Can't reach it: the draft waits for the next launch.
-    const existing = isNew ? Promise.resolve(subscriptions.data ?? []) : listForBackup(uid);
+    // Can't reach it: the draft waits for the next launch. Only asked for when
+    // there's something to add: this runs at every launch.
+    const cached = subscriptions.data ?? [];
+    const existing = isNew
+      ? Promise.resolve(cached)
+      : loadDraft().then((d) => (d?.items.length ? listForBackup(uid) : cached));
     void existing
       .then((existing) =>
         runDraftImport({
