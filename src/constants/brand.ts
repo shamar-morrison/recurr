@@ -1,6 +1,6 @@
 /** Recurr's legal pages (sign-in and About). */
-export const TERMS_URL = 'https://privacy-policies-psi.vercel.app/recurr/terms';
-export const PRIVACY_URL = 'https://privacy-policies-psi.vercel.app/recurr/privacy';
+export const TERMS_URL = 'https://recurr.shamar.online/terms';
+export const PRIVACY_URL = 'https://recurr.shamar.online/privacy';
 
 /**
  * The app icon's background gradient, top to bottom, sampled from the icon
