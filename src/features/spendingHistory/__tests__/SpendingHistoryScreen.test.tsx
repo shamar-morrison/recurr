@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
 
@@ -69,8 +69,36 @@ afterEach(() => jest.useRealTimers());
 
 const text = (id: string) => screen.getByTestId(id);
 
-it('sums the period and compares it with the one before', async () => {
+/** Opens the screen and lets the history arrive (it waits a tick after the slide starts). */
+const show = async () => {
   await render(<SpendingHistoryScreen />);
+  await act(async () => jest.advanceTimersByTime(0));
+};
+
+describe('opening', () => {
+  it('shows the range picker and a placeholder first, then the history a tick later', async () => {
+    await render(<SpendingHistoryScreen />);
+    expect(screen.getByTestId('range_6months')).toBeTruthy();
+    expect(screen.getByTestId('spendingHistoryLoading')).toBeTruthy();
+    expect(screen.queryByTestId('historyTotal')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(0));
+    expect(screen.queryByTestId('spendingHistoryLoading')).toBeNull();
+    expect(text('historyTotal')).toHaveTextContent('$120.00');
+  });
+
+  it('keeps the placeholder while the subscriptions are still loading', async () => {
+    mockQuery.isLoading = true;
+    await show();
+    expect(screen.getByTestId('spendingHistoryLoading')).toHaveProp(
+      'accessibilityLabel',
+      'Calculating spending...'
+    );
+    mockQuery.isLoading = false;
+  });
+});
+
+it('sums the period and compares it with the one before', async () => {
+  await show();
   // Feb–Jul: Netflix 6 × $15, Spotify May–Jul 3 × $10.
   expect(text('historyTotal')).toHaveTextContent('$120.00');
   // Aug 1 – Jan 15 before: Netflix Dec + Jan.
@@ -82,7 +110,7 @@ it('sums the period and compares it with the one before', async () => {
 });
 
 it('opens on this month, and shows another month’s charges when its bar is tapped', async () => {
-  await render(<SpendingHistoryScreen />);
+  await show();
   expect(within(text('historyMonth')).getByText('July 2026')).toBeTruthy();
   expect(text('historyMonthTotal')).toHaveTextContent('$25.00');
   await fireEvent.press(text('historyBar_1'));
@@ -96,7 +124,7 @@ it('opens on this month, and shows another month’s charges when its bar is tap
 });
 
 it('changes the period', async () => {
-  await render(<SpendingHistoryScreen />);
+  await show();
   expect(screen.getAllByTestId(/^historyBar_/)).toHaveLength(6);
   await fireEvent.press(text('range_12months'));
   expect(screen.getAllByTestId(/^historyBar_/)).toHaveLength(12);
@@ -111,7 +139,7 @@ it('changes the period', async () => {
 });
 
 it('ranks subscriptions by what they cost in the period', async () => {
-  await render(<SpendingHistoryScreen />);
+  await show();
   const rows = within(text('historyBySubscription')).getAllByTestId(/^historySubscription_/);
   expect(rows.map((r) => r.props.testID)).toEqual([
     'historySubscription_n',
@@ -121,7 +149,7 @@ it('ranks subscriptions by what they cost in the period', async () => {
 });
 
 it('shows only one category’s spending when it is tapped, until cleared', async () => {
-  await render(<SpendingHistoryScreen />);
+  await show();
   await fireEvent.press(text('historyCategory_Music'));
   expect(text('historyFilter')).toHaveTextContent('Only Music');
   expect(text('historyTotal')).toHaveTextContent('$30.00');
@@ -137,21 +165,21 @@ it('lists what changed in the period', async () => {
     netflix(),
     { ...spotify(), priceHistory: [{ amount: 8, currency: 'USD', until: localDate(2026, 6, 2) }] },
   ];
-  await render(<SpendingHistoryScreen />);
+  await show();
   expect(text('historyEvent_0')).toHaveTextContent(/Spotify went up: \$8\.00 → \$10\.00/);
   expect(text('historyEvent_1')).toHaveTextContent(/Spotify started/);
 });
 
 it('uses the display currency from Settings, and says when it converted', async () => {
   mockSettings.currency = 'EUR';
-  await render(<SpendingHistoryScreen />);
+  await show();
   expect(text('historyTotal')).toHaveTextContent(/^€\d/);
   await fireEvent.press(screen.getByLabelText('About these figures'));
   expect(text('historyNote')).toHaveTextContent(/converted to EUR/);
 });
 
 it('explains the figures without a conversion note when none was needed', async () => {
-  await render(<SpendingHistoryScreen />);
+  await show();
   await fireEvent.press(screen.getByLabelText('About these figures'));
   expect(text('historyNote')).toHaveTextContent(/Estimated amounts/);
   expect(text('historyNote')).not.toHaveTextContent(/converted/);
@@ -159,7 +187,7 @@ it('explains the figures without a conversion note when none was needed', async 
 
 it('says so with no subscriptions', async () => {
   mockQuery.data = [];
-  await render(<SpendingHistoryScreen />);
+  await show();
   expect(screen.getByText('No Subscriptions')).toBeTruthy();
   expect(screen.queryByTestId('historySummary')).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import PaymentHistoryScreen from '@/app/(tabs)/(home,calendar,insights)/payment-history';
@@ -51,8 +51,14 @@ jest.mock('@/src/features/attachments/useAttachments', () => ({
 beforeEach(() => jest.useFakeTimers({ now: localDate(2026, 6, 15, 10) }));
 afterEach(() => jest.useRealTimers());
 
-it('marks charges that have receipts with their count', async () => {
+/** Opens the screen and lets the list arrive (it waits a tick after the slide starts). */
+const show = async () => {
   await render(<PaymentHistoryScreen />);
+  await act(async () => jest.advanceTimersByTime(0));
+};
+
+it('marks charges that have receipts with their count', async () => {
+  await show();
   const may = screen.getByTestId('paymentReceipts_2026-05-23');
   expect(may).toHaveTextContent('2');
   expect(may.props.accessibilityLabel).toBe('2 receipts');

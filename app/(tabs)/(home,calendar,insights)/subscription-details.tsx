@@ -22,6 +22,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServiceLogo } from '@/src/components/ServiceLogo';
@@ -34,6 +35,7 @@ import { AppIcon } from '@/src/components/ui/AppIcon';
 import { ListRow } from '@/src/components/ui/ListRow';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
 import { getServiceDomain } from '@/src/constants/services';
+import { SkeletonBar, useSkeletonPulse } from '@/src/components/ui/SubscriptionSkeleton';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { useAuth } from '@/src/features/auth/AuthProvider';
@@ -57,6 +59,7 @@ import { PriceHistorySection } from '@/src/features/subscriptions/components/Pri
 import { undoLastPriceChange } from '@/src/features/subscriptions/priceHistory';
 import { useStillUsingAnswer } from '@/src/features/stillUsing/useStillUsing';
 import { useDayKey } from '@/src/hooks/useDayKey';
+import { useProgressiveRender } from '@/src/hooks/useProgressiveRender';
 import {
   useDeleteSubscriptionMutation,
   useSubscriptionQuery,
@@ -114,6 +117,7 @@ export default function SubscriptionDetailsScreen() {
   const insets = useSafeAreaInsets();
 
   const { data: subscription, isLoading, isError } = useSubscriptionQuery(subscriptionId);
+  const ready = useProgressiveRender();
   const stillUsing = useStillUsingAnswer(subscriptionId, subscription?.localOriginId);
   const deleteMutation = useDeleteSubscriptionMutation();
   const upsertMutation = useUpsertSubscriptionMutation();
@@ -611,208 +615,263 @@ export default function SubscriptionDetailsScreen() {
           )}
         </View>
 
-        {/* At a glance: figures as tiles, value over label */}
-        <View style={styles.section}>
-          <StatGrid>
-            <StatTile
-              value={formatMoney(derivedData.totalSpent, subscription.currency)}
-              label={t('details.spent')}
-              testID="detailsTileSpent"
-            />
-            <StatTile
-              value={String(derivedData.paymentCount)}
-              label={t('details.payments')}
-              testID="detailsTilePayments"
-            />
-            <StatTile
-              value={activeTrial ? t('details.onFreeTrial') : derivedData.duration.short}
-              label={t('details.subscribedTile')}
-              testID="detailsTileSubscribed"
-            />
-            <StatTile
-              value={derivedData.lastPayment ? formatDate(derivedData.lastPayment) : '—'}
-              label={t('details.lastPayment')}
-              testID="detailsTileLastPayment"
-            />
-            {derivedData.savings > 0 && (
-              <StatTile
-                value={formatMoney(derivedData.savings, subscription.currency)}
-                label={t('details.saved')}
-                valueColor={colors.positive}
-                testID="detailsTileSaved"
-              />
-            )}
-          </StatGrid>
-          <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
-            {t('details.includesEstimates')}
-          </Text>
-          <View style={[styles.card, styles.cardGap, { backgroundColor: colors.card }]}>
-            <ListRow
-              icon={<AppIcon icon={ListViewIcon} />}
-              iconColor="#A855F7"
-              iconBg="#F3E8FF"
-              label={t('details.paymentHistory')}
-              onPress={handleSeeAllPayments}
-              showChevron
-              testID="detailsPaymentHistory"
-            />
-          </View>
-        </View>
-
-        {/* Details: plain facts, no decorative icons */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            {t('details.detailsSection')}
-          </Text>
-          <View style={[styles.card, { backgroundColor: colors.card }]}>
-            {[
-              <InfoRow
-                key="start"
-                label={t('details.startDate')}
-                value={formatDate(derivedData.startDate)}
-              />,
-              derivedData.trial?.startedAt && (
-                <InfoRow
-                  key="trialStart"
-                  label={t('details.trialStarted')}
-                  value={formatDate(derivedData.trial.startedAt)}
+        {/* The rest waits a tick so the screen starts sliding in at once. */}
+        {!ready ? (
+          <DetailsPlaceholder />
+        ) : (
+          <>
+            {/* At a glance: figures as tiles, value over label */}
+            <View style={styles.section}>
+              <StatGrid>
+                <StatTile
+                  value={formatMoney(derivedData.totalSpent, subscription.currency)}
+                  label={t('details.spent')}
+                  testID="detailsTileSpent"
                 />
-              ),
-              derivedData.trial && !derivedData.trial.active && (
-                <InfoRow
-                  key="trialEnd"
-                  label={t('details.trialEnded')}
-                  value={formatDate(derivedData.trial.endsAt)}
+                <StatTile
+                  value={String(derivedData.paymentCount)}
+                  label={t('details.payments')}
+                  testID="detailsTilePayments"
                 />
-              ),
-              subscription.endDate && (
-                <InfoRow
-                  key="end"
-                  label={t('details.endDate')}
-                  value={formatDate(displayEndDay(subscription)!)}
+                <StatTile
+                  value={activeTrial ? t('details.onFreeTrial') : derivedData.duration.short}
+                  label={t('details.subscribedTile')}
+                  testID="detailsTileSubscribed"
                 />
-              ),
-              derivedData.split && (
-                <InfoRow
-                  key="split"
-                  label={t('split.detailsLabel', { count: derivedData.split.people })}
-                  value={t('split.detailsValue', {
-                    share: formatMoney(derivedData.myAmount, subscription.currency),
-                    percent: sharePercent(subscription),
-                  })}
+                <StatTile
+                  value={derivedData.lastPayment ? formatDate(derivedData.lastPayment) : '—'}
+                  label={t('details.lastPayment')}
+                  testID="detailsTileLastPayment"
                 />
-              ),
-              stillUsing?.answer === 'keep' && cancel.kind === 'active' && (
-                <InfoRow
-                  key="stillUsing"
-                  label={t('details.stillUsing')}
-                  value={t('details.confirmedOn', { date: formatDate(new Date(stillUsing.at)) })}
-                />
-              ),
-              websiteUrl && (
-                <InfoRow
-                  key="website"
-                  label={t('details.website')}
-                  value={websiteUrl.replace(/^https?:\/\//, '')}
-                  onPress={handleOpenWebsite}
-                  testID="detailsWebsite"
-                />
-              ),
-            ]
-              .filter(Boolean)
-              .map((row, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && (
-                    <View style={[styles.infoDivider, { backgroundColor: colors.border }]} />
-                  )}
-                  {row}
-                </React.Fragment>
-              ))}
-          </View>
-        </View>
-
-        {/* Price History (only once the price has changed) */}
-        {subscription.priceHistory?.length ? (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              {t('details.priceHistorySection')}
-            </Text>
-            <PriceHistorySection
-              subscription={subscription}
-              formatDate={formatDate}
-              onUndo={handleUndoPriceChange}
-            />
-          </View>
-        ) : null}
-
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-            {t('details.receiptsSection')}
-          </Text>
-          <AttachmentsPanel subscriptionId={subscription.id} formatDay={formatDate} />
-        </View>
-
-        {/* How to cancel (active recurring subscriptions) */}
-        {cancel.kind === 'active' && subscription.billingCycle !== 'One-Time' && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
-              {t('details.howToCancelSection')}
-            </Text>
-            <View style={[styles.card, { backgroundColor: colors.card }]}>
-              {help.direct ? (
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={ArrowUpRightIcon} />}
-                  iconColor="#DC2626"
-                  iconBg="#FEE2E2"
-                  label={help.direct.label}
-                  subtitle={t('details.signInMayBeNeeded')}
-                  onPress={() => openLink(help.direct!.url)}
-                  showChevron
-                />
-              ) : help.website ? (
-                <SettingRow
-                  colors={colors}
-                  icon={<AppIcon icon={ArrowUpRightIcon} />}
-                  iconColor="#3B82F6"
-                  iconBg="#DBEAFE"
-                  label={t('details.openSite', { site: help.website.replace(/^https?:\/\//, '') })}
-                  subtitle={t('details.accountSubscription')}
-                  onPress={() => openLink(help.website!)}
-                  showChevron
-                />
-              ) : null}
-              {help.stores.map((store, i) => (
-                <React.Fragment key={store.url}>
-                  {(i > 0 || help.direct || help.website) && <Divider colors={colors} />}
-                  <SettingRow
-                    colors={colors}
-                    icon={<AppIcon icon={ArrowUpRightIcon} />}
-                    iconColor="#6B7280"
-                    iconBg="#F3F4F6"
-                    label={store.label}
-                    onPress={() => openLink(store.url)}
-                    showChevron
+                {derivedData.savings > 0 && (
+                  <StatTile
+                    value={formatMoney(derivedData.savings, subscription.currency)}
+                    label={t('details.saved')}
+                    valueColor={colors.positive}
+                    testID="detailsTileSaved"
                   />
-                </React.Fragment>
-              ))}
+                )}
+              </StatGrid>
+              <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
+                {t('details.includesEstimates')}
+              </Text>
+              <View style={[styles.card, styles.cardGap, { backgroundColor: colors.card }]}>
+                <ListRow
+                  icon={<AppIcon icon={ListViewIcon} />}
+                  iconColor="#A855F7"
+                  iconBg="#F3E8FF"
+                  label={t('details.paymentHistory')}
+                  onPress={handleSeeAllPayments}
+                  showChevron
+                  testID="detailsPaymentHistory"
+                />
+              </View>
             </View>
-            <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
-              {/* Names the button as it reads: it's in the price card at the top. */}
-              {t('details.afterCancelling', {
-                button: activeTrial
-                  ? t('details.iCancelledTrial')
-                  : t('details.iCancelledSubscription'),
-              })}
-            </Text>
-          </View>
+
+            {/* Details: plain facts, no decorative icons */}
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                {t('details.detailsSection')}
+              </Text>
+              <View style={[styles.card, { backgroundColor: colors.card }]}>
+                {[
+                  <InfoRow
+                    key="start"
+                    label={t('details.startDate')}
+                    value={formatDate(derivedData.startDate)}
+                  />,
+                  derivedData.trial?.startedAt && (
+                    <InfoRow
+                      key="trialStart"
+                      label={t('details.trialStarted')}
+                      value={formatDate(derivedData.trial.startedAt)}
+                    />
+                  ),
+                  derivedData.trial && !derivedData.trial.active && (
+                    <InfoRow
+                      key="trialEnd"
+                      label={t('details.trialEnded')}
+                      value={formatDate(derivedData.trial.endsAt)}
+                    />
+                  ),
+                  subscription.endDate && (
+                    <InfoRow
+                      key="end"
+                      label={t('details.endDate')}
+                      value={formatDate(displayEndDay(subscription)!)}
+                    />
+                  ),
+                  derivedData.split && (
+                    <InfoRow
+                      key="split"
+                      label={t('split.detailsLabel', { count: derivedData.split.people })}
+                      value={t('split.detailsValue', {
+                        share: formatMoney(derivedData.myAmount, subscription.currency),
+                        percent: sharePercent(subscription),
+                      })}
+                    />
+                  ),
+                  stillUsing?.answer === 'keep' && cancel.kind === 'active' && (
+                    <InfoRow
+                      key="stillUsing"
+                      label={t('details.stillUsing')}
+                      value={t('details.confirmedOn', {
+                        date: formatDate(new Date(stillUsing.at)),
+                      })}
+                    />
+                  ),
+                  websiteUrl && (
+                    <InfoRow
+                      key="website"
+                      label={t('details.website')}
+                      value={websiteUrl.replace(/^https?:\/\//, '')}
+                      onPress={handleOpenWebsite}
+                      testID="detailsWebsite"
+                    />
+                  ),
+                ]
+                  .filter(Boolean)
+                  .map((row, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && (
+                        <View style={[styles.infoDivider, { backgroundColor: colors.border }]} />
+                      )}
+                      {row}
+                    </React.Fragment>
+                  ))}
+              </View>
+            </View>
+
+            {/* Price History (only once the price has changed) */}
+            {subscription.priceHistory?.length ? (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                  {t('details.priceHistorySection')}
+                </Text>
+                <PriceHistorySection
+                  subscription={subscription}
+                  formatDate={formatDate}
+                  onUndo={handleUndoPriceChange}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                {t('details.receiptsSection')}
+              </Text>
+              <AttachmentsPanel subscriptionId={subscription.id} formatDay={formatDate} />
+            </View>
+
+            {/* How to cancel (active recurring subscriptions) */}
+            {cancel.kind === 'active' && subscription.billingCycle !== 'One-Time' && (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>
+                  {t('details.howToCancelSection')}
+                </Text>
+                <View style={[styles.card, { backgroundColor: colors.card }]}>
+                  {help.direct ? (
+                    <SettingRow
+                      colors={colors}
+                      icon={<AppIcon icon={ArrowUpRightIcon} />}
+                      iconColor="#DC2626"
+                      iconBg="#FEE2E2"
+                      label={help.direct.label}
+                      subtitle={t('details.signInMayBeNeeded')}
+                      onPress={() => openLink(help.direct!.url)}
+                      showChevron
+                    />
+                  ) : help.website ? (
+                    <SettingRow
+                      colors={colors}
+                      icon={<AppIcon icon={ArrowUpRightIcon} />}
+                      iconColor="#3B82F6"
+                      iconBg="#DBEAFE"
+                      label={t('details.openSite', {
+                        site: help.website.replace(/^https?:\/\//, ''),
+                      })}
+                      subtitle={t('details.accountSubscription')}
+                      onPress={() => openLink(help.website!)}
+                      showChevron
+                    />
+                  ) : null}
+                  {help.stores.map((store, i) => (
+                    <React.Fragment key={store.url}>
+                      {(i > 0 || help.direct || help.website) && <Divider colors={colors} />}
+                      <SettingRow
+                        colors={colors}
+                        icon={<AppIcon icon={ArrowUpRightIcon} />}
+                        iconColor="#6B7280"
+                        iconBg="#F3F4F6"
+                        label={store.label}
+                        onPress={() => openLink(store.url)}
+                        showChevron
+                      />
+                    </React.Fragment>
+                  ))}
+                </View>
+                <Text style={[styles.cancelNote, { color: colors.secondaryText }]}>
+                  {/* Names the button as it reads: it's in the price card at the top. */}
+                  {t('details.afterCancelling', {
+                    button: activeTrial
+                      ? t('details.iCancelledTrial')
+                      : t('details.iCancelledSubscription'),
+                  })}
+                </Text>
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
     </>
   );
 }
 
+/** Shaped like the figures tiles and the details card under the price card. */
+function DetailsPlaceholder() {
+  const { colors } = useTheme();
+  const pulse = useSkeletonPulse();
+  return (
+    <Animated.View
+      style={pulse}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      testID="detailsLoading"
+    >
+      <View style={[styles.section, styles.placeholderTiles]}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.placeholderTile, { backgroundColor: colors.card }]}>
+            <SkeletonBar width="55%" height={18} />
+            <SkeletonBar width="40%" height={12} />
+          </View>
+        ))}
+      </View>
+      <View style={[styles.section, styles.placeholderCard, { backgroundColor: colors.card }]}>
+        <SkeletonBar width="35%" height={14} />
+        <SkeletonBar width="80%" height={14} />
+        <SkeletonBar width="60%" height={14} />
+      </View>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  placeholderTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  placeholderTile: {
+    flexGrow: 1,
+    flexBasis: '40%',
+    minHeight: 84,
+    borderRadius: BORDER_RADIUS.surface,
+    paddingHorizontal: SPACING.lg,
+    justifyContent: 'center',
+    gap: SPACING.sm,
+  },
+  placeholderCard: {
+    borderRadius: BORDER_RADIUS.surface,
+    padding: SPACING.lg,
+    gap: SPACING.lg,
+  },
   container: {
     flex: 1,
   },

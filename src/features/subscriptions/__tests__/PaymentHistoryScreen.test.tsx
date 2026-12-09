@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import PaymentHistoryScreen from '@/app/(tabs)/(home,calendar,insights)/payment-history';
@@ -67,15 +67,31 @@ const row = (day: string) => screen.queryByTestId(`payment_${day}`);
 // The pinned heading is drawn twice: in the list and over it.
 const year = (y: number) => screen.getAllByTestId(`paymentYear_${y}`)[0];
 
-it('shows the total so far and when it started', async () => {
+/** Opens the screen and lets the list arrive (it waits a tick after the slide starts). */
+const show = async () => {
   await render(<PaymentHistoryScreen />);
+  await act(async () => jest.advanceTimersByTime(0));
+};
+
+it('shows the top at once and placeholder rows until the list arrives a tick later', async () => {
+  await render(<PaymentHistoryScreen />);
+  expect(screen.getByTestId('paymentTab_past')).toBeTruthy();
+  expect(screen.getByTestId('paymentHistoryLoading')).toBeTruthy();
+  expect(screen.queryByTestId('paymentList_past')).toBeNull();
+  await act(async () => jest.advanceTimersByTime(0));
+  expect(screen.queryByTestId('paymentHistoryLoading')).toBeNull();
+  expect(screen.getByTestId('paymentList_past')).toBeTruthy();
+});
+
+it('shows the total so far and when it started', async () => {
+  await show();
   // 18 estimates at $10, one logged $12, one skipped.
   expect(screen.getByTestId('paymentHistoryTotal')).toHaveTextContent(/^\$192\.00/);
   expect(screen.getByTestId('paymentHistorySince')).toHaveTextContent(/^2024-11-10/);
 });
 
 it('opens on past charges by year, the newest open and the others folded', async () => {
-  await render(<PaymentHistoryScreen />);
+  await show();
   expect(row('2026-06-10')).toBeTruthy();
   expect(row('2025-12-10')).toBeNull();
   expect(year(2025)).toHaveTextContent('202511 charges · $110.00');
@@ -86,7 +102,7 @@ it('opens on past charges by year, the newest open and the others folded', async
 });
 
 it('narrows past charges to the ones to confirm, paid or skipped', async () => {
-  await render(<PaymentHistoryScreen />);
+  await show();
   expect(screen.getByTestId('paymentFilter_all')).toHaveTextContent('All · 20');
   expect(screen.getByTestId('paymentFilter_toConfirm')).toHaveTextContent('To confirm · 18');
   await fireEvent.press(screen.getByTestId('paymentFilter_toConfirm'));
@@ -104,14 +120,14 @@ it('narrows past charges to the ones to confirm, paid or skipped', async () => {
 
 it('hides filters with nothing in them', async () => {
   mockQuery.data = sub({ paymentLogs: {} });
-  await render(<PaymentHistoryScreen />);
+  await show();
   expect(screen.getByTestId('paymentFilter_toConfirm')).toBeTruthy();
   expect(screen.queryByTestId('paymentFilter_paid')).toBeNull();
   expect(screen.queryByTestId('paymentFilter_skipped')).toBeNull();
 });
 
 it('lists upcoming charges on their own tab', async () => {
-  await render(<PaymentHistoryScreen />);
+  await show();
   await fireEvent.press(screen.getByTestId('paymentTab_upcoming'));
   expect(row('2026-07-10')).toBeTruthy();
   expect(row('2026-06-10')).toBeNull();
@@ -120,7 +136,7 @@ it('lists upcoming charges on their own tab', async () => {
 
 it('opens on upcoming charges before anything has been charged', async () => {
   mockQuery.data = sub({ startDate: localDate(2026, 7, 10), paymentLogs: {} });
-  await render(<PaymentHistoryScreen />);
+  await show();
   expect(row('2026-07-10')).toBeTruthy();
   expect(screen.queryByTestId('paymentHistoryTotal')).toBeNull();
   await fireEvent.press(screen.getByTestId('paymentTab_past'));
@@ -131,7 +147,7 @@ it('opens on upcoming charges before anything has been charged', async () => {
 
 it('opens on a filter it was given, as from an Insights highlight', async () => {
   mockParams = { id: 's1', filter: 'toConfirm' };
-  await render(<PaymentHistoryScreen />);
+  await show();
   expect(screen.getByTestId('paymentFilter_toConfirm').props.accessibilityState).toEqual({
     selected: true,
   });
@@ -139,7 +155,7 @@ it('opens on a filter it was given, as from an Insights highlight', async () => 
 });
 
 it('builds each tab’s list when first shown, then keeps it while the other is shown', async () => {
-  await render(<PaymentHistoryScreen />);
+  await show();
   const list = (which: string) =>
     screen.queryByTestId(`paymentList_${which}`, { includeHiddenElements: true });
   expect(list('upcoming')).toBeNull();

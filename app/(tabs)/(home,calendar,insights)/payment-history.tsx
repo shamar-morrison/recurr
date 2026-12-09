@@ -10,6 +10,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ServiceLogo } from '@/src/components/ServiceLogo';
@@ -17,6 +18,7 @@ import { Button } from '@/src/components/ui/Button';
 import { AppIcon } from '@/src/components/ui/AppIcon';
 import { SegmentedControl } from '@/src/components/ui/SegmentedControl';
 import { StatGrid, StatTile } from '@/src/components/ui/StatTiles';
+import { SkeletonBar, useSkeletonPulse } from '@/src/components/ui/SubscriptionSkeleton';
 import { formatDate as formatDateUtil } from '@/src/constants/dateFormats';
 import { getServiceDomain } from '@/src/constants/services';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
@@ -51,6 +53,7 @@ import {
 import { newPriceChargeDates } from '@/src/features/subscriptions/priceHistory';
 import { formatMoney } from '@/src/utils/formatMoney';
 import { useDayKey } from '@/src/hooks/useDayKey';
+import { useProgressiveRender } from '@/src/hooks/useProgressiveRender';
 import { useAttachments } from '@/src/features/attachments/useAttachments';
 import { t } from '@/src/i18n';
 import { shareOf } from '@/src/features/subscriptions/split';
@@ -225,9 +228,12 @@ export default function PaymentHistoryScreen() {
   // The tab lights up at once; its list follows. Each list is built the first
   // time it's shown and then kept (hidden while the other is shown), so
   // switching back doesn't rebuild every row and keeps where you'd scrolled.
+  // The first list also waits a tick, so the screen starts sliding in at once
+  // (see useProgressiveRender): the top shows straight away, rows follow.
   const shownTab = useDeferredValue(tab);
+  const ready = useProgressiveRender();
   const [built, setBuilt] = useState<ReadonlySet<Tab>>(new Set());
-  if (subscription && !built.has(shownTab)) setBuilt(new Set(built).add(shownTab));
+  if (subscription && ready && !built.has(shownTab)) setBuilt(new Set(built).add(shownTab));
 
   const headerLeft = useCallback(
     () => (
@@ -520,6 +526,12 @@ export default function PaymentHistoryScreen() {
       <Stack.Screen options={{ title: t('history.title'), headerLeft }} />
 
       <View style={[styles.container, { backgroundColor: colors.background }]}>
+        {built.size === 0 && (
+          <View style={{ paddingTop: SPACING.xl }}>
+            <View style={[styles.header, styles.item]}>{top}</View>
+            <PaymentRowsPlaceholder />
+          </View>
+        )}
         {(['past', 'upcoming'] as const)
           .filter((which) => built.has(which))
           .map((which) => {
@@ -576,10 +588,44 @@ export default function PaymentHistoryScreen() {
   );
 }
 
+/** Shaped like a few payment rows, while the list is on its way. */
+function PaymentRowsPlaceholder() {
+  const { colors } = useTheme();
+  const pulse = useSkeletonPulse();
+  return (
+    <Animated.View
+      style={[styles.item, styles.placeholderRows, pulse]}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading')}
+      testID="paymentHistoryLoading"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <View
+          key={i}
+          style={[styles.paymentRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+        >
+          <View style={styles.placeholderLeft}>
+            <SkeletonBar width={24} height={24} round />
+            <View style={styles.placeholderText}>
+              <SkeletonBar width="60%" height={14} />
+              <SkeletonBar width="40%" height={12} />
+            </View>
+          </View>
+          <SkeletonBar width={56} height={16} />
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  placeholderRows: { gap: SPACING.sm },
+  placeholderLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  placeholderText: { flex: 1, gap: SPACING.sm },
   receipts: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   // Horizontal padding sits on each item, so pinned year headings line up.
   item: {

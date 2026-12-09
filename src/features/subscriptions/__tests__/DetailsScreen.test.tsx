@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import React from 'react';
@@ -58,9 +58,26 @@ const google = (o: Partial<Subscription> = {}) =>
     ...o,
   });
 
-it('leads with the price, the cycle and the next payment', async () => {
+/** Opens the screen and lets the sections under the price card arrive (they wait a tick). */
+const show = async () => {
+  await render(<SubscriptionDetailsScreen />);
+  await act(async () => jest.advanceTimersByTime(0));
+};
+
+it('shows the price card at once and the rest a tick later', async () => {
   mockSub = google();
   await render(<SubscriptionDetailsScreen />);
+  expect(screen.getByTestId('subscriptionDetailsPrice')).toBeTruthy();
+  expect(screen.getByTestId('detailsLoading')).toBeTruthy();
+  expect(screen.queryByTestId('detailsTileSpent')).toBeNull();
+  await act(async () => jest.advanceTimersByTime(0));
+  expect(screen.queryByTestId('detailsLoading')).toBeNull();
+  expect(screen.getByTestId('detailsTileSpent')).toBeTruthy();
+});
+
+it('leads with the price, the cycle and the next payment', async () => {
+  mockSub = google();
+  await show();
   expect(screen.getByTestId('subscriptionDetailsPrice')).toHaveTextContent('$2.99');
   expect(screen.getByText('Monthly')).toBeTruthy();
   expect(screen.getByTestId('subscriptionDetailsNext')).toHaveTextContent(
@@ -70,7 +87,7 @@ it('leads with the price, the cycle and the next payment', async () => {
 
 it('shows figures as tiles, the label never beside its value', async () => {
   mockSub = google();
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   const tile = screen.getByTestId('detailsTileSubscribed');
   expect(tile.props.accessibilityLabel).toBe('Subscribed: 10 months');
   expect(within(tile).getByText('10 months')).toBeTruthy();
@@ -84,7 +101,7 @@ it('shows figures as tiles, the label never beside its value', async () => {
 
 it('shows your share of a split cost in the hero and the details', async () => {
   mockSub = google({ amount: 8, split: { people: 4, myPercent: null } });
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(screen.getByTestId('subscriptionDetailsPrice')).toHaveTextContent('$2.00');
   expect(screen.getByText('Your share of $8.00 · split 4 ways')).toBeTruthy();
   expect(screen.getByLabelText('Shared by 4: $2.00 (25%)')).toBeTruthy();
@@ -93,7 +110,7 @@ it('shows your share of a split cost in the hero and the details', async () => {
 it('offers Undo while a cancelled subscription still has access', async () => {
   // Cancelling ends access the day before the next charge.
   mockSub = google({ cancelledAt: localDate(2026, 12, 1), endDate: localDate(2026, 12, 10) });
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(screen.getByTestId('subscriptionDetailsCancelBanner')).toBeTruthy();
   expect(screen.getByTestId('detailsUndoCancel')).toBeTruthy();
   expect(screen.queryByTestId('detailsCancel')).toBeNull();
@@ -102,7 +119,7 @@ it('offers Undo while a cancelled subscription still has access', async () => {
 
 it('offers Resubscribe once it has ended, and counts what cancelling saved', async () => {
   mockSub = google({ cancelledAt: localDate(2026, 9, 1), endDate: localDate(2026, 9, 10) });
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(screen.getByTestId('detailsResubscribe')).toBeTruthy();
   // Sep 11, Oct 11 and Nov 11 would have been charged.
   expect(screen.getByTestId('detailsTileSaved').props.accessibilityLabel).toBe(
@@ -117,7 +134,7 @@ it('names the first charge during a free trial', async () => {
     startDate: localDate(2026, 12, 15),
     billingDay: 15,
   });
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(screen.getByTestId('subscriptionDetailsTrialBanner')).toBeTruthy();
   expect(screen.getByTestId('subscriptionDetailsNext')).toHaveTextContent(
     /^First charge .* · in 9 days$/
@@ -128,7 +145,7 @@ it('names the first charge during a free trial', async () => {
 it('puts Edit and Delete in the header, and the cancel action under the price', async () => {
   mockSub = google();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   await fireEvent.press(screen.getByLabelText('Edit Subscription'));
   expect(router.push).toHaveBeenCalledWith(
     expect.objectContaining({ pathname: '/subscription-editor' })
@@ -142,7 +159,7 @@ it('puts Edit and Delete in the header, and the cancel action under the price', 
 
 it('points to the cancel button at the top, by the name it shows', async () => {
   mockSub = google();
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(
     screen.getByText('After cancelling, tap “I cancelled this subscription” at the top.')
   ).toBeTruthy();
@@ -153,7 +170,7 @@ it('points to the cancel button at the top, by the name it shows', async () => {
     startDate: localDate(2026, 12, 15),
     billingDay: 15,
   });
-  await render(<SubscriptionDetailsScreen />);
+  await show();
   expect(
     screen.getByText('After cancelling, tap “I cancelled this trial” at the top.')
   ).toBeTruthy();

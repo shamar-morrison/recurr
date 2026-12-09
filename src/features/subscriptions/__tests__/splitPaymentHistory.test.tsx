@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import PaymentHistoryScreen from '@/app/(tabs)/(home,calendar,insights)/payment-history';
@@ -51,8 +51,14 @@ jest.mock('@/src/features/attachments/useAttachments', () => ({
 beforeEach(() => jest.useFakeTimers({ now: localDate(2026, 6, 15, 10) }));
 afterEach(() => jest.useRealTimers());
 
-it('shows your share of each charge with the full bill underneath', async () => {
+/** Opens the screen and lets the list arrive (it waits a tick after the slide starts). */
+const show = async () => {
   await render(<PaymentHistoryScreen />);
+  await act(async () => jest.advanceTimersByTime(0));
+};
+
+it('shows your share of each charge with the full bill underneath', async () => {
+  await show();
   // A logged payment: 30% of the $30 actually paid.
   expect(screen.getByText('$9.00')).toBeTruthy();
   expect(screen.getByText('Full bill $30.00')).toBeTruthy();
