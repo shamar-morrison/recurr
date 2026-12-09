@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import React from 'react';
 
-import SpendingHistoryScreen from '@/app/(tabs)/(home,calendar)/spending-history';
+import SpendingHistoryScreen from '@/app/(tabs)/(home,calendar,insights)/spending-history';
 import type { Subscription } from '@/src/features/subscriptions/types';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 

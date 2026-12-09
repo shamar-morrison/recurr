@@ -27,6 +27,10 @@ const CalendarHeader = createTabHeader(
   () => t('calendar.headerTitle'),
   () => t('calendar.headerSubtitle')
 );
+const InsightsHeader = createTabHeader(
+  () => t('insights.title'),
+  () => t('insights.subtitle')
+);
 
 /**
  * Factory to create a simple header component with a configurable default title.
@@ -48,19 +52,29 @@ const HistoryHeader = createSimpleHeader(() => t('history.title'));
 const SpendingHistoryHeader = createSimpleHeader(() => t('spendingHistory.title'));
 
 /**
- * The Subscriptions and Calendar tabs share this stack and the screens in this
- * folder, so a subscription opened from the Calendar stays in the Calendar
- * tab. Each tab starts on its own screen: (home)/subscriptions and
- * (calendar)/calendar. Inside the stack, push paths without a group
- * ('/subscription-details'): Expo Router keeps the current tab.
+ * The Subscriptions, Calendar and Insights tabs share this stack and the
+ * screens in this folder, so a subscription opened from the Calendar or
+ * Insights stays in that tab. Each tab starts on its own screen:
+ * (home)/subscriptions, (calendar)/calendar and (insights)/insights. Inside
+ * the stack, push paths without a group ('/subscription-details'): Expo
+ * Router keeps the current tab.
  */
 export const unstable_settings = {
   anchor: 'subscriptions',
   calendar: { anchor: 'calendar' },
+  insights: { anchor: 'insights' },
 };
+
+const FIRST_SCREENS: Record<string, { name: string; header: typeof HomeHeader }> = {
+  '(calendar)': { name: 'calendar', header: CalendarHeader },
+  '(insights)': { name: 'insights', header: InsightsHeader },
+};
+const HOME_FIRST = { name: 'subscriptions', header: HomeHeader };
 
 export default function TabStackLayout({ segment }: { segment: string }) {
   const { colors } = useTheme();
+  const first = FIRST_SCREENS[segment] ?? HOME_FIRST;
+  const FirstHeader = first.header;
 
   return (
     <Stack
@@ -71,21 +85,12 @@ export default function TabStackLayout({ segment }: { segment: string }) {
         },
       }}
     >
-      {segment === '(calendar)' ? (
-        <Stack.Screen
-          name="calendar"
-          options={{
-            header: (props) => <CalendarHeader {...props} />,
-          }}
-        />
-      ) : (
-        <Stack.Screen
-          name="subscriptions"
-          options={{
-            header: (props) => <HomeHeader {...props} />,
-          }}
-        />
-      )}
+      <Stack.Screen
+        name={first.name}
+        options={{
+          header: (props) => <FirstHeader {...props} />,
+        }}
+      />
       <Stack.Screen
         name="subscription-details"
         options={{

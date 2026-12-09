@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
@@ -131,19 +130,11 @@ export default function InsightsScreen() {
   ]);
 
   return (
-    <SafeAreaView
+    // The title is the stack's header, as on the other tabs.
+    <View
       style={[styles.container, { backgroundColor: colors.background }]}
-      edges={['top']}
       testID="insightsScreen"
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>{t('insights.title')}</Text>
-        <Text style={[styles.headerSubtitle, { color: colors.secondaryText }]}>
-          {t('insights.subtitle')}
-        </Text>
-      </View>
-
       <ScrollView contentContainerStyle={styles.content} testID="insightsScroll">
         <SpendingSummaryCard
           summary={summary}
@@ -169,7 +160,7 @@ export default function InsightsScreen() {
           ]}
           onPress={() => {
             if (isPremium) {
-              router.push('/(tabs)/(home)/spending-history');
+              router.push('/spending-history');
             } else {
               router.push('/paywall');
             }
@@ -202,29 +193,13 @@ export default function InsightsScreen() {
 
         <View style={styles.footerSpace} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  header: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.md,
-  },
-  headerTitle: {
-    fontSize: FONT_SIZE.xxl,
-    fontFamily: FONT_FAMILY.bold,
-    letterSpacing: -0.4,
-  },
-  headerSubtitle: {
-    fontSize: FONT_SIZE.md,
-    fontFamily: FONT_FAMILY.medium,
-    marginTop: 2,
   },
   content: {
     padding: SPACING.lg,

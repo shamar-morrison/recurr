@@ -4,7 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import React from 'react';
 import { Text } from 'react-native';
 
-import * as TabStack from '@/app/(tabs)/(home,calendar)/_layout';
+import * as TabStack from '@/app/(tabs)/(home,calendar,insights)/_layout';
 
 // jest.setup stubs the router for screen tests; this one needs the real one.
 jest.unmock('expo-router');
@@ -28,19 +28,21 @@ const render = async (initialUrl: string) =>
         <Tabs>
           <Tabs.Screen name="(home)" />
           <Tabs.Screen name="(calendar)" />
+          <Tabs.Screen name="(insights)" />
         </Tabs>
       ),
       // Typed for screens without props; the router passes `segment`.
-      '(tabs)/(home,calendar)/_layout': {
+      '(tabs)/(home,calendar,insights)/_layout': {
         ...TabStack,
         default: TabStack.default as unknown as () => React.JSX.Element,
       },
-      '(tabs)/(home,calendar)/subscription-details': Page,
-      '(tabs)/(home,calendar)/subscription-editor': Page,
-      '(tabs)/(home,calendar)/payment-history': Page,
-      '(tabs)/(home,calendar)/spending-history': Page,
+      '(tabs)/(home,calendar,insights)/subscription-details': Page,
+      '(tabs)/(home,calendar,insights)/subscription-editor': Page,
+      '(tabs)/(home,calendar,insights)/payment-history': Page,
+      '(tabs)/(home,calendar,insights)/spending-history': Page,
       '(tabs)/(home)/subscriptions': Page,
       '(tabs)/(calendar)/calendar': Page,
+      '(tabs)/(insights)/insights': Page,
     },
     { initialUrl }
   );
@@ -70,4 +72,29 @@ it('starts each tab on its own screen, under its subscription screens', async ()
   // Back from a deep link lands on the tab's first screen.
   await act(() => router.back());
   expect(at()).toHaveTextContent('(tabs)/(calendar)/calendar');
+});
+
+it('opens the spending history and subscriptions from Insights inside the Insights tab', async () => {
+  await render('/(tabs)/(insights)/insights');
+  expect(at()).toHaveTextContent('(tabs)/(insights)/insights');
+  await act(() => router.push('/spending-history'));
+  expect(at()).toHaveTextContent('(tabs)/(insights)/spending-history');
+  await act(() => router.back());
+  expect(at()).toHaveTextContent('(tabs)/(insights)/insights');
+  await act(() => router.push('/subscription-details'));
+  expect(at()).toHaveTextContent('(tabs)/(insights)/subscription-details');
+  await act(() => router.push('/payment-history'));
+  expect(at()).toHaveTextContent('(tabs)/(insights)/payment-history');
+  await act(() => router.back());
+  await act(() => router.back());
+  expect(at()).toHaveTextContent('(tabs)/(insights)/insights');
+});
+
+it('leaves the Subscriptions tab as it was when Insights opens the history', async () => {
+  await render('/(tabs)/(home)/subscriptions');
+  await act(() => router.navigate('/(tabs)/(insights)/insights'));
+  await act(() => router.push('/spending-history'));
+  expect(at()).toHaveTextContent('(tabs)/(insights)/spending-history');
+  await act(() => router.navigate('/(tabs)/(home)/subscriptions'));
+  expect(at()).toHaveTextContent('(tabs)/(home)/subscriptions');
 });

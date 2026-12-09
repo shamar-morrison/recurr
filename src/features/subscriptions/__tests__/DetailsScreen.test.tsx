@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import React from 'react';
 
-import SubscriptionDetailsScreen from '@/app/(tabs)/(home,calendar)/subscription-details';
+import SubscriptionDetailsScreen from '@/app/(tabs)/(home,calendar,insights)/subscription-details';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 import type { Subscription } from '../types';
 

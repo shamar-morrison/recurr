@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { router } from 'expo-router';
 import React from 'react';
 
-import InsightsScreen from '@/app/(tabs)/insights';
+import InsightsScreen from '@/app/(tabs)/(insights)/insights';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
 
 jest.mock('expo-router', () => {
@@ -20,10 +20,11 @@ jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
 });
+const mockPlan = { isPremium: false };
 jest.mock('@/src/features/auth/AuthProvider', () => {
   const { NO_BUDGETS } = jest.requireActual('@/src/features/budgets/budgets');
-  const auth = { isPremium: false, settings: { currency: 'USD', budgets: NO_BUDGETS } };
-  return { useAuth: () => auth };
+  const settings = { currency: 'USD', budgets: NO_BUDGETS };
+  return { useAuth: () => ({ isPremium: mockPlan.isPremium, settings }) };
 });
 const mockCategories = { customCategories: [] as { id: string; name: string; color: string }[] };
 jest.mock('@/src/features/subscriptions/hooks', () => ({
@@ -35,7 +36,11 @@ jest.mock('@/src/features/subscriptions/subscriptionsHooks', () => {
   return { ...actual, useSubscriptionsQuery: () => mockQuery };
 });
 
-beforeEach(() => jest.useFakeTimers({ now: localDate(2026, 7, 15, 10) }));
+beforeEach(() => {
+  jest.useFakeTimers({ now: localDate(2026, 7, 15, 10) });
+  mockPlan.isPremium = false;
+  (router.push as jest.Mock).mockClear();
+});
 afterEach(() => jest.useRealTimers());
 
 it('counts a subscription added this month in full, not as a 12-month average', async () => {
@@ -101,7 +106,7 @@ describe('highlights', () => {
     expect(toConfirm).toHaveTextContent('1 charge to confirmFrom the last 30 days');
     await fireEvent.press(toConfirm);
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/(home)/payment-history',
+      pathname: '/payment-history',
       params: { id: 'a', filter: 'toConfirm' },
     });
   });
@@ -180,7 +185,7 @@ describe('by category', () => {
     );
     await fireEvent.press(screen.getByTestId('insightsCategorySub_Netflix'));
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/(home)/subscription-details',
+      pathname: '/subscription-details',
       params: { id: 'Netflix' },
     });
     await fireEvent.press(row);
@@ -193,5 +198,21 @@ describe('by category', () => {
     await render(<InsightsScreen />);
     expect(screen.getByTestId('insightsCategory_Streaming')).toBeTruthy();
     expect(screen.queryByTestId('insightsCategory_Gaming')).toBeNull();
+  });
+});
+
+describe('the detailed report', () => {
+  it('opens the spending history in the Insights tab with Premium', async () => {
+    mockPlan.isPremium = true;
+    await render(<InsightsScreen />);
+    await fireEvent.press(screen.getByTestId('viewDetailedReportButton'));
+    // No tab group in the path: the shared stack keeps it in Insights.
+    expect(router.push).toHaveBeenCalledWith('/spending-history');
+  });
+
+  it('offers Premium without it', async () => {
+    await render(<InsightsScreen />);
+    await fireEvent.press(screen.getByTestId('viewDetailedReportButton'));
+    expect(router.push).toHaveBeenCalledWith('/paywall');
   });
 });

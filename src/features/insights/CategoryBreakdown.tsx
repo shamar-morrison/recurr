@@ -127,7 +127,7 @@ export function CategoryBreakdown({ rows, currency }: { rows: CategoryRow[]; cur
                         key={sub.id}
                         onPress={() =>
                           router.push({
-                            pathname: '/(tabs)/(home)/subscription-details',
+                            pathname: '/subscription-details',
                             params: { id: sub.id },
                           })
                         }

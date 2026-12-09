@@ -33,7 +33,7 @@ const LOOK: Record<Highlight['kind'], { icon: IconType; color: string; backgroun
 };
 
 const details = (id: string) => () =>
-  router.push({ pathname: '/(tabs)/(home)/subscription-details', params: { id } });
+  router.push({ pathname: '/subscription-details', params: { id } });
 
 /**
  * A row's words: a short title, a detail line under it, and the figure on the
@@ -82,7 +82,7 @@ function describe(h: Highlight, currency: string): Row {
         detail: t('insights.fromLast30Days'),
         onPress: () =>
           router.push({
-            pathname: '/(tabs)/(home)/payment-history',
+            pathname: '/payment-history',
             params: { id: h.subscriptionId, filter: 'toConfirm' },
           }),
       };

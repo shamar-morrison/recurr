@@ -78,7 +78,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="insights"
+        name="(insights)"
         options={{
           title: t('insights.tab'),
           tabBarIcon: ({ color, size }) => (
