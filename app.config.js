@@ -83,6 +83,7 @@ module.exports = {
         },
       ],
       ['expo-local-authentication', { faceIDPermission: 'Recurr uses Face ID to unlock the app.' }],
+      './plugins/withUntranslatedRuntimeVersion',
     ],
     experiments: {
       typedRoutes: true,
