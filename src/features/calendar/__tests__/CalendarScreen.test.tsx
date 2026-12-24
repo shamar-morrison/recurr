@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import CalendarScreen from '@/app/(tabs)/(calendar)/calendar';
 import { localDate, makeSubscription } from '@/src/test-utils/makeSubscription';
@@ -27,7 +28,14 @@ jest.mock('expo-router', () => ({
 }));
 const pressCalendarTab = () => act(() => mockTab.listeners.forEach((listener) => listener()));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ firstWeekday: 2 }] }));
-jest.mock('@/src/components/ServiceLogo', () => ({ ServiceLogo: () => null }));
+jest.mock('@/src/components/ServiceLogo', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    ServiceLogo: ({ serviceName, style }: { serviceName: string; style?: object }) => (
+      <View testID={`logo_${serviceName}`} style={style} />
+    ),
+  };
+});
 jest.mock('@/src/context/ThemeContext', () => {
   const { LightColors } = jest.requireActual('@/constants/colors');
   return { useTheme: () => ({ colors: LightColors }) };
@@ -89,6 +97,52 @@ it('describes days with charges for screen readers', async () => {
   expect(screen.getByTestId('calendarDay_2026-06-15').props.accessibilityLabel).toBe(
     'June 15, today, 1 charge, $15.00'
   );
+});
+
+describe('the logos under a day', () => {
+  const day = (key: string) => within(screen.getByTestId(`calendarDay_${key}`));
+  const dueOn15th = (...names: string[]) =>
+    names.map((serviceName, i) =>
+      makeSubscription({
+        id: serviceName,
+        serviceName,
+        amount: 50 - i,
+        startDate: localDate(2026, 1, 15),
+      })
+    );
+  const logos = (key: string) =>
+    day(key)
+      .queryAllByTestId(/^logo_/)
+      .map((logo) => logo.props.testID);
+
+  it('are the subscriptions due then, and none on other days', async () => {
+    await render(<CalendarScreen />);
+    expect(logos('2026-06-15')).toEqual(['logo_Netflix']);
+    expect(logos('2026-06-03')).toEqual(['logo_Spotify']);
+    expect(logos('2026-06-04')).toEqual([]);
+  });
+
+  it('are faded for a skipped charge', async () => {
+    await render(<CalendarScreen />);
+    const opacity = (key: string, name: string) =>
+      StyleSheet.flatten(day(key).getByTestId(`logo_${name}`).props.style).opacity;
+    expect(opacity('2026-06-03', 'Spotify')).toBeLessThan(1);
+    expect(opacity('2026-06-15', 'Netflix')).toBe(1);
+  });
+
+  it('all show for three charges, dearest first', async () => {
+    mockQuery = { data: dueOn15th('Netflix', 'Hulu', 'Max'), isLoading: false };
+    await render(<CalendarScreen />);
+    expect(logos('2026-06-15')).toEqual(['logo_Netflix', 'logo_Hulu', 'logo_Max']);
+    expect(day('2026-06-15').queryByText(/^\+/)).toBeNull();
+  });
+
+  it('are two and how many more for four or more', async () => {
+    mockQuery = { data: dueOn15th('Netflix', 'Hulu', 'Max', 'Spotify'), isLoading: false };
+    await render(<CalendarScreen />);
+    expect(logos('2026-06-15')).toEqual(['logo_Netflix', 'logo_Hulu']);
+    expect(day('2026-06-15').getByText('+2')).toBeTruthy();
+  });
 });
 
 it('moves between months and back to today', async () => {

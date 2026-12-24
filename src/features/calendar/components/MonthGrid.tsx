@@ -4,16 +4,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/theme';
 import { useTheme } from '@/src/context/ThemeContext';
 import { paymentDay } from '@/src/features/subscriptions/paymentDecisions';
-import type { ChargeStatus } from '@/src/features/subscriptions/subscriptionsUtils';
 import type { CalendarCharge } from '../calendarData';
 import { monthGrid, weekdayOrder } from '../calendarData';
+import { DAY_LOGOS_HEIGHT, DayLogos } from './DayLogos';
 import { appLocale, t } from '@/src/i18n';
 
 /** Short weekday name, 0 = Sunday (Jan 4, 2026 was a Sunday). */
 const weekdayName = (day: number) =>
   new Date(2026, 0, 4 + day).toLocaleDateString(appLocale(), { weekday: 'short' });
-
-const MAX_DOTS = 3;
 
 type Props = {
   year: number;
@@ -39,12 +37,6 @@ export const MonthGrid = memo(function MonthGrid({
 }: Props) {
   const { colors } = useTheme();
   const cells = monthGrid(year, month, firstWeekday);
-  const dotColor = (status: ChargeStatus) =>
-    status === 'paid'
-      ? colors.positive
-      : status === 'skipped' || status === 'estimated'
-        ? colors.secondaryText
-        : colors.tint;
 
   return (
     <View testID="calendarGrid">
@@ -98,30 +90,12 @@ export const MonthGrid = memo(function MonthGrid({
                 >
                   {date.getDate()}
                 </Text>
-                <View style={styles.dots}>
-                  {charges.slice(0, MAX_DOTS).map((c, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.dot,
-                        c.status === 'skipped'
-                          ? {
-                              borderWidth: 1,
-                              borderColor: isSelected ? colors.onPrimary : dotColor(c.status),
-                            }
-                          : { backgroundColor: isSelected ? colors.onPrimary : dotColor(c.status) },
-                      ]}
+                <View style={styles.logos}>
+                  {charges.length > 0 && (
+                    <DayLogos
+                      charges={charges}
+                      background={isSelected ? colors.primary : colors.card}
                     />
-                  ))}
-                  {charges.length > MAX_DOTS && (
-                    <Text
-                      style={[
-                        styles.more,
-                        { color: isSelected ? colors.onPrimary : colors.secondaryText },
-                      ]}
-                    >
-                      +{charges.length - MAX_DOTS}
-                    </Text>
                   )}
                 </View>
               </Pressable>
@@ -144,16 +118,15 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
-    aspectRatio: 1,
+    // A little taller than wide: room for the number above the logos.
+    aspectRatio: 0.9,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
     borderRadius: BORDER_RADIUS.control,
     margin: 1,
   },
   dayNumber: { fontSize: FONT_SIZE.md, fontFamily: FONT_FAMILY.semiBold },
   outside: { opacity: 0.3 },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 8 },
-  dot: { width: 5, height: 5, borderRadius: BORDER_RADIUS.round },
-  more: { fontSize: 8, fontFamily: FONT_FAMILY.bold },
+  logos: { height: DAY_LOGOS_HEIGHT },
 });

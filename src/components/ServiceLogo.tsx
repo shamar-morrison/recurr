@@ -17,6 +17,8 @@ type ServiceLogoProps = {
   borderRadius?: number;
   /** The letter tile's color: else a custom service's own color, else the theme's. */
   fallbackBackgroundColor?: string;
+  /** No padding: the logo reaches the edges, so a square one is cropped to a round tile. */
+  fill?: boolean;
   /** Additional container style */
   style?: ViewStyle;
 };
@@ -33,6 +35,7 @@ export function ServiceLogo({
   size = 52,
   borderRadius = BORDER_RADIUS.control,
   fallbackBackgroundColor,
+  fill = false,
   style,
 }: ServiceLogoProps) {
   const { colors, isDark } = useTheme();
@@ -57,7 +60,8 @@ export function ServiceLogo({
   };
 
   // Calculate proportional font size for initials
-  const fontSize = Math.round(size * 0.35);
+  // (never too small to read, on the calendar's tiny logos)
+  const fontSize = Math.max(9, Math.round(size * 0.35));
   const initial = (serviceName[0] ?? '?').toUpperCase();
 
   if (logoUrl && failedUrl !== logoUrl) {
@@ -66,7 +70,7 @@ export function ServiceLogo({
         style={[
           styles.container,
           containerStyle,
-          { backgroundColor: bgColor, padding: Math.round(size * 0.12) },
+          { backgroundColor: bgColor, padding: fill ? 0 : Math.round(size * 0.12) },
         ]}
         testID="serviceLogo"
       >

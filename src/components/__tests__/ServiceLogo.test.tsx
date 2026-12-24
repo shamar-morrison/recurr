@@ -64,6 +64,14 @@ it('keeps the plain tile for a service without a color', async () => {
   expect(StyleSheet.flatten(letter.props.style).color).toBe(LightColors.text);
 });
 
+it('pads the logo, unless it fills its tile', async () => {
+  const padding = () => StyleSheet.flatten(screen.getByTestId('serviceLogo').props.style).padding;
+  await render(<ServiceLogo serviceName="Spotify" domain="spotify.com" />);
+  expect(padding()).toBeGreaterThan(0);
+  await render(<ServiceLogo serviceName="Spotify" domain="spotify.com" fill />);
+  expect(padding()).toBe(0);
+});
+
 it('draws a logo with a wide empty margin larger, to match the rest', async () => {
   await render(<ServiceLogo serviceName="Netflix" domain="netflix.com" />);
   expect(StyleSheet.flatten(screen.getByTestId('serviceLogoImage').props.style).transform).toEqual([
