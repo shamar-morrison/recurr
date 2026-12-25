@@ -66,7 +66,7 @@ module.exports = {
         'expo-localization',
         {
           // Lets Android 13+ users pick Recurr's language in system settings.
-          supportedLocales: ['en', 'es'],
+          supportedLocales: ['en', 'es', 'pt', 'fr', 'de'],
           // No right-to-left language yet: don't mirror the layout.
           supportsRTL: false,
           // The plugin's default, lost once options are passed: a language

@@ -1,0 +1,41 @@
+import type { Strings } from '../types';
+import type en from '../en/home';
+
+const home: Strings<typeof en> = {
+  title: 'Assinaturas',
+  headerTitle: 'Minhas assinaturas',
+  headerSubtitle: 'Gerencie seus pagamentos recorrentes',
+  subscription: 'Assinatura',
+  addSubscription: 'Adicionar assinatura',
+  addSubscriptionButton: 'Adicionar assinatura',
+  paused: 'Pausada',
+  today: 'Hoje',
+  tomorrow: 'Amanhã',
+  inDays_one: 'em {{count}} dia',
+  inDays_other: 'em {{count}} dias',
+  ended: 'Encerrada',
+  endedSection: 'Encerradas ({{count}})',
+  until: 'Até {{date}}',
+  budgetLabel: 'Custo mensal e orçamento',
+  setBudget: 'Defina um orçamento mensal →',
+  dismissBudgetHint: 'Dispensar a dica de orçamento',
+  checkingLimit: 'Verificando o limite…',
+  freeTier: 'Plano grátis: {{used}}/{{limit}} assinaturas',
+  unlock: 'Desbloquear',
+  search: 'Buscar',
+  sortDate: 'Próxima cobrança',
+  sortCostDesc: 'Maior custo',
+  sortCostAsc: 'Menor custo',
+  sortName: 'Nome (A-Z)',
+  filter: 'Filtrar',
+  all: 'Todas',
+  loading: 'Carregando assinaturas…',
+  loadError: 'Não foi possível carregar as assinaturas',
+  loadErrorHint:
+    'Puxe para baixo para atualizar. Se continuar acontecendo, saia da conta e entre de novo.',
+  emptyTitle: 'Adicione sua primeira assinatura',
+  emptyHint: 'Comece pelas 3 principais. Vamos estimar seu gasto mensal automaticamente.',
+  noMatches: 'Nenhum resultado',
+  noMatchesHint: 'Tente mudar a busca ou os filtros.',
+};
+export default home;

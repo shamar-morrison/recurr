@@ -1,7 +1,8 @@
 import * as Localization from 'expo-localization';
 
 import { digestSummary } from '@/src/features/digest/digestLabels';
-import { syncLocale, t } from '@/src/i18n';
+import { appLanguage, syncLocale, t } from '@/src/i18n';
+import { LANGUAGES } from '@/src/i18n/locale';
 
 /** Labels shown on a Settings row beside an icon and a chevron, value or switch. */
 const ROW_LABELS = [
@@ -31,11 +32,12 @@ afterEach(async () => {
   await syncLocale(); // back to English
 });
 
-it.each(['en', 'es'])('keeps Settings row labels short enough for one line (%s)', async (lang) => {
+it.each(LANGUAGES)('keeps Settings row labels short enough for one line (%s)', async (lang) => {
   (Localization.getLocales as jest.Mock).mockReturnValueOnce([
-    { languageTag: lang === 'es' ? 'es-MX' : 'en-US', languageCode: lang },
+    { languageTag: lang, languageCode: lang },
   ]);
   await syncLocale();
+  expect(appLanguage()).toBe(lang);
   const tooLong = ROW_LABELS.map((key) => t(`settings.${key}`)).filter(
     (label) => label.length > 22
   );

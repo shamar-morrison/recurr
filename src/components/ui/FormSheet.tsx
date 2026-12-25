@@ -92,7 +92,13 @@ export function FormSheet({
           >
             <AppIcon icon={Cancel01Icon} color={colors.text} size={20} />
           </Pressable>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+            // As in StackHeader: longer translations shrink a little before cutting off.
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
             {title}
           </Text>
           <Pressable

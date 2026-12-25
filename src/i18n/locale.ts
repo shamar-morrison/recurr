@@ -1,7 +1,7 @@
 import * as Localization from 'expo-localization';
 
 /** Languages the app is translated into. English is the fallback. */
-export const LANGUAGES = ['en', 'es'] as const;
+export const LANGUAGES = ['en', 'es', 'pt', 'fr', 'de'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 type DeviceLocale = { languageTag?: string | null; languageCode?: string | null };

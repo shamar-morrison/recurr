@@ -1,0 +1,53 @@
+import type { Strings } from '../types';
+import type en from '../en/premium';
+
+const premium: Strings<typeof en> = {
+  unlimitedTitle: 'Assinaturas ilimitadas',
+  unlimitedShort: 'Assinaturas ilimitadas',
+  unlimitedBody:
+    'Acompanhe todas as suas assinaturas sem limites. No plano grátis, só dá para acompanhar {{limit}}.',
+  exportTitle: 'Exporte seus dados',
+  exportShort: 'Exportar para CSV e Markdown',
+  exportBody:
+    'Exporte para CSV ou Markdown quando quiser. Mantenha seus dados portáteis e com backup.',
+  calendarTitle: 'Exportar para o calendário',
+  calendarShort: 'Cobranças no seu calendário',
+  calendarBody: 'Adicione suas próximas cobranças ao calendário da Apple, do Google ou do Outlook.',
+  remindersTitle: 'Lembretes ilimitados',
+  remindersShort: 'Lembretes ilimitados',
+  remindersBody: 'Nunca perca um pagamento. Defina quantos lembretes precisar.',
+  reportsTitle: 'Relatórios detalhados',
+  reportsShort: 'Relatórios e análises detalhados',
+  reportsBody: 'Veja gráficos, tendências e análises para entender seus hábitos de gasto.',
+  budgetsTitle: 'Orçamentos por categoria',
+  budgetsShort: 'Orçamentos por categoria',
+  budgetsBody:
+    'Defina um orçamento mensal para cada categoria e receba um aviso antes de passar do limite.',
+  filesTitle: 'Recibos e arquivos',
+  filesShort: 'Recibos e arquivos',
+  filesBody: 'Guarde recibos, faturas e confirmações junto com cada assinatura e cobrança.',
+  signInRequired: 'É preciso entrar na conta',
+  signInToUnlock: 'Entre na sua conta para desbloquear os recursos Premium.',
+  signInToRestore: 'Entre na sua conta para restaurar compras.',
+  configFailed: 'Não foi possível carregar a configuração.',
+  checkConnection: 'Verifique sua conexão com a internet e tente de novo.',
+  youArePremium: 'Você é Premium!',
+  enjoy: 'Aproveite o acesso ilimitado a todos os recursos',
+  goPremium: 'Seja Premium',
+  tagline: 'Aproveite ao máximo o controle das suas assinaturas',
+  unlockFor: 'Desbloquear o Premium • {{price}}',
+  restore: 'Restaurar compra',
+  signInFirst: 'Entre na sua conta para desbloquear o Premium',
+  thanks: 'Agradecemos a compra. Aproveite o acesso ilimitado a todos os recursos!',
+  unlocked: 'O que foi desbloqueado:',
+  goHome: 'Ir para o início',
+  lifetime: 'ACESSO VITALÍCIO',
+  oneTime: 'Pagamento único • Sem assinatura',
+  whatYouGet: 'O que você recebe',
+  free: 'GRÁTIS',
+  upTo_one: 'Até {{count}} assinatura',
+  upTo_other: 'Até {{count}} assinaturas',
+  pro: 'PRO',
+  unlimitedAll: 'Ilimitado + todos os recursos',
+};
+export default premium;

@@ -2,16 +2,26 @@ import 'intl-pluralrules';
 
 import { createInstance } from 'i18next';
 
-import { appLanguage, refreshLocale } from './locale';
-import en from './locales/en';
+import { appLanguage, type Language, refreshLocale } from './locale';
+import de from './locales/de';
+import en, { type Translation } from './locales/en';
 import es from './locales/es';
+import fr from './locales/fr';
+import pt from './locales/pt';
+import type { Strings } from './locales/types';
 
 export { appLanguage, appLocale } from './locale';
 
 const i18n = createInstance();
 
 i18n.init({
-  resources: { en: { translation: en }, es: { translation: es } },
+  resources: {
+    en: { translation: en },
+    es: { translation: es },
+    pt: { translation: pt },
+    fr: { translation: fr },
+    de: { translation: de },
+  } satisfies Record<Language, { translation: Strings<Translation> }>,
   lng: appLanguage(),
   fallbackLng: 'en',
   interpolation: { escapeValue: false },

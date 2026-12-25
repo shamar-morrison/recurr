@@ -7,12 +7,17 @@ import { BORDER_RADIUS, FONT_FAMILY, FONT_SIZE, SPACING } from '@/src/constants/
 import { useTheme } from '@/src/context/ThemeContext';
 import { appLocale, t } from '@/src/i18n';
 
-/** "Mar" or "March 2026" in the app's language. */
+/**
+ * "Mar" or "March 2026" in the app's language. The short one sits under a
+ * narrow bar, so it goes without the full stop of "sept." or "mar.".
+ */
 export const monthLabel = (year: number, month: number, style: 'short' | 'long') =>
-  new Date(year, month, 1).toLocaleDateString(
-    appLocale(),
-    style === 'short' ? { month: 'short' } : { month: 'long', year: 'numeric' }
-  );
+  new Date(year, month, 1)
+    .toLocaleDateString(
+      appLocale(),
+      style === 'short' ? { month: 'short' } : { month: 'long', year: 'numeric' }
+    )
+    .replace(/\.$/, '');
 
 /** "Mar 10". */
 export const dayLabel = (d: Date) =>

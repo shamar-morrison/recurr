@@ -1,0 +1,53 @@
+import type { Strings } from '../types';
+import type en from '../en/premium';
+
+const premium: Strings<typeof en> = {
+  unlimitedTitle: 'Unbegrenzt viele Abos',
+  unlimitedShort: 'Unbegrenzt viele Abos',
+  unlimitedBody:
+    'Behalte alle deine Abos ohne Limit im Blick. In der Gratis-Version sind es nur {{limit}}.',
+  exportTitle: 'Daten exportieren',
+  exportShort: 'Export als CSV und Markdown',
+  exportBody:
+    'Exportiere jederzeit als CSV oder Markdown. So bleiben deine Daten übertragbar und gesichert.',
+  calendarTitle: 'Kalender-Export',
+  calendarShort: 'Abbuchungen in deinem Kalender',
+  calendarBody: 'Trage anstehende Abbuchungen in deinen Apple-, Google- oder Outlook-Kalender ein.',
+  remindersTitle: 'Unbegrenzt viele Erinnerungen',
+  remindersShort: 'Unbegrenzt viele Erinnerungen',
+  remindersBody: 'Verpasse keine Zahlung. Lege so viele Erinnerungen fest, wie du brauchst.',
+  reportsTitle: 'Ausführliche Berichte',
+  reportsShort: 'Ausführliche Berichte und Analysen',
+  reportsBody: 'Mit Diagrammen, Trends und Analysen verstehst du deine Ausgaben besser.',
+  budgetsTitle: 'Budgets pro Kategorie',
+  budgetsShort: 'Budgets pro Kategorie',
+  budgetsBody:
+    'Lege für jede Kategorie ein Monatsbudget fest und werde gewarnt, bevor du es überschreitest.',
+  filesTitle: 'Belege und Dateien',
+  filesShort: 'Belege und Dateien',
+  filesBody: 'Bewahre Belege, Rechnungen und Bestätigungen bei jedem Abo und jeder Abbuchung auf.',
+  signInRequired: 'Anmeldung erforderlich',
+  signInToUnlock: 'Bitte melde dich an, um die Premium-Funktionen freizuschalten.',
+  signInToRestore: 'Bitte melde dich an, um Käufe wiederherzustellen.',
+  configFailed: 'Die Konfiguration konnte nicht geladen werden.',
+  checkConnection: 'Bitte prüfe deine Internetverbindung und versuche es noch einmal.',
+  youArePremium: 'Du hast Premium!',
+  enjoy: 'Genieße unbegrenzten Zugriff auf alle Funktionen',
+  goPremium: 'Premium holen',
+  tagline: 'Hol das Beste aus deiner Abo-Übersicht heraus',
+  unlockFor: 'Premium freischalten • {{price}}',
+  restore: 'Kauf wiederherstellen',
+  signInFirst: 'Melde dich zuerst an, um Premium freizuschalten',
+  thanks: 'Danke für deinen Kauf. Genieße unbegrenzten Zugriff auf alle Funktionen!',
+  unlocked: 'Das ist freigeschaltet:',
+  goHome: 'Zur Startseite',
+  lifetime: 'LEBENSLANGER ZUGRIFF',
+  oneTime: 'Einmalige Zahlung • Kein Abo',
+  whatYouGet: 'Das bekommst du',
+  free: 'GRATIS',
+  upTo_one: 'Bis zu {{count}} Abo',
+  upTo_other: 'Bis zu {{count}} Abos',
+  pro: 'PRO',
+  unlimitedAll: 'Unbegrenzt + alle Funktionen',
+};
+export default premium;

@@ -1,8 +1,6 @@
 import i18n from '../index';
 import { categoryLabel, cycleLabel, paymentMethodLabel, statusLabel } from '../labels';
-import { resolveLocale } from '../locale';
-import en from '../locales/en';
-import es from '../locales/es';
+import { LANGUAGES, resolveLocale } from '../locale';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -19,24 +17,55 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
 const placeholders = (text: string) =>
   [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
 
-describe('translations', () => {
-  const english = flatten(en as Tree);
-  const spanish = flatten(es as Tree);
+const strings = (language: string) =>
+  flatten(i18n.getResourceBundle(language, 'translation') as Tree);
 
-  it('Spanish has every English string and no others', () => {
-    expect(Object.keys(spanish).sort()).toEqual(Object.keys(english).sort());
+describe.each(LANGUAGES)('translations (%s)', (language) => {
+  const english = strings('en');
+  const translated = strings(language);
+
+  it('has every English string and no others', () => {
+    expect(Object.keys(translated).sort()).toEqual(Object.keys(english).sort());
   });
 
-  it.each(Object.keys(english))('%s keeps the same placeholders', (key) => {
-    expect(placeholders(spanish[key])).toEqual(placeholders(english[key]));
+  it('keeps the same placeholders', () => {
+    const wrong = Object.keys(english).filter(
+      (key) => placeholders(translated[key]).join() !== placeholders(english[key]).join()
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  // Pieces like " · Day 3 of 14" are joined to other text as they are.
+  it('keeps spaces at the start and end', () => {
+    const ends = (text: string) => `${/^\s*/.exec(text)}|${/\s*$/.exec(text)}`;
+    expect(
+      Object.keys(english).filter((key) => ends(translated[key]) !== ends(english[key]))
+    ).toEqual([]);
   });
 
   it('has no empty strings', () => {
-    const empty = [...Object.entries(english), ...Object.entries(spanish)].filter(
-      ([, v]) => !v.trim()
-    );
-    expect(empty).toEqual([]);
+    expect(Object.keys(translated).filter((key) => !translated[key].trim())).toEqual([]);
   });
+});
+
+it.each(LANGUAGES)('tells Undo from Cancel, which share a dialog (%s)', (language) => {
+  const { 'common.undo': undo, 'common.cancel': cancel } = strings(language);
+  expect(undo).not.toBe(cancel);
+});
+
+it('keeps French punctuation on the same line as its word', () => {
+  const loose = Object.entries(strings('fr')).filter(([, text]) => /\S [?!;:%»]|« /.test(text));
+  expect(loose).toEqual([]);
+});
+
+// Android's own language setting for Recurr lists what app.config.js names.
+it('offers every language in the phone’s settings for the app', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { plugins } = require('../../../app.config.js').expo;
+  const localization = plugins.find(
+    (p: unknown) => Array.isArray(p) && p[0] === 'expo-localization'
+  );
+  expect(localization[1].supportedLocales).toEqual([...LANGUAGES]);
 });
 
 describe('resolveLocale', () => {
@@ -50,7 +79,7 @@ describe('resolveLocale', () => {
   it('uses the first language it speaks, formatted to match', () => {
     expect(
       resolveLocale([
-        { languageTag: 'fr-FR', languageCode: 'fr' },
+        { languageTag: 'it-IT', languageCode: 'it' },
         { languageTag: 'es-ES', languageCode: 'es' },
       ])
     ).toEqual({ language: 'es', tag: 'es-ES' });

@@ -1,0 +1,38 @@
+import type { Strings } from '../types';
+import type en from '../en/common';
+
+const common: Strings<typeof en> = {
+  back: 'Voltar',
+  cancel: 'Cancelar',
+  clear: 'Limpar',
+  loading: 'Carregando…',
+  close: 'Fechar',
+  colorN: 'Cor {{n}}',
+  continue: 'Continuar',
+  create: 'Criar',
+  createOne: 'Criar uma',
+  delete: 'Excluir',
+  done: 'Concluído',
+  edit: 'Editar',
+  error: 'Erro',
+  notSignedIn: 'Você não entrou na sua conta',
+  notNow: 'Agora não',
+  openSettings: 'Abrir configurações',
+  pleaseTryAgain: 'Tente de novo.',
+  ok: 'OK',
+  remove: 'Remover',
+  retry: 'Tentar de novo',
+  save: 'Salvar',
+  saving: 'Salvando…',
+  optional: 'Opcional',
+  search: 'Buscar...',
+  select: 'Selecionar...',
+  trialBadge: 'TESTE',
+  premiumBadge: 'PREMIUM',
+  undo: 'Desfazer',
+  unknownError: 'Erro desconhecido',
+  sharingUnavailable: 'Não é possível compartilhar neste aparelho',
+  tryAgain: 'Tentar de novo',
+  shortDate: '{{day}} de {{month}} de {{year}}',
+};
+export default common;
